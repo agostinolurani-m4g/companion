@@ -35,7 +35,7 @@ export const SKI_TRACK_COLORS = {
 } as const;
 
 /** Opacità fissa overlay pendenza: abbastanza trasparente da lasciar leggere la mappa sotto. */
-export const SKI_SLOPE_DEFAULT_OPACITY = 0.15;
+export const SKI_SLOPE_DEFAULT_OPACITY = 0.2;
 
 /** Opacità fissa bollettino valanghe (~1/3 del valore precedente). */
 export const SKI_AVALANCHE_DEFAULT_OPACITY = 0.45 / 3;

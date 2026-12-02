@@ -35,6 +35,28 @@ services:
       retries: 3
       start_period: 40s
 
+  # Script di import (camptocamp, OSM, …) sullo STESSO DB di produzione, a container dell'app acceso.
+  # Usa lo stage `builder` (sorgenti + tsx). Utente 1001 = `nextjs` del runner: i file -wal/-shm restano suoi.
+  #   docker compose --profile tools run -d --name c2c-ski tools scripts/import-camptocamp-ski.ts
+  #   docker logs -f c2c-ski
+  tools:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: builder
+      args:
+        NEXT_PUBLIC_WINDY_API_KEY: ${NEXT_PUBLIC_WINDY_API_KEY:-}
+        NEXT_PUBLIC_MAPTILER_KEY: ${NEXT_PUBLIC_MAPTILER_KEY:-}
+    user: "1001:1001"
+    env_file: .env
+    environment:
+      HMR_DB_PATH: /data/hmr.db
+      HOME: /tmp
+    volumes:
+      - hmr_db:/data
+    entrypoint: ["node_modules/.bin/tsx"]
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped

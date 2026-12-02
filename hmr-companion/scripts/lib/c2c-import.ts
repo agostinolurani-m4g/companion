@@ -4,13 +4,15 @@
  */
 import crypto from "node:crypto";
 import {
-  ALPS_IMPORT_BBOXES,
   C2C_ACTIVITY_MAP,
+  C2C_COVERAGE_BBOXES,
   getRoute,
   pickLocaleTitle,
   routeLineWgs84,
   searchRoutes,
+  tileBbox,
   type C2cActivity,
+  type C2cBbox3857,
   type C2cRouteDetail,
 } from "../../src/lib/camptocamp";
 import { buildC2cMeta } from "../../src/lib/camptocamp-meta";
@@ -71,7 +73,16 @@ export async function importC2cActivity(act: C2cActivity, opts: C2cImportOptions
   const activity = appActivityForC2c(act);
   const stats: C2cImportStats = { imported: 0, skipped: 0, scanned: 0 };
   const seen = new Set<number>();
-  for (const bbox of ALPS_IMPORT_BBOXES) {
+  const tiles: C2cBbox3857[] = [];
+  for (const area of C2C_COVERAGE_BBOXES) {
+    const t = await tileBbox(area.bbox, async (b) => (await searchRoutes(act, b, { limit: 1 })).total);
+    if (opts.verbose || t.length) {
+      console.log(`[c2c] ${act} · ${area.label}: ${t.reduce((n, x) => n + x.total, 0)} itinerari in ${t.length} riquadri`);
+    }
+    tiles.push(...t.map((x) => x.bbox));
+  }
+  for (const bbox of tiles) {
+    if (stats.imported >= opts.max) break;
     let offset = 0;
     while (stats.imported < opts.max) {
       let page;

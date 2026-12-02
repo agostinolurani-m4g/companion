@@ -2,6 +2,8 @@
 
 import type { RouteFacts } from "@/lib/route-facts";
 import { ROUTE_SHAPE_LABEL } from "@/lib/route-shape";
+import { c2cRouteIdFromUrl } from "@/lib/c2c-outings/types";
+import V2RouteOutings from "@/components/v2/V2RouteOutings";
 
 type Props = {
   name: string;
@@ -45,6 +47,7 @@ export default function V2SkiRouteBanner({
   const text = facts?.summary ?? facts?.description ?? null;
   const generated = !facts?.summary && !!facts?.description?.generated;
   const wm = facts?.waymark;
+  const c2cRouteId = source === "camptocamp" ? c2cRouteIdFromUrl(sourceUrl) : null;
   return (
     <div className="ui-glass v2-anim-in pointer-events-auto relative w-full rounded-lg p-3.5">
       <div className="flex items-start justify-between gap-2">
@@ -103,6 +106,7 @@ export default function V2SkiRouteBanner({
               {avalancheNote.text}
             </p>
           ) : null}
+          {c2cRouteId ? <V2RouteOutings c2cRouteId={c2cRouteId} /> : null}
           {generated ? (
             <p className="mt-0.5 text-[10px] italic text-[color:var(--hmr-muted)]">Testo generato automaticamente dai dati del percorso.</p>
           ) : null}

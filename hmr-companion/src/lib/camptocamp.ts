@@ -145,11 +145,22 @@ export function bboxToParam(b: C2cBbox3857): string {
 }
 
 async function c2cFetch<T>(path: string): Promise<T> {
-  const res = await fetch(`${C2C_BASE}${path}`, {
-    headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-  });
-  if (!res.ok) throw new Error(`camptocamp ${path}: HTTP ${res.status}`);
-  return (await res.json()) as T;
+  // Ritenta 429/5xx ed errori di rete con attesa crescente: gli import completi fanno decine di migliaia di richieste.
+  for (let attempt = 0; ; attempt++) {
+    let res: Response | null = null;
+    try {
+      res = await fetch(`${C2C_BASE}${path}`, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch (e) {
+      if (attempt >= 3) throw e;
+    }
+    if (res?.ok) return (await res.json()) as T;
+    if (res && res.status !== 429 && res.status < 500) throw new Error(`camptocamp ${path}: HTTP ${res.status}`);
+    if (attempt >= 3) throw new Error(`camptocamp ${path}: HTTP ${res?.status ?? "rete"}`);
+    await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt));
+  }
 }
 
 /** Attività camptocamp → sport dell'app. */
@@ -196,8 +207,152 @@ export async function getRoute(id: number): Promise<C2cRouteDetail> {
   return c2cFetch(`/routes/${id}`);
 }
 
-/** Bbox Lombardia + Alpi occidentali/centrali (EPSG:3857). */
+/** Bbox Lombardia + Alpi occidentali/centrali (EPSG:3857). Usata per gli arricchimenti puntuali. */
 export const ALPS_IMPORT_BBOXES: C2cBbox3857[] = [
   { west: 650_000, south: 5_700_000, east: 1_150_000, north: 5_950_000 },
   { west: 900_000, south: 5_750_000, east: 1_200_000, north: 6_000_000 },
 ];
+
+/** WGS84 [ovest, sud, est, nord] → bbox EPSG:3857. */
+export function wgs84BboxTo3857(w: number, s: number, e: number, n: number): C2cBbox3857 {
+  const R = 6378137;
+  const x = (lng: number) => ((lng * Math.PI) / 180) * R;
+  const y = (lat: number) => R * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+  return { west: Math.round(x(w)), south: Math.round(y(s)), east: Math.round(x(e)), north: Math.round(y(n)) };
+}
+
+/** Aree coperte dagli import completi: arco alpino intero, Pirenei, Appennini + Corsica. */
+export const C2C_COVERAGE_BBOXES: { label: string; bbox: C2cBbox3857 }[] = [
+  { label: "Alpi", bbox: wgs84BboxTo3857(4.5, 43.5, 16.5, 48.5) },
+  { label: "Pirenei", bbox: wgs84BboxTo3857(-2.0, 41.8, 3.4, 43.5) },
+  { label: "Appennini e Corsica", bbox: wgs84BboxTo3857(7.5, 37.5, 18.6, 44.5) },
+];
+
+/** L'API rifiuta offset + limit > 10 000: ogni riquadro deve restare sotto questa soglia. */
+export const C2C_MAX_WINDOW = 10_000;
+
+/** Divide in quattro un bbox. */
+export function splitBbox4(b: C2cBbox3857): C2cBbox3857[] {
+  const mx = Math.round((b.west + b.east) / 2);
+  const my = Math.round((b.south + b.north) / 2);
+  return [
+    { west: b.west, south: b.south, east: mx, north: my },
+    { west: mx, south: b.south, east: b.east, north: my },
+    { west: b.west, south: my, east: mx, north: b.north },
+    { west: mx, south: my, east: b.east, north: b.north },
+  ];
+}
+
+/**
+ * Riquadri non sovrapposti che coprono `bbox` con al massimo `maxTotal` documenti ciascuno
+ * (divisione ricorsiva in quadranti). `count` restituisce il totale dell'API per un bbox.
+ * I bordi condivisi possono restituire lo stesso documento due volte: chi importa deduplica.
+ */
+export async function tileBbox(
+  bbox: C2cBbox3857,
+  count: (b: C2cBbox3857) => Promise<number>,
+  maxTotal = C2C_MAX_WINDOW - 100,
+  depth = 0,
+): Promise<{ bbox: C2cBbox3857; total: number }[]> {
+  const total = await count(bbox);
+  if (total === 0) return [];
+  if (total <= maxTotal || depth >= 8) return [{ bbox, total }];
+  const out: { bbox: C2cBbox3857; total: number }[] = [];
+  for (const q of splitBbox4(bbox)) out.push(...(await tileBbox(q, count, maxTotal, depth + 1)));
+  return out;
+}
+
+/* ───────────────────────────── Uscite (outings) ───────────────────────────── */
+
+/** Licenza delle uscite camptocamp: diversa dagli itinerari (niente uso commerciale, niente opere derivate). */
+export const C2C_OUTING_LICENSE = "CC-BY-NC-ND-3.0";
+
+export type C2cOutingLocale = {
+  lang: string;
+  title: string;
+  summary?: string | null;
+  description?: string | null;
+  conditions?: string | null;
+  weather?: string | null;
+  avalanches?: string | null;
+  route_description?: string | null;
+  access_comment?: string | null;
+  timing?: string | null;
+};
+
+export type C2cOutingSummary = {
+  document_id: number;
+  locales: { lang: string; title: string; summary?: string | null }[];
+  geometry?: { geom?: string | null; has_geom_detail?: boolean };
+  activities?: string[];
+  condition_rating?: string | null;
+  date_start: string;
+  date_end?: string | null;
+  elevation_max?: number | null;
+  height_diff_up?: number | null;
+  ski_rating?: string | null;
+  labande_global_rating?: string | null;
+  img_count?: number;
+  author?: { document_id?: number; name?: string | null } | null;
+  license?: { id?: string; url?: string; attribution_url?: string } | null;
+};
+
+export type C2cOutingDetail = Omit<C2cOutingSummary, "locales" | "geometry"> & {
+  locales: C2cOutingLocale[];
+  geometry?: { geom?: string | null; geom_detail?: string | null };
+  snow_quality?: string | null;
+  snow_quantity?: string | null;
+  avalanche_signs?: string[] | null;
+  elevation_up_snow?: number | null;
+  elevation_down_snow?: number | null;
+  elevation_min?: number | null;
+  height_diff_down?: number | null;
+  length_total?: number | null;
+  access_condition?: string | null;
+  lift_status?: string | null;
+  frequentation?: string | null;
+  glacier_rating?: string | null;
+  partial_trip?: boolean | null;
+  participant_count?: number | null;
+  associations?: {
+    routes?: { document_id: number }[];
+    users?: { document_id: number; name?: string | null; forum_username?: string | null }[];
+  };
+};
+
+export async function searchOutings(params: {
+  act?: C2cActivity;
+  bbox?: C2cBbox3857;
+  routeId?: number;
+  /** "YYYY-MM-DD,YYYY-MM-DD" */
+  date?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ documents: C2cOutingSummary[]; total: number }> {
+  const q = new URLSearchParams({ limit: String(params.limit ?? 100), offset: String(params.offset ?? 0) });
+  if (params.act) q.set("act", params.act);
+  if (params.bbox) q.set("bbox", bboxToParam(params.bbox));
+  if (params.routeId != null) q.set("r", String(params.routeId));
+  if (params.date) q.set("date", params.date);
+  return c2cFetch(`/outings?${q}`);
+}
+
+export async function getOuting(id: number): Promise<C2cOutingDetail> {
+  return c2cFetch(`/outings/${id}`);
+}
+
+/** Geometria camptocamp (stringa GeoJSON in EPSG:3857) → linea WGS84, o null. */
+export function c2cLineWgs84(raw: string | null | undefined): [number, number][] | null {
+  const g = parseGeom(raw);
+  if (!g || (g.type !== "LineString" && g.type !== "MultiLineString")) return null;
+  const coords = flattenCoords(g);
+  return coords.length >= 2 ? coords : null;
+}
+
+/** Punto camptocamp (EPSG:3857) → [lng, lat] WGS84, o null. */
+export function c2cPointWgs84(raw: string | null | undefined): [number, number] | null {
+  const g = parseGeom(raw);
+  if (!g || g.type !== "Point") return null;
+  const c = g.coordinates as number[];
+  return c.length >= 2 ? mercator3857ToWgs84(c[0], c[1]) : null;
+}

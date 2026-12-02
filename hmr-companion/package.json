@@ -34,7 +34,8 @@
     "backfill:route-derived": "tsx scripts/backfill-route-derived.ts",
     "db:migrate": "tsx scripts/migrate-db.ts",
     "bundle:eaws": "tsx scripts/bundle-eaws-regions-it.ts",
-    "icons:pwa": "node scripts/generate-pwa-icons.mjs"
+    "icons:pwa": "node scripts/generate-pwa-icons.mjs",
+    "import:c2c:outings": "tsx scripts/import-c2c-outings.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

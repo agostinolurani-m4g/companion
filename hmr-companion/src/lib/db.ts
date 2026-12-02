@@ -21,6 +21,7 @@ import {
 import { migrateOutdoorStore } from "./outdoor/store";
 import { migrateActivitiesStore } from "./activities/store";
 import { migrateHighlights } from "./highlights/store";
+import { migrateC2cOutings } from "./c2c-outings/store";
 import { activityFilterSql } from "./sport-affinity";
 
 const DEFAULT_FILENAME = "hmr.db";
@@ -389,6 +390,7 @@ function initSchema(db: Database.Database): void {
   migrateOutdoorStore(db);
   migrateActivitiesStore(db);
   migrateHighlights(db);
+  migrateC2cOutings(db);
   seedAppUsers(db);
 }
 

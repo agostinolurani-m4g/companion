@@ -210,6 +210,23 @@ Al primo avvio, se l’immagine è stata buildata **con** `data/hmr.db` presente
 `docker compose cp hmr:/data/hmr.db ./hmr-backup-$(date +%F).db`  
 (eseguito dalla cartella `deploy/`). In alternativa sostituisci il volume nominato con un bind mount `./data:/data` e fai backup del file sul disco del VPS.
 
+**Import dati sul server (camptocamp, OSM, …):** il DB di produzione vive nel volume `hmr_db`, non nel
+`data/hmr.db` del PC (che fa solo da seed al primo avvio). Gli import vanno quindi lanciati sul VPS, con il
+servizio `tools` (stage `builder`: sorgenti + `tsx`), mentre l'app resta accesa. Da `hmr-companion/deploy/`:
+
+```bash
+docker compose cp hmr:/data/hmr.db ./hmr-backup-$(date +%F).db            # backup prima
+docker compose --profile tools build tools
+docker compose --profile tools run -d --name c2c-ski tools scripts/import-camptocamp-ski.ts
+docker logs -f c2c-ski                                                      # Ctrl+C esce dai log, l'import continua
+# poi, uno alla volta (non in parallelo: camptocamp è un'associazione di volontari):
+docker compose --profile tools run -d --name c2c-outings tools scripts/import-c2c-outings.ts
+docker compose --profile tools run -d --name c2c-all -e C2C_MAX_PER_ACT=all tools scripts/import-camptocamp.ts
+docker rm c2c-ski c2c-outings c2c-all                                       # a fine lavoro
+```
+
+Gli import sono idempotenti: se si interrompono, rilanciarli riprende saltando quanto già presente.
+
 **PWA offline:** in produzione (`next build` + HTTPS) il browser registra `public/sw.js`. Dalla app usa **Online / Offline** in basso a sinistra → **Prepara offline** (Wi‑Fi) prima della partenza, poi *Aggiungi a schermata Home*.
 
 ## Tests
