@@ -7,6 +7,8 @@ import V2RouteOutings from "@/components/v2/V2RouteOutings";
 import V2RouteAccess from "@/components/v2/V2RouteAccess";
 import V2SnowStations from "@/components/v2/V2SnowStations";
 import V2AvalancheIncidents from "@/components/v2/V2AvalancheIncidents";
+import V2Webcams from "@/components/v2/V2Webcams";
+import V2MountainWeather from "@/components/v2/V2MountainWeather";
 
 type Props = {
   name: string;
@@ -113,9 +115,16 @@ export default function V2SkiRouteBanner({
             </p>
           ) : null}
           {c2cRouteId ? <V2RouteAccess c2cRouteId={c2cRouteId} /> : null}
-          {c2cRouteId ? <V2RouteOutings c2cRouteId={c2cRouteId} /> : null}
-          {start ? <V2SnowStations lat={start.lat} lng={start.lng} refElevationM={start.ele ?? null} /> : null}
-          {start ? <V2AvalancheIncidents lat={start.lat} lng={start.lng} radiusKm={8} /> : null}
+          {c2cRouteId || start ? (
+            // Sezioni dati (meteo, uscite, neve, webcam, incidenti): scorrono qui dentro per non coprire la mappa.
+            <div className="max-h-[45vh] overflow-y-auto overscroll-contain">
+              {start ? <V2MountainWeather lat={start.lat} lng={start.lng} /> : null}
+              {c2cRouteId ? <V2RouteOutings c2cRouteId={c2cRouteId} /> : null}
+              {start ? <V2SnowStations lat={start.lat} lng={start.lng} refElevationM={start.ele ?? null} /> : null}
+              {start ? <V2Webcams lat={start.lat} lng={start.lng} /> : null}
+              {start ? <V2AvalancheIncidents lat={start.lat} lng={start.lng} radiusKm={8} /> : null}
+            </div>
+          ) : null}
           {generated ? (
             <p className="mt-0.5 text-[10px] italic text-[color:var(--hmr-muted)]">Testo generato automaticamente dai dati del percorso.</p>
           ) : null}
