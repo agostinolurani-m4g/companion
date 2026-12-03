@@ -2,6 +2,8 @@ import { getConditionsCache, getDb, setConditionsCache } from "@/lib/db";
 import { fetchLombardiaObservations } from "@/lib/snow-stations/providers/arpa-lombardia";
 import { fetchBolzanoObservations } from "@/lib/snow-stations/providers/bolzano";
 import { fetchGeosphereObservations } from "@/lib/snow-stations/providers/geosphere";
+import { fetchSwissObservations } from "@/lib/snow-stations/providers/meteoswiss";
+import { fetchTrentinoObservations } from "@/lib/snow-stations/providers/meteotrentino";
 import { fetchSlfObservations } from "@/lib/snow-stations/providers/slf";
 import type { SnowObservation } from "@/lib/snow-stations/providers/shared";
 import { migrateSnowStations, stationsNear, upsertSnowObservations } from "@/lib/snow-stations/store";
@@ -20,6 +22,8 @@ const FETCHERS: Record<SnowProviderId, (codes: string[]) => Promise<SnowObservat
   geosphere: (c) => fetchGeosphereObservations(c),
   "arpa-lombardia": (c) => fetchLombardiaObservations(c),
   bolzano: (c) => fetchBolzanoObservations(c),
+  meteotrentino: fetchTrentinoObservations,
+  meteoswiss: fetchSwissObservations,
 };
 
 let migrated = false;

@@ -3,7 +3,7 @@
  * Integrano la griglia neve modellata (`snow-depth.ts`) con dati reali: HS, neve fresca 24/72 h, temperatura.
  */
 
-export type SnowProviderId = "slf" | "geosphere" | "arpa-lombardia" | "bolzano";
+export type SnowProviderId = "slf" | "geosphere" | "arpa-lombardia" | "bolzano" | "meteotrentino" | "meteoswiss";
 
 export type SnowProviderInfo = {
   id: SnowProviderId;
@@ -42,6 +42,20 @@ export const SNOW_PROVIDERS: Record<SnowProviderId, SnowProviderInfo> = {
     license: "CC0 1.0",
     attribution: "Provincia autonoma di Bolzano - Servizio meteorologico, via Open Data Hub",
     sourceUrl: "https://opendatahub.com/datasets/meteorology/",
+  },
+  meteotrentino: {
+    id: "meteotrentino",
+    label: "Meteotrentino",
+    license: "CC BY 4.0",
+    attribution: "Provincia autonoma di Trento - Meteotrentino (dati.meteotrentino.it)",
+    sourceUrl: "https://dati.trentino.it/dataset/dati-recenti-dei-campi-neve",
+  },
+  meteoswiss: {
+    id: "meteoswiss",
+    label: "MeteoSvizzera SwissMetNet",
+    license: "CC BY 4.0 (OGD-CH)",
+    attribution: "Federal Office of Meteorology and Climatology MeteoSwiss (data.geo.admin.ch)",
+    sourceUrl: "https://data.geo.admin.ch/browser/#/collections/ch.meteoschweiz.ogd-smn",
   },
 };
 

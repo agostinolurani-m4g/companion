@@ -1,6 +1,6 @@
 /**
  * Importa l'anagrafica delle stazioni con neve misurata (SLF IMIS, GeoSphere Austria, ARPA Lombardia,
- * Provincia di Bolzano) e, con --obs, anche le ultime letture (HS, HN24/72 derivati, temperatura).
+ * Provincia di Bolzano, Meteotrentino, MeteoSvizzera SwissMetNet) e, con --obs, anche le ultime letture (HS, HN24/72 derivati, temperatura).
  *
  *   npm run import:snow-stations
  *   npm run import:snow-stations -- --obs
@@ -13,6 +13,8 @@ import { fetchLombardiaObservations, fetchLombardiaStations } from "../src/lib/s
 import { fetchBolzanoObservations, fetchBolzanoStations } from "../src/lib/snow-stations/providers/bolzano";
 import { fetchGeosphereObservations, fetchGeosphereStations } from "../src/lib/snow-stations/providers/geosphere";
 import { sleep, type SnowObservation, type StationMeta } from "../src/lib/snow-stations/providers/shared";
+import { fetchSwissObservations, fetchSwissStations } from "../src/lib/snow-stations/providers/meteoswiss";
+import { fetchTrentinoObservations, fetchTrentinoStations } from "../src/lib/snow-stations/providers/meteotrentino";
 import { fetchSlfObservations, fetchSlfStations } from "../src/lib/snow-stations/providers/slf";
 import { migrateSnowStations, stationCodes, upsertSnowObservations, upsertSnowStations } from "../src/lib/snow-stations/store";
 import type { SnowProviderId } from "../src/lib/snow-stations/types";
@@ -25,6 +27,8 @@ const PROVIDERS: Record<
   geosphere: { stations: () => fetchGeosphereStations(), obs: (c) => fetchGeosphereObservations(c) },
   "arpa-lombardia": { stations: fetchLombardiaStations, obs: (c) => fetchLombardiaObservations(c) },
   bolzano: { stations: () => fetchBolzanoStations(), obs: (c) => fetchBolzanoObservations(c) },
+  meteotrentino: { stations: fetchTrentinoStations, obs: fetchTrentinoObservations },
+  meteoswiss: { stations: fetchSwissStations, obs: fetchSwissObservations },
 };
 
 void (async () => {
