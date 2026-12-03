@@ -35,7 +35,11 @@
     "db:migrate": "tsx scripts/migrate-db.ts",
     "bundle:eaws": "tsx scripts/bundle-eaws-regions-it.ts",
     "icons:pwa": "node scripts/generate-pwa-icons.mjs",
-    "import:c2c:outings": "tsx scripts/import-c2c-outings.ts"
+    "import:c2c:outings": "tsx scripts/import-c2c-outings.ts",
+    "import:c2c:waypoints": "tsx scripts/import-c2c-waypoints.ts",
+    "import:snow-stations": "tsx scripts/import-snow-stations.ts",
+    "import:avalanche-incidents": "tsx scripts/import-avalanche-incidents.ts",
+    "bundle:eaws:east": "tsx scripts/bundle-eaws-regions.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

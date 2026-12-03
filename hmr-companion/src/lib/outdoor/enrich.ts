@@ -1,6 +1,18 @@
 import type Database from "better-sqlite3";
 import { searchSkiRoutes, type C2cBbox3857 } from "@/lib/camptocamp";
 import { buildPoiDetails, type PoiDetailsResult } from "@/lib/poi-details";
+import { replaceWaypointRoutes, upsertC2cWaypointRow } from "./c2c-waypoints-store";
+import {
+  C2C_WAYPOINT_ATTRIBUTION,
+  C2C_WAYPOINT_SOURCE,
+  c2cMatchRadii,
+  c2cWaypointKind,
+  c2cWaypointMatchKinds,
+  c2cWaypointTags,
+  c2cWaypointUrl,
+  nameSimilarity,
+  type C2cWaypoint,
+} from "./sources/camptocamp-waypoints";
 import { commonsPhotosNear } from "./sources/commons-photos";
 import { fetchRefugesInfoBbox, refugesInfoKind, refugesInfoMatchGroups } from "./sources/refuges-info";
 import { weatherNearPoint } from "./sources/weather-stations";
@@ -181,6 +193,132 @@ export async function importRefugesInfoBbox(
       });
       upsertFeatureLink(db, syntheticId, "refuges.info", extId, p);
       stats.created++;
+    }
+  });
+  tx();
+  return stats;
+}
+
+/* ───────────────────────────── Waypoint camptocamp ───────────────────────────── */
+
+export type C2cWaypointImportStats = Record<
+  string,
+  { fetched: number; linked: number; created: number; skipped: number }
+>;
+
+/** Id negativo (offset) dei punti creati da camptocamp: mai in collisione con OSM né con refuges.info. */
+const C2C_WP_ID_OFFSET = 1_000_000_000;
+
+export function c2cWaypointFeatureId(waypointId: number): string {
+  return outdoorFeatureId("node", -(C2C_WP_ID_OFFSET + waypointId));
+}
+
+/**
+ * Collega waypoint camptocamp alle feature esistenti o ne crea di nuove:
+ * 1. feature non-c2c dello stesso gruppo di tipi entro il raggio del tipo; vince chi ha nome simile
+ *    (raggio ampio) o, senza nome corrispondente, è molto vicino;
+ * 2. altrimenti crea un punto `source='camptocamp-wp'` (id sintetico, licenza nei tag e nel link).
+ * Registra sempre `feature_links` + `c2c_waypoints` (e, se presenti, le associazioni agli itinerari).
+ * Idempotente. Il chiamante deve aver eseguito `migrateC2cWaypoints`.
+ */
+export function importC2cWaypoints(db: Database.Database, waypoints: C2cWaypoint[]): C2cWaypointImportStats {
+  const stats: C2cWaypointImportStats = {};
+  const nearStmt = db.prepare(
+    `SELECT p.id, p.name, p.kind, p.lat, p.lng FROM outdoor_features p
+     INNER JOIN outdoor_features_rtree r ON r.id = p.rowid
+     WHERE r.maxLat >= ? AND r.minLat <= ? AND r.maxLng >= ? AND r.minLng <= ?
+       AND p.source != ? AND p.geom_json IS NULL`,
+  );
+
+  const tx = db.transaction(() => {
+    for (const w of waypoints) {
+      const st = (stats[w.type] ??= { fetched: 0, linked: 0, created: 0, skipped: 0 });
+      st.fetched++;
+      const k = c2cWaypointKind(w.type, w.hutCategory);
+      const matchKinds = c2cWaypointMatchKinds(w.type);
+      if (!k || !matchKinds.length) {
+        st.skipped++;
+        continue;
+      }
+      const extId = String(w.id);
+      const syntheticId = c2cWaypointFeatureId(w.id);
+      const radii = c2cMatchRadii(w.type);
+      const dLat = radii.named / 111_000;
+      const dLng = dLat / Math.max(0.2, Math.cos((w.lat * Math.PI) / 180));
+      const cands = nearStmt.all(w.lat - dLat, w.lat + dLat, w.lng - dLng, w.lng + dLng, C2C_WAYPOINT_SOURCE) as Array<{
+        id: string;
+        name: string;
+        kind: string;
+        lat: number;
+        lng: number;
+      }>;
+
+      let best: { id: string; score: number } | null = null;
+      for (const c of cands) {
+        if (!matchKinds.includes(c.kind)) continue;
+        const dist = haversineM(w.lat, w.lng, c.lat, c.lng);
+        const sim = nameSimilarity(w.name, c.name);
+        const ok = (sim >= 0.5 && dist <= radii.named) || dist <= radii.unnamed;
+        if (!ok) continue;
+        // Meglio nome simile, poi distanza minore.
+        const score = sim * 1000 - dist;
+        if (!best || score > best.score) best = { id: c.id, score };
+      }
+
+      const payload = {
+        id: w.id,
+        type: w.type,
+        name: w.name,
+        ele: w.ele,
+        capacity: w.capacity ?? w.capacityStaffed,
+        phone: w.phone,
+        website: w.website,
+        custodianship: w.custodianship,
+        summary: w.summary,
+        access: w.access,
+        url: c2cWaypointUrl(w.id),
+        license: w.license,
+        attribution: C2C_WAYPOINT_ATTRIBUTION,
+        attributionUrl: w.attributionUrl,
+      };
+
+      let featureId: string;
+      let matchKind: string;
+      if (best) {
+        featureId = best.id;
+        matchKind = "linked";
+        upsertFeatureLink(db, best.id, C2C_WAYPOINT_SOURCE, extId, payload);
+        deleteOutdoorFeature(db, syntheticId);
+        st.linked++;
+      } else {
+        if (!w.name && w.type !== "access") {
+          st.skipped++;
+          continue;
+        }
+        const tags = c2cWaypointTags(w);
+        tags.license = w.license;
+        tags.attribution = C2C_WAYPOINT_ATTRIBUTION;
+        const ele = parseEle(tags);
+        upsertOutdoorFeature(db, {
+          osmType: "node",
+          osmId: -(C2C_WP_ID_OFFSET + w.id),
+          grp: k.grp,
+          kind: k.kind,
+          name: featureDisplayName(tags, k.kind),
+          lat: w.lat,
+          lng: w.lng,
+          ele,
+          eleSource: ele != null ? "camptocamp" : null,
+          tags,
+          source: C2C_WAYPOINT_SOURCE,
+        });
+        upsertFeatureLink(db, syntheticId, C2C_WAYPOINT_SOURCE, extId, payload);
+        featureId = syntheticId;
+        matchKind = "created";
+        st.created++;
+      }
+      upsertC2cWaypointRow(db, w, featureId, matchKind);
+      if (w.detailed) replaceWaypointRoutes(db, w.id, w.type, w.routeIds);
     }
   });
   tx();

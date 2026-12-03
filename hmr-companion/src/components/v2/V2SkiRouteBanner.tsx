@@ -4,6 +4,9 @@ import type { RouteFacts } from "@/lib/route-facts";
 import { ROUTE_SHAPE_LABEL } from "@/lib/route-shape";
 import { c2cRouteIdFromUrl } from "@/lib/c2c-outings/types";
 import V2RouteOutings from "@/components/v2/V2RouteOutings";
+import V2RouteAccess from "@/components/v2/V2RouteAccess";
+import V2SnowStations from "@/components/v2/V2SnowStations";
+import V2AvalancheIncidents from "@/components/v2/V2AvalancheIncidents";
 
 type Props = {
   name: string;
@@ -18,6 +21,8 @@ type Props = {
   facts?: RouteFacts | null;
   /** Confronto esposizioni percorso ↔ bollettino valanghe (solo sci). */
   avalancheNote?: { status: string; text: string } | null;
+  /** Punto di partenza (per stazioni neve e incidenti storici nei dintorni). */
+  start?: { lat: number; lng: number; ele?: number | null } | null;
   onOpen?: () => void;
   onRegisterOuting?: () => void;
   onDismiss?: () => void;
@@ -40,6 +45,7 @@ export default function V2SkiRouteBanner({
   license,
   facts,
   avalancheNote,
+  start,
   onOpen,
   onRegisterOuting,
   onDismiss,
@@ -106,7 +112,10 @@ export default function V2SkiRouteBanner({
               {avalancheNote.text}
             </p>
           ) : null}
+          {c2cRouteId ? <V2RouteAccess c2cRouteId={c2cRouteId} /> : null}
           {c2cRouteId ? <V2RouteOutings c2cRouteId={c2cRouteId} /> : null}
+          {start ? <V2SnowStations lat={start.lat} lng={start.lng} refElevationM={start.ele ?? null} /> : null}
+          {start ? <V2AvalancheIncidents lat={start.lat} lng={start.lng} radiusKm={8} /> : null}
           {generated ? (
             <p className="mt-0.5 text-[10px] italic text-[color:var(--hmr-muted)]">Testo generato automaticamente dai dati del percorso.</p>
           ) : null}

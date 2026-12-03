@@ -22,6 +22,9 @@ import { migrateOutdoorStore } from "./outdoor/store";
 import { migrateActivitiesStore } from "./activities/store";
 import { migrateHighlights } from "./highlights/store";
 import { migrateC2cOutings } from "./c2c-outings/store";
+import { migrateC2cWaypoints } from "./outdoor/c2c-waypoints-store";
+import { migrateSnowStations } from "./snow-stations/store";
+import { migrateAvalancheIncidents } from "./avalanche-incidents/store";
 import { activityFilterSql } from "./sport-affinity";
 
 const DEFAULT_FILENAME = "hmr.db";
@@ -391,6 +394,9 @@ function initSchema(db: Database.Database): void {
   migrateActivitiesStore(db);
   migrateHighlights(db);
   migrateC2cOutings(db);
+  migrateC2cWaypoints(db);
+  migrateSnowStations(db);
+  migrateAvalancheIncidents(db);
   seedAppUsers(db);
 }
 

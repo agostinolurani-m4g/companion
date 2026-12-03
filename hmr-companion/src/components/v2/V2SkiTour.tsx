@@ -905,6 +905,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                 license={loadedMeta?.license}
                 facts={loadedMeta?.facts}
                 avalancheNote={avalancheCheckUrl ? avalancheNote : null}
+                start={profileCoords.length ? { lng: profileCoords[0][0], lat: profileCoords[0][1], ele: profileCoords[0][2] } : null}
               />
             ) : null}
           </div>

@@ -356,3 +356,89 @@ export function c2cPointWgs84(raw: string | null | undefined): [number, number] 
   const c = g.coordinates as number[];
   return c.length >= 2 ? mercator3857ToWgs84(c[0], c[1]) : null;
 }
+
+/* ───────────────────────────── Waypoint (rifugi, vette, passi, accessi…) ───────────────────────────── */
+
+/** Tipi waypoint camptocamp (campo `waypoint_type`) usati dall'app. */
+export type C2cWaypointType =
+  | "hut"
+  | "gite"
+  | "shelter"
+  | "camp_site"
+  | "summit"
+  | "pass"
+  | "access"
+  | "climbing_outdoor"
+  | "lake"
+  | "waterfall";
+
+export type C2cWaypointSummary = {
+  document_id: number;
+  locales?: { lang: string; title: string; summary?: string | null }[];
+  geometry?: { geom?: string | null };
+  waypoint_type?: string;
+  elevation?: number | null;
+  quality?: string | null;
+  hut_category?: string | null;
+  public_transportation_rating?: string | null;
+  license?: { id?: string; url?: string; attribution_url?: string } | null;
+};
+
+export type C2cWaypointLocale = {
+  lang: string;
+  title: string;
+  summary?: string | null;
+  description?: string | null;
+  access?: string | null;
+  access_period?: string | null;
+};
+
+export type C2cWaypointDetail = C2cWaypointSummary & {
+  locales?: C2cWaypointLocale[];
+  capacity?: number | null;
+  capacity_staffed?: number | null;
+  url?: string | null;
+  phone?: string | null;
+  phone_custodian?: string | null;
+  custodianship?: string | null;
+  matress_unstaffed?: boolean | null;
+  blanket_unstaffed?: boolean | null;
+  gas_unstaffed?: boolean | null;
+  heating_unstaffed?: boolean | null;
+  associations?: {
+    /** Tutti gli itinerari collegati (con `activities`), già completi: una sola richiesta per waypoint. */
+    all_routes?: { total?: number; documents?: { document_id: number; activities?: string[] }[] };
+    waypoints?: C2cWaypointSummary[];
+  };
+};
+
+export async function searchWaypoints(
+  type: C2cWaypointType | string,
+  bbox: C2cBbox3857,
+  opts?: { limit?: number; offset?: number },
+): Promise<{ documents: C2cWaypointSummary[]; total: number }> {
+  const q = new URLSearchParams({
+    wtyp: type,
+    bbox: bboxToParam(bbox),
+    limit: String(opts?.limit ?? 100),
+    offset: String(opts?.offset ?? 0),
+  });
+  return c2cFetch(`/waypoints?${q}`);
+}
+
+export async function getWaypoint(id: number): Promise<C2cWaypointDetail> {
+  return c2cFetch(`/waypoints/${id}`);
+}
+
+/** Itinerari (solo id + attività) collegati a un waypoint, paginati: usato se `all_routes` è troncato. */
+export async function searchRoutesByWaypoint(
+  waypointId: number,
+  opts?: { limit?: number; offset?: number },
+): Promise<{ documents: { document_id: number; activities?: string[] }[]; total: number }> {
+  const q = new URLSearchParams({
+    w: String(waypointId),
+    limit: String(opts?.limit ?? 100),
+    offset: String(opts?.offset ?? 0),
+  });
+  return c2cFetch(`/routes?${q}`);
+}

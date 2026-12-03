@@ -222,10 +222,19 @@ docker logs -f c2c-ski                                                      # Ct
 # poi, uno alla volta (non in parallelo: camptocamp è un'associazione di volontari):
 docker compose --profile tools run -d --name c2c-outings tools scripts/import-c2c-outings.ts
 docker compose --profile tools run -d --name c2c-all -e C2C_MAX_PER_ACT=all tools scripts/import-camptocamp.ts
-docker rm c2c-ski c2c-outings c2c-all                                       # a fine lavoro
+docker compose --profile tools run -d --name c2c-wp tools scripts/import-c2c-waypoints.ts   # rifugi, accessi, vette (~1 h)
+docker compose --profile tools run -d --name snow tools scripts/import-snow-stations.ts --obs  # stazioni neve (SLF, GeoSphere, ARPA Lombardia, Bolzano)
+docker compose --profile tools run -d --name incidents tools scripts/import-avalanche-incidents.ts  # incidenti valanghe SLF dal 1970
+docker rm c2c-ski c2c-outings c2c-all c2c-wp snow incidents                  # a fine lavoro
 ```
 
+Oppure tutto in sequenza con un solo comando (backup consistente incluso, log in `import-all.log`):
+`nohup sh import-all.sh > import-all.log 2>&1 &` e poi `tail -f import-all.log`.
+
 Gli import sono idempotenti: se si interrompono, rilanciarli riprende saltando quanto già presente.
+I bollettini valanghe (IT, CH, FR, AT, DE-BY, SI, Pirenei) e le letture neve si aggiornano da soli a runtime
+(cache SQLite); lo script stazioni serve solo a popolare l'anagrafica. `C2C_XREPORTS=1` abilita anche i
+rapporti incidenti camptocamp (licenza **non commerciale**: tenerlo spento se l'app è a pagamento).
 
 **PWA offline:** in produzione (`next build` + HTTPS) il browser registra `public/sw.js`. Dalla app usa **Online / Offline** in basso a sinistra → **Prepara offline** (Wi‑Fi) prima della partenza, poi *Aggiungi a schermata Home*.
 
