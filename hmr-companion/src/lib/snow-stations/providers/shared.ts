@@ -60,6 +60,69 @@ export async function fetchJson<T>(url: string, opts: { retries?: number; timeou
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
 }
 
+/** GET testo con retry e backoff su 429/5xx; `headers` extra (es. Range) e `encoding` per risposte non UTF-8. */
+export async function fetchText(
+  url: string,
+  opts: { retries?: number; timeoutMs?: number; headers?: Record<string, string>; encoding?: string } = {},
+): Promise<string> {
+  const retries = opts.retries ?? 3;
+  let lastErr: unknown;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": UA, Accept: "*/*", ...opts.headers },
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
+      });
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        return new TextDecoder(opts.encoding ?? "utf-8").decode(buf);
+      }
+      lastErr = new Error(`HTTP ${res.status} ${url}`);
+      if (res.status !== 429 && res.status < 500) break;
+    } catch (e) {
+      lastErr = e;
+    }
+    if (i < retries) await sleep(800 * 2 ** i);
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
+}
+
+/** Blocchi `<tag ...>...</tag>` di un XML semplice (senza dipendenze, niente DOM). */
+export function xmlBlocks(xml: string, tag: string): string[] {
+  const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "g");
+  const out: string[] = [];
+  for (let m = re.exec(xml); m; m = re.exec(xml)) out.push(m[1]);
+  return out;
+}
+
+/** Testo del primo `<tag>` in un blocco XML (null se assente o vuoto). */
+export function xmlText(block: string, tag: string): string | null {
+  const m = new RegExp(`<${tag}(?:\\s[^>]*)?>([^<]*)</${tag}>`).exec(block);
+  const v = m?.[1].trim();
+  return v ? v : null;
+}
+
+/** Offset (minuti) di Europe/Rome rispetto a UTC all'istante dato. */
+function romeOffsetMin(tUtc: number): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Rome",
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(tUtc);
+  const g = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  return (Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - tUtc) / 60_000;
+}
+
+/** Ora locale italiana (con DST) → ms epoch UTC. */
+export function romeLocalToUtc(y: number, mo: number, d: number, h: number, mi: number): number {
+  const naive = Date.UTC(y, mo - 1, d, h, mi);
+  return naive - romeOffsetMin(naive - 3_600_000) * 60_000;
+}
+
 /** HS plausibile in cm: piccoli negativi (rumore del sensore) diventano 0, valori assurdi scartati. */
 export function cleanHs(v: unknown): number | null {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
