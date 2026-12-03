@@ -23,11 +23,19 @@ const STATIC_BASE =
   process.env.AVALANCHE_STATIC_BASE?.trim().replace(/\/$/, "") ||
   "https://static.avalanche.report/eaws_bulletins";
 
-const CACHE_KEY = "ski:avalanche:eaws:v2";
+const CACHE_KEY = "ski:avalanche:eaws:v3";
 
+/**
+ * `italian`: esiste la variante `.it.json` (verificata); altrimenti si usa il file base.
+ * Fallback lingua per fornitore: `.it.json` → `.json` (le varianti `.en` non esistono sul server statico).
+ */
 export type AvalancheProvider = { id: string; label: string; italian: boolean };
 
-/** Fornitori con poligoni locali (`eaws-regions-it.json`, `eaws-regions-ch-fr.json`). */
+/** Attribuzione: poligoni EAWS CC0 1.0; bollettini dei servizi regionali via avalanche.report (licenza da verificare caso per caso). */
+export const AVALANCHE_ATTRIBUTION =
+  "Bollettini: servizi valanghe regionali EAWS (AINEVA, SLF, Météo-France, Euregio/avalanche.report, LWD Bayern, ARSO, ICGC, Lauegi Aran, SMA, AEMET) via avalanche.report. Micro-regioni: EAWS, CC0 1.0.";
+
+/** Fornitori con poligoni locali (`eaws-regions-it.json`, `eaws-regions-ch-fr.json`, `eaws-regions-east-pyr.json`). */
 export const AVALANCHE_PROVIDERS: AvalancheProvider[] = [
   { id: "IT-21", label: "Piemonte", italian: true },
   { id: "IT-23", label: "Valle d'Aosta", italian: true },
@@ -40,6 +48,19 @@ export const AVALANCHE_PROVIDERS: AvalancheProvider[] = [
   { id: "IT-MeteoMont", label: "Appennino (Meteomont)", italian: false },
   { id: "CH", label: "Svizzera (SLF)", italian: true },
   { id: "FR", label: "Francia (Météo-France)", italian: false },
+  { id: "AT-02", label: "Carinzia (AT)", italian: true },
+  { id: "AT-03", label: "Bassa Austria (AT)", italian: false },
+  { id: "AT-04", label: "Alta Austria (AT)", italian: false },
+  { id: "AT-05", label: "Salisburghese (AT)", italian: false },
+  { id: "AT-06", label: "Stiria (AT)", italian: true },
+  { id: "AT-07", label: "Tirolo (AT)", italian: true },
+  { id: "AT-08", label: "Vorarlberg (AT)", italian: false },
+  { id: "DE-BY", label: "Baviera (DE)", italian: false },
+  { id: "SI", label: "Slovenia", italian: true },
+  { id: "ES-CT", label: "Catalogna (Pirenei)", italian: false },
+  { id: "ES-CT-L", label: "Val d'Aran (Pirenei)", italian: true },
+  { id: "AD", label: "Andorra", italian: false },
+  { id: "ES", label: "Spagna (AEMET: Pirenei e altre catene)", italian: false },
 ];
 
 export function providerForRegion(regionId: string): AvalancheProvider | null {
@@ -90,6 +111,8 @@ export type AvalancheMapPayload = {
     message: string | null;
     fetchedAt: number;
     coverage: ProviderCoverage[];
+    /** Attribuzione da mostrare in UI. */
+    attribution: string;
   };
 };
 
@@ -132,7 +155,11 @@ function loadRegionFile(name: string): GeoJSON.Feature[] {
 /** Poligoni EAWS attivi oggi (scarta versioni storiche con `end_date` passata). */
 function loadRegions(today: string): RegionFeature[] {
   if (regionsCache?.day === today) return regionsCache.features;
-  const all = [...loadRegionFile("eaws-regions-it.json"), ...loadRegionFile("eaws-regions-ch-fr.json")];
+  const all = [
+    ...loadRegionFile("eaws-regions-it.json"),
+    ...loadRegionFile("eaws-regions-ch-fr.json"),
+    ...loadRegionFile("eaws-regions-east-pyr.json"),
+  ];
   const features: RegionFeature[] = [];
   for (const f of all) {
     const props = (f.properties ?? {}) as Record<string, unknown>;
@@ -170,8 +197,13 @@ export function findEawsRegion(lat: number, lng: number, now = Date.now()): { id
   return null;
 }
 
+/** Suffissi da provare, in ordine: `.it.json` (se disponibile per il fornitore) poi file base. */
+export function bulletinFileSuffixes(italian: boolean): string[] {
+  return italian ? [".it.json", ".json"] : [".json"];
+}
+
 async function fetchProviderFile(providerId: string, date: string, italian: boolean): Promise<unknown | null | "error"> {
-  const suffixes = italian ? [".it.json", ".json"] : [".json"];
+  const suffixes = bulletinFileSuffixes(italian);
   for (const suf of suffixes) {
     try {
       const res = await fetch(`${STATIC_BASE}/${date}/${date}-${providerId}${suf}`, {
@@ -307,6 +339,7 @@ export async function buildAvalancheMap(now = Date.now()): Promise<AvalancheMapP
       message: available ? null : NO_BULLETIN_MSG,
       fetchedAt: cached.fetchedAt,
       coverage: coverageFor(current, next, cached.errors),
+      attribution: AVALANCHE_ATTRIBUTION,
     },
   };
 }

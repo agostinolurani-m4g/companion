@@ -45,6 +45,22 @@ precisione, gruppi. Tutto gratis e su dati aperti (OSM, DEM Terrarium).
 | Segmenti senza notizie, solo salite | Strava | **Notifiche** (campanella): nuovo record personale, corona presa e persa. **Discese** proposte per MTB/sci, filtri per sport e tipo, classifiche per **genere facoltativo** (impostato nel profilo) |
 | Rischio solo dalla pendenza sotto i piedi | Skitourenguru | **Dimensione** del pendio ripido collegato, **forma** (canale/conca vs cresta) e **pendii a monte** entro 500 m visti con angolo ≥ 22° (una valanga può arrivare anche su una traccia in piano) |
 
+## Terzo giro (dicembre 2026): mappa 3D realistica e funzioni da Google Maps, Strava, Komoot
+
+| Lacuna | Ispirazione | Implementato |
+|---|---|---|
+| "3D" quasi piatto, camera dentro le montagne | Google Earth, FATMAP | Terreno 3D sempre sul DEM Mapterhorn (le tile MapTiler restavano in caricamento) e sblocco della quota camera dopo le animazioni |
+| Niente neve né roccia in 3D | PeakVisor (modalità inverno), FATMAP | **Neve sul terreno** (Livelli → Realismo 3D: Off / Oggi / Inverno): quota neve dal modello Open-Meteo o media stagionale, esposizione, pendenza, creste spazzate dal vento, chiazze naturali; **roccia scura** sulle pareti ripide; tile calcolate in un worker |
+| Boschi solo come colore | Google Earth 3D | **Alberi 3D** nelle aree boschive OSM (posizioni procedurali, non i singoli alberi reali): specie per quota, limite del bosco, colori di stagione (larici spogli d'inverno), neve sulle chiome; **massi** sui ghiaioni, **edifici** estrusi; densità adattiva se il dispositivo rallenta |
+| Nessun video della gita | Relive, Strava 3D flyover | **Sorvolo 3D** di percorsi e gite con barra di avanzamento, velocità, quota e **Salva video** (WebM) |
+| Niente "cosa c'è qui", link alla vista | Google Maps | **Pressione lunga / tasto destro**: nome, quota, pendenza, esposizione, alba e tramonto, coordinate (decimali, DMS, UTM, LV95), azioni Parti/Tappa/Arriva, Panorama, link condivisibile (`#map=` nell'URL) |
+| Nessuna forma fisica né record | Strava (a pagamento) | **Allenamento** nel profilo: Fitness/Fatica/Forma, calendario 52 settimane, record personali (1/5/10 km, mezza, bici, dislivello in 1 h), totali per sport con confronto anno scorso |
+| Nessun feed sociale | Strava, Komoot | **Feed "Attività"** con complimenti e commenti, notifiche, regole di privacy (le attività Strava non escono mai) |
+| Nessuna navigazione | Komoot | **Naviga**: indicazioni vocali in italiano dal tracciato, salite in arrivo, fuori rotta e ricalcolo, camera che segue in 3D, schermo sempre acceso, modalità Simula |
+| Giri ad anello solo a mano | Komoot | **Giro ad anello**: partenza + distanza o durata → fino a 3 proposte (lunghezza, D+, tempo, popolarità), "Usa questo" le trasforma in tappe modificabili |
+
+Nota: dal 28/04/2026 `api.openrouteservice.org` risponde 410; il routing ora usa `api.heigit.org/openrouteservice` (stessa chiave, sovrascrivibile con `OPENROUTESERVICE_BASE_URL`).
+
 ## Prossimi passi possibili
 
 1. Highlights come **tratti** (non solo punti) e proposta automatica durante il routing.

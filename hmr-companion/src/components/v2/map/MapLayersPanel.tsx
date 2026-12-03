@@ -8,6 +8,7 @@ import type { MapOverlayId } from "@/lib/sports";
 import type { MapPrefs } from "./useMapPrefs";
 import OfflineAreasPanel from "./OfflineAreasPanel";
 import type { OfflineBbox } from "@/lib/offline/area";
+import type { SnowCoverState } from "./realism/useSnowCover";
 
 type Props = {
   open: boolean;
@@ -31,6 +32,8 @@ type Props = {
   /** Area visibile, per scaricarla offline. */
   getViewBbox?: () => OfflineBbox | null;
   onFlyToBbox?: (b: OfflineBbox) => void;
+  /** Stato neve 3D (quota neve stimata e fonte). */
+  snowInfo?: SnowCoverState;
 };
 
 function Switch({ on }: { on: boolean }) {
@@ -114,6 +117,7 @@ export default function MapLayersPanel({
   baseSupportsDark,
   getViewBbox,
   onFlyToBbox,
+  snowInfo,
 }: Props) {
   useEffect(() => {
     if (!open) return;
@@ -248,6 +252,49 @@ export default function MapLayersPanel({
           hint="Isoipse ogni 10–200 m con quote"
           on={prefs.contours}
           onClick={() => onPrefsChange({ contours: !prefs.contours })}
+        />
+        <p className="ui-eyebrow px-1 pb-1 pt-2">Realismo</p>
+        <div className="px-2.5 pb-1">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[13px] font-semibold">Neve</span>
+            <div role="radiogroup" aria-label="Neve" className="flex gap-1.5">
+              {(
+                [
+                  ["off", "Off"],
+                  ["today", "Oggi"],
+                  ["winter", "Inverno"],
+                ] as const
+              ).map(([v, l]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={prefs.snow3d === v}
+                  onClick={() => onPrefsChange({ snow3d: v })}
+                  className="ui-chip !min-h-[28px] !px-2.5 !text-[12px]"
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="pt-1 text-[11.5px] text-[color:var(--hmr-muted)]">
+            {prefs.snow3d !== "off" && snowInfo?.snowlineM != null
+              ? `Quota neve ≈ ${Math.round(snowInfo.snowlineM)} m · ${
+                  snowInfo.source === "model"
+                    ? "modello Open-Meteo"
+                    : snowInfo.source === "winter"
+                      ? "inverno pieno"
+                      : "media stagionale"
+                }`
+              : "Neve e roccia dal rilievo"}
+          </p>
+        </div>
+        <ToggleRow
+          label="Alberi, rocce ed edifici"
+          hint="Alberi veri da vicino, al posto dei disegni"
+          on={prefs.objects3d}
+          onClick={() => onPrefsChange({ objects3d: !prefs.objects3d })}
         />
         {!baseHasOwnRelief ? (
           <>

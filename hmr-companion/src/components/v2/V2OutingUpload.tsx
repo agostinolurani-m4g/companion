@@ -552,6 +552,7 @@ export default function V2OutingUpload({}: Props) {
                 lengthKm={lengthKm}
                 elevGainM={meta.elev_gain_m ?? elevGainM}
                 elevLossM={meta.elev_loss_m ?? elevLossM}
+                start={profileCoords.length ? { lng: profileCoords[0][0], lat: profileCoords[0][1], ele: profileCoords[0][2] } : null}
               />
             ) : null}
           </div>

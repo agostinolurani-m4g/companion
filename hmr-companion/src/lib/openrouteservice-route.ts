@@ -4,6 +4,7 @@ import {
   lineLengthKm,
 } from "@/lib/osrm-route";
 import { haversineMeters } from "@/lib/track-geometry";
+import { getOpenRouteServiceBaseUrl } from "@/lib/env";
 import {
   mergeRouteTechParts,
   parseOrsExtras,
@@ -148,7 +149,7 @@ function isUnroutableError(code: number, msg: string): boolean {
 
 async function fetchOrsRaw(profile: OrsProfile, apiKey: string, body: Record<string, unknown>): Promise<OrsAttempt> {
   try {
-    const res = await fetch(`https://api.openrouteservice.org/v2/directions/${profile}/geojson`, {
+    const res = await fetch(`${getOpenRouteServiceBaseUrl()}/v2/directions/${profile}/geojson`, {
       method: "POST",
       headers: {
         Authorization: apiKey,

@@ -6,7 +6,7 @@ import Icon from "@/components/v2/ui/Icon";
 
 export type NotificationDto = {
   id: string;
-  kind: "segment_pr" | "segment_crown" | "segment_crown_lost";
+  kind: "segment_pr" | "segment_crown" | "segment_crown_lost" | "kudos" | "comment";
   title: string;
   body: string;
   href: string | null;
@@ -52,6 +52,8 @@ const KIND_ICON: Record<NotificationDto["kind"], string> = {
   segment_pr: "⏱",
   segment_crown: "👑",
   segment_crown_lost: "⚔",
+  kudos: "👏",
+  comment: "💬",
 };
 
 function timeAgo(t: number): string {
@@ -82,7 +84,7 @@ export function V2NotificationsList({ onNavigate }: { onNavigate?: () => void })
   if (!items.length) {
     return (
       <p className="p-3 text-xs text-[color:var(--hmr-muted)]">
-        Nessuna notifica. Qui trovi i nuovi record e le corone sui segmenti.
+        Nessuna notifica. Qui trovi complimenti, commenti, nuovi record e corone sui segmenti.
       </p>
     );
   }

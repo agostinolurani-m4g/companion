@@ -1,27 +1,70 @@
 import type { Map as MaplibreMap } from "maplibre-gl";
-import { OPEN_DEM_SOURCE_ID, TERRAIN_3D_PITCH, TERRAIN_EXAGGERATION } from "./constants";
-import { applySky, ensureDemSource } from "@/lib/map/topo-style";
+import { TERRAIN_3D_PITCH, TERRAIN_EXAGGERATION } from "./constants";
+import { applySky, DEM_ATTRIBUTION, DEM_MAXZOOM, DEM_TILE_SIZE, OPEN_DEM_TILES } from "@/lib/map/topo-style";
 
-const MAPTILER_KEY = process.env.NEXT_PUBLIC_MAPTILER_KEY?.trim() || undefined;
-const MAPTILER_TERRAIN = "maptiler-terrain-rgb";
+/**
+ * Sorgente DEM dedicata al terreno 3D: stesse tile Mapterhorn di ombreggiatura, neve e alberi
+ * (così oggetti e neve combaciano con la mesh), ma separata dalla sorgente dell'ombreggiatura
+ * come raccomanda MapLibre. Il terreno MapTiler non si usa più: le sue tile restavano in
+ * caricamento e la mappa "3D" rimaneva piatta.
+ */
+export const TERRAIN_DEM_SOURCE_ID = "open-terrain-dem-3d";
+
+type ElevationInternals = { _elevationFreeze?: boolean; _finalizeElevation?: () => void };
+const elevationBound = new WeakSet<MaplibreMap>();
+
+/**
+ * MapLibre 5: dopo easeTo/flyTo/fitBounds con terreno la quota del centro resta "congelata"
+ * al valore calcolato a inizio animazione (spesso 0 m se il DEM non era ancora arrivato) finché
+ * l'utente non trascina la mappa. La camera finisce dentro le montagne e i jumpTo successivi
+ * (sorvolo) non si adattano al terreno. A fine movimento la sblocchiamo come fa MapLibre stesso.
+ */
+export function releaseFrozenElevation(map: MaplibreMap): void {
+  const m = map as unknown as ElevationInternals;
+  if (!map.getTerrain() || map.isMoving() || !m._elevationFreeze) return;
+  try {
+    if (typeof m._finalizeElevation === "function") m._finalizeElevation();
+    else m._elevationFreeze = false;
+  } catch {
+    m._elevationFreeze = false;
+  }
+  map.triggerRepaint();
+}
+
+function bindElevationRelease(map: MaplibreMap): void {
+  if (elevationBound.has(map)) return;
+  elevationBound.add(map);
+  map.on("moveend", () => releaseFrozenElevation(map));
+  map.on("sourcedata", (e) => {
+    if ((e as { sourceId?: string }).sourceId === TERRAIN_DEM_SOURCE_ID && (e as { tile?: unknown }).tile) {
+      releaseFrozenElevation(map);
+    }
+  });
+}
+
+function ensureTerrainSource(map: MaplibreMap): void {
+  if (map.getSource(TERRAIN_DEM_SOURCE_ID)) return;
+  map.addSource(TERRAIN_DEM_SOURCE_ID, {
+    type: "raster-dem",
+    tiles: [OPEN_DEM_TILES],
+    tileSize: DEM_TILE_SIZE,
+    encoding: "terrarium",
+    maxzoom: DEM_MAXZOOM,
+    attribution: DEM_ATTRIBUTION,
+  });
+}
 
 export function applyTerrain3d(map: MaplibreMap, enabled: boolean, animate: boolean, dark = false) {
+  bindElevationRelease(map);
   if (enabled) {
-    if (MAPTILER_KEY && !map.getSource(MAPTILER_TERRAIN)) {
-      map.addSource(MAPTILER_TERRAIN, {
-        type: "raster-dem",
-        url: `https://api.maptiler.com/tiles/terrain-rgb-v2/tiles.json?key=${MAPTILER_KEY}`,
-        tileSize: 256,
-      });
+    ensureTerrainSource(map);
+    if (map.getTerrain()?.source !== TERRAIN_DEM_SOURCE_ID) {
+      map.setTerrain({ source: TERRAIN_DEM_SOURCE_ID, exaggeration: TERRAIN_EXAGGERATION });
     }
-    ensureDemSource(map);
-    const source = MAPTILER_KEY && map.getSource(MAPTILER_TERRAIN) ? MAPTILER_TERRAIN : OPEN_DEM_SOURCE_ID;
-    if (map.getSource(source)) {
-      map.setTerrain({ source, exaggeration: TERRAIN_EXAGGERATION });
-      applySky(map, dark);
-      if (map.getPitch() < 20) {
-        map.easeTo({ pitch: TERRAIN_3D_PITCH, duration: animate ? 800 : 0 });
-      }
+    applySky(map, dark);
+    if (map.getPitch() < 20) {
+      // freezeElevation: a fine animazione MapLibre ricalcola centro e zoom sul terreno vero.
+      map.easeTo({ pitch: TERRAIN_3D_PITCH, duration: animate ? 800 : 0, freezeElevation: true });
     }
   } else {
     map.setTerrain(null);

@@ -21,6 +21,11 @@ import {
 import { migrateOutdoorStore } from "./outdoor/store";
 import { migrateActivitiesStore } from "./activities/store";
 import { migrateHighlights } from "./highlights/store";
+import { migrateC2cOutings } from "./c2c-outings/store";
+import { migrateC2cWaypoints } from "./outdoor/c2c-waypoints-store";
+import { migrateSnowStations } from "./snow-stations/store";
+import { migrateAvalancheIncidents } from "./avalanche-incidents/store";
+import { migrateFeed } from "./feed/store";
 import { activityFilterSql } from "./sport-affinity";
 
 const DEFAULT_FILENAME = "hmr.db";
@@ -33,23 +38,26 @@ function resolveDbPath(): string {
   return path.join(process.cwd(), "data", DEFAULT_FILENAME);
 }
 
-let dbInstance: Database.Database | null = null;
-let dbOpenedPath: string | null = null;
+// Singleton su globalThis: in dev l'HMR rivaluta il modulo e azzererebbe una variabile locale
+// (riapertura + initSchema completo a ogni ricompilazione).
+type DbGlobalState = { instance: Database.Database | null; openedPath: string | null };
+const dbGlobal = globalThis as unknown as { __hmrDbState?: DbGlobalState };
+const dbState: DbGlobalState = (dbGlobal.__hmrDbState ??= { instance: null, openedPath: null });
 
 export function resetDbConnection(): void {
-  if (dbInstance) {
-    dbInstance.close();
-    dbInstance = null;
-    dbOpenedPath = null;
+  if (dbState.instance) {
+    dbState.instance.close();
+    dbState.instance = null;
+    dbState.openedPath = null;
   }
 }
 
 export function getDb(): Database.Database {
   const target = resolveDbPath();
-  if (dbInstance && dbOpenedPath === target) return dbInstance;
-  if (dbInstance) {
-    dbInstance.close();
-    dbInstance = null;
+  if (dbState.instance && dbState.openedPath === target) return dbState.instance;
+  if (dbState.instance) {
+    dbState.instance.close();
+    dbState.instance = null;
   }
   const dir = path.dirname(target);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -58,9 +66,19 @@ export function getDb(): Database.Database {
   // Più processi (server + script di import) possono scrivere: attendi invece di fallire.
   db.pragma("busy_timeout = 15000");
   db.pragma("foreign_keys = ON");
+  // Performance (sicuri con WAL): meno fsync, cache 64 MB, temp in RAM, mmap 256 MB.
+  db.pragma("synchronous = NORMAL");
+  db.pragma("cache_size = -65536");
+  db.pragma("temp_store = MEMORY");
+  db.pragma("mmap_size = 268435456");
   initSchema(db);
-  dbInstance = db;
-  dbOpenedPath = target;
+  try {
+    db.pragma("optimize");
+  } catch {
+    /* non critico */
+  }
+  dbState.instance = db;
+  dbState.openedPath = target;
   return db;
 }
 
@@ -389,6 +407,13 @@ function initSchema(db: Database.Database): void {
   migrateOutdoorStore(db);
   migrateActivitiesStore(db);
   migrateHighlights(db);
+  migrateC2cOutings(db);
+  migrateC2cWaypoints(db);
+  migrateSnowStations(db);
+  migrateAvalancheIncidents(db);
+  // --- feed sociale: kudos + commenti ---
+  migrateFeed(db);
+  // --- fine feed ---
   seedAppUsers(db);
 }
 
@@ -1787,10 +1812,22 @@ export function listRoutesForOwner(owner: string): UserRouteRow[] {
     .all(owner.trim().toLowerCase()) as UserRouteRow[];
 }
 
-export function listPublicRoutes(): UserRouteRow[] {
+export function listPublicRoutes(limit?: number): UserRouteRow[] {
   return getDb()
-    .prepare(`SELECT * FROM user_routes WHERE visibility = 'public' ORDER BY updated_at DESC`)
-    .all() as UserRouteRow[];
+    .prepare(`SELECT * FROM user_routes WHERE visibility = 'public' ORDER BY updated_at DESC LIMIT ?`)
+    .all(limit && limit > 0 ? Math.floor(limit) : -1) as UserRouteRow[];
+}
+
+/** Riepilogo (senza geometria) dei percorsi pubblici di un utente: evita di leggere tutti i geojson. */
+export function listPublicRouteSummariesForOwner(
+  owner: string,
+): Pick<UserRouteRow, "id" | "name" | "activity" | "length_km" | "elev_gain_m" | "updated_at">[] {
+  return getDb()
+    .prepare(
+      `SELECT id, name, activity, length_km, elev_gain_m, updated_at FROM user_routes
+       WHERE visibility = 'public' AND owner = ? ORDER BY updated_at DESC`,
+    )
+    .all(owner) as Pick<UserRouteRow, "id" | "name" | "activity" | "length_km" | "elev_gain_m" | "updated_at">[];
 }
 
 export function getUserRoute(id: string): UserRouteRow | undefined {
@@ -1830,9 +1867,11 @@ export function listPublicRoutesInBbox(
   const total = (db.prepare(`SELECT count(*) AS n FROM user_routes WHERE ${where}`).get(params) as { n: number }).n;
   // Ordine: percorsi utente, sport esatto prima degli affini, poi declassa spezzoni corti e
   // relazioni OSM parziali (coverage < 0.9) o con punteggio di qualità basso, infine scala dell'area.
-  const rows = db
+  // Due passi: l'ordinamento lavora solo su id + colonne leggere (niente geojson da 10-100 KB per riga
+  // nel sorter), poi si caricano le righe complete solo per i primi `limit`.
+  const ids = db
     .prepare(
-      `SELECT * FROM user_routes WHERE ${where}
+      `SELECT id FROM user_routes WHERE ${where}
        ORDER BY (source IS NULL) DESC,
                 ${activity ? "(activity = @activity) DESC," : ""}
                 CASE
@@ -1843,7 +1882,23 @@ export function listPublicRoutesInBbox(
                 abs(((bbox_e - bbox_w) * (bbox_n - bbox_s)) - ((@east - @west) * (@north - @south)) * 0.05) ASC
        LIMIT @limit`,
     )
-    .all(params) as UserRouteRow[];
+    .all(params) as { id: string }[];
+  const rows: UserRouteRow[] = [];
+  if (ids.length > 0) {
+    const byId = new Map<string, UserRouteRow>();
+    const CHUNK = 400;
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const part = ids.slice(i, i + CHUNK);
+      const found = db
+        .prepare(`SELECT * FROM user_routes WHERE id IN (${part.map(() => "?").join(",")})`)
+        .all(...part.map((x) => x.id)) as UserRouteRow[];
+      for (const r of found) byId.set(r.id, r);
+    }
+    for (const { id } of ids) {
+      const r = byId.get(id);
+      if (r) rows.push(r);
+    }
+  }
   return { rows, total };
 }
 
@@ -1981,6 +2036,11 @@ export type OsmCoverageRow = {
   east: number;
   imported_at: number;
 };
+
+/** Esistenza di almeno un POI locale: O(1) (COUNT(*) su 500k+ righe costa centinaia di ms a ogni richiesta). */
+export function hasLocalPois(): boolean {
+  return getDb().prepare(`SELECT 1 FROM osm_poi LIMIT 1`).get() !== undefined;
+}
 
 export function localPoiCount(): number {
   const r = getDb().prepare(`SELECT COUNT(*) AS n FROM osm_poi`).get() as { n: number };

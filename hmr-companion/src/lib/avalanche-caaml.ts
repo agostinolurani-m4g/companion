@@ -219,7 +219,8 @@ export function parseCaamlBulletins(json: unknown): RegionBulletin[] {
       ? {
           type: tendType,
           label: tendType ? (TENDENCY_LABELS[tendType] ?? tendType) : null,
-          comment: stripHtml(str(tendRaw.comment)),
+          // Euregio, Baviera, Slovenia, Aran: testo in `highlights`; AINEVA/AEMET: in `comment`
+          comment: stripHtml(str(tendRaw.comment) ?? str(tendRaw.highlights)),
         }
       : null;
 

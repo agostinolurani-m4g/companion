@@ -83,10 +83,14 @@ export async function GET(req: Request) {
   });
 
   const geojson = outdoorFeaturesToGeoJson(rows);
-  return NextResponse.json({
-    geojson,
-    counts: groupCounts,
-    featureCount: rows.length,
-    fillQueued: missing.length > 0,
-  });
+  return NextResponse.json(
+    {
+      geojson,
+      counts: groupCounts,
+      featureCount: rows.length,
+      fillQueued: missing.length > 0,
+    },
+    // Dati OSM quasi statici: pan/zoom avanti-indietro non rifanno la query.
+    { headers: { "Cache-Control": "private, max-age=60" } },
+  );
 }

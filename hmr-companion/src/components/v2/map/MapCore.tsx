@@ -31,7 +31,6 @@ import { addOverlaySourcesAndLayers, ROUTE_DEFAULT_COLOR, setRouteTheme, setSpor
 import { adaptLineColors } from "@/lib/map/route-colors";
 import { applyTerrain3d } from "./terrain";
 import type { V2PlanMapProps } from "./types";
-import MapLayersPanel from "./MapLayersPanel";
 import { ensureContourLayers, setContourLayerVisible } from "./contourLayer";
 import { useMapPrefs } from "./useMapPrefs";
 import { usePhotoMarkers } from "./photoMarkers";
@@ -40,6 +39,12 @@ import { heatSportFamily } from "@/lib/activities/sport-family";
 import { useV2Theme } from "@/components/v2/ui/theme";
 import { attachMapImages } from "./mapImages";
 import { rainViewerTilePath, rainViewerTilesUrl } from "@/lib/map/rainviewer";
+import { useSnowCover } from "./realism/useSnowCover";
+import { useTerrainObjects } from "./realism/useTerrainObjects";
+import dynamic from "next/dynamic";
+const FlyoverControl = dynamic(() => import("./flyover/FlyoverControl"), { ssr: false, loading: () => null });
+const MapLayersPanel = dynamic(() => import("./MapLayersPanel"), { ssr: false, loading: () => null });
+const WhatsHere = dynamic(() => import("./whats-here/WhatsHere"), { ssr: false, loading: () => null });
 
 type GeoState = "off" | "locating" | "on" | "error";
 
@@ -48,6 +53,41 @@ const AVAILABLE_OVERLAY_IDS = new Set(AVAILABLE_OVERLAYS.map((o) => o.id));
 function bboxOf(map: MaplibreMap) {
   const b = map.getBounds();
   return { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() };
+}
+
+/** Bussola isolata: si sottoscrive a "rotate" e ri-renderizza solo se stessa (gradi interi). */
+function CompassButton({
+  mapRef,
+  ready,
+  onReset,
+}: {
+  mapRef: { current: MaplibreMap | null };
+  ready: boolean;
+  onReset: () => void;
+}) {
+  const [bearing, setBearing] = useState(0);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const sync = () => setBearing(Math.round(map.getBearing()));
+    sync();
+    map.on("rotate", sync);
+    return () => {
+      map.off("rotate", sync);
+    };
+  }, [mapRef, ready]);
+  if (Math.abs(bearing) < 1) return null;
+  return (
+    <button
+      type="button"
+      className="ui-glass pointer-events-auto grid h-10 w-10 place-items-center rounded-full text-[color:var(--hmr-danger)]"
+      onClick={onReset}
+      aria-label="Orienta a nord"
+      title="Orienta a nord"
+    >
+      <Icon name="north" size={22} style={{ transform: `rotate(${-bearing}deg)` }} />
+    </button>
+  );
 }
 
 export default function MapCore({
@@ -96,8 +136,11 @@ export default function MapCore({
   controlsTopOffset = 0,
   viewPadding,
   untroddenGeoJson,
+  onPointAction,
+  onMapReady,
 }: V2PlanMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
   const layersReadyRef = useRef(false);
   const globalHandlersAttachedRef = useRef(false);
@@ -110,7 +153,6 @@ export default function MapCore({
   const [view3d, setView3d] = useState(terrain3d);
   const view3dRef = useRef(terrain3d);
   const [layersOpen, setLayersOpen] = useState(false);
-  const [bearing, setBearing] = useState(0);
   const [geo, setGeo] = useState<GeoState>("off");
   const [tilesLoading, setTilesLoading] = useState(false);
   const { prefs, update: updatePrefs, loaded: prefsLoaded } = useMapPrefs();
@@ -199,6 +241,29 @@ export default function MapCore({
   });
 
   usePhotoMarkers(mapRef, mapReady, photosGeoJson, onPhotoSelectRef);
+
+  const onMapReadyRef = useRef(onMapReady);
+  useEffect(() => {
+    onMapReadyRef.current = onMapReady;
+  });
+  useEffect(() => {
+    if (!mapReady) return;
+    onMapReadyRef.current?.(mapRef.current);
+    return () => onMapReadyRef.current?.(null);
+  }, [mapReady]);
+
+  /* ── Realismo (2D e 3D): neve e roccia dal DEM, alberi/massi/edifici veri al posto dei disegni ── */
+  const snow = useSnowCover(mapRef, mapReady, styleEpoch, {
+    enabled: prefs.snow3d !== "off" || prefs.objects3d,
+    snow: prefs.snow3d !== "off",
+    mode: prefs.snow3d === "winter" ? "winter" : "today",
+    dark: baseDark,
+  });
+  useTerrainObjects(mapRef, mapReady, styleEpoch, {
+    enabled: prefs.objects3d,
+    snowlineM: prefs.snow3d !== "off" ? snow.snowlineM : null,
+    dark: baseDark,
+  });
   useDataOverlays(mapRef, mapReady, styleEpoch, sportOverlays);
 
   const handlerRefs = useMemo(
@@ -299,7 +364,6 @@ export default function MapCore({
     map.on("moveend", () => {
       onViewportChangeRef.current?.(bboxOf(map), { zoom: map.getZoom() });
     });
-    map.on("rotate", () => setBearing(map.getBearing()));
     map.on("dataloading", () => setTilesLoading(true));
     map.on("idle", () => setTilesLoading(false));
     mapRef.current = map;
@@ -750,6 +814,7 @@ export default function MapCore({
 
   return (
     <div
+      ref={setRootEl}
       className="v2-map relative h-full w-full min-h-0 overflow-hidden bg-[color:var(--hmr-bg)]"
       style={{ ["--v2-pad-b" as string]: `${padBottom}px`, ["--v2-pad-l" as string]: `${padLeft}px` }}
     >
@@ -792,6 +857,15 @@ export default function MapCore({
           >
             <Icon name={geo === "on" ? "locateFixed" : "locate"} className={geo === "locating" ? "animate-pulse" : ""} />
           </button>
+          <FlyoverControl
+            mapRef={mapRef}
+            ready={mapReady}
+            coords={routeCoords}
+            portalTarget={rootEl}
+            onActiveChange={(active) => {
+              if (active) setView3d(true);
+            }}
+          />
         </div>
         <div className="ui-glass pointer-events-auto hidden flex-col rounded-lg p-1 sm:flex">
           <button type="button" className="ui-icon-btn" onClick={() => mapRef.current?.zoomIn()} aria-label="Zoom avanti">
@@ -801,17 +875,7 @@ export default function MapCore({
             <Icon name="minus" />
           </button>
         </div>
-        {Math.abs(bearing) > 0.5 ? (
-          <button
-            type="button"
-            className="ui-glass pointer-events-auto grid h-10 w-10 place-items-center rounded-full text-[color:var(--hmr-danger)]"
-            onClick={resetNorth}
-            aria-label="Orienta a nord"
-            title="Orienta a nord"
-          >
-            <Icon name="north" size={22} style={{ transform: `rotate(${-bearing}deg)` }} />
-          </button>
-        ) : null}
+        <CompassButton mapRef={mapRef} ready={mapReady} onReset={resetNorth} />
       </div>
 
       <MapLayersPanel
@@ -835,7 +899,9 @@ export default function MapCore({
         appTheme={appTheme}
         onAppThemeChange={setAppTheme}
         baseSupportsDark={baseDef.supportsDark}
+        snowInfo={snow}
       />
+      <WhatsHere mapRef={mapRef} ready={mapReady} portalTarget={rootEl} onPointAction={onPointAction} />
     </div>
   );
 }

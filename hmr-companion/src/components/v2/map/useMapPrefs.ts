@@ -15,6 +15,10 @@ export type MapPrefs = {
   heatMe: boolean;
   /** Heatmap community (tracce condivise con consenso). */
   heatCommunity: boolean;
+  /** Vista 3D: neve sul terreno (oggi = modello/stagione, inverno = copertura piena). */
+  snow3d: "off" | "today" | "winter";
+  /** Vista 3D: alberi, rocce ed edifici in rilievo. */
+  objects3d: boolean;
 };
 
 const KEY = "hmr.v2.map.prefs.v2";
@@ -26,6 +30,8 @@ const DEFAULTS: MapPrefs = {
   mapMode: "auto",
   heatMe: false,
   heatCommunity: false,
+  snow3d: "today",
+  objects3d: true,
 };
 
 function read(): MapPrefs {
@@ -42,6 +48,8 @@ function read(): MapPrefs {
       mapMode: p.mapMode === "light" || p.mapMode === "dark" || p.mapMode === "auto" ? p.mapMode : DEFAULTS.mapMode,
       heatMe: typeof p.heatMe === "boolean" ? p.heatMe : DEFAULTS.heatMe,
       heatCommunity: typeof p.heatCommunity === "boolean" ? p.heatCommunity : DEFAULTS.heatCommunity,
+      snow3d: p.snow3d === "off" || p.snow3d === "today" || p.snow3d === "winter" ? p.snow3d : DEFAULTS.snow3d,
+      objects3d: typeof p.objects3d === "boolean" ? p.objects3d : DEFAULTS.objects3d,
     };
   } catch {
     return DEFAULTS;

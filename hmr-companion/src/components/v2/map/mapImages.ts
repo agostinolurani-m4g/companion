@@ -76,22 +76,60 @@ function rockHatch(ink: string) {
     });
 }
 
-/** Detriti/ghiaioni: puntinato di grana variabile. */
-function screeStipple(ink: string) {
+/**
+ * Detriti/ghiaioni: ghiaia procedurale senza cuciture. Tre scale di sassi (pietrisco, ciottoli, massi radi),
+ * ognuno con un lato in luce (NW) e uno in ombra (SE), piu grana fine per pixel.
+ * Coordinate in pixel canvas (pixelRatio 2).
+ */
+function screeGravel(dark: boolean) {
+  const stone = dark ? [200, 206, 212] : [112, 100, 86];
+  const hi = dark ? [236, 240, 244] : [255, 252, 244];
+  const lo = dark ? [20, 22, 26] : [70, 60, 50];
   return () =>
-    draw(64, (ctx, s) => {
+    draw(192, (ctx, s) => {
       const r = rng(11);
-      ctx.fillStyle = ink;
-      for (let i = 0; i < 70; i++) {
-        const x = r() * s;
-        const y = r() * s;
-        const rad = 0.5 + r() * r() * 1.3;
+      // Grana fine per pixel (rumore a piu scale: piccoli grumi + puntini).
+      const img = ctx.createImageData(s, s);
+      for (let y = 0; y < s; y++) {
+        for (let x = 0; x < s; x++) {
+          const v = r();
+          const i = (y * s + x) * 4;
+          if (v < 0.16) {
+            img.data[i] = stone[0];
+            img.data[i + 1] = stone[1];
+            img.data[i + 2] = stone[2];
+            img.data[i + 3] = Math.round(30 + r() * 60);
+          } else if (v > 0.93) {
+            img.data[i] = hi[0];
+            img.data[i + 1] = hi[1];
+            img.data[i + 2] = hi[2];
+            img.data[i + 3] = Math.round(60 + r() * 80);
+          }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      const pebble = (x: number, y: number, rad: number, alpha: number) => {
+        const sq = 0.6 + r() * 0.4;
+        const rot = r() * Math.PI;
         tiled(ctx, s, x, y, (px, py) => {
+          // Ombra a SE, corpo, luce a NW.
+          ctx.fillStyle = `rgba(${lo[0]},${lo[1]},${lo[2]},${alpha * 0.55})`;
           ctx.beginPath();
-          ctx.arc(px, py, rad, 0, Math.PI * 2);
+          ctx.ellipse(px + rad * 0.3, py + rad * 0.3, rad, rad * sq, rot, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(${stone[0]},${stone[1]},${stone[2]},${alpha})`;
+          ctx.beginPath();
+          ctx.ellipse(px, py, rad, rad * sq, rot, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(${hi[0]},${hi[1]},${hi[2]},${alpha * 0.7})`;
+          ctx.beginPath();
+          ctx.ellipse(px - rad * 0.3, py - rad * 0.3, rad * 0.5, rad * 0.35 * sq, rot, 0, Math.PI * 2);
           ctx.fill();
         });
-      }
+      };
+      for (let i = 0; i < 585; i++) pebble(r() * s, r() * s, 0.7 + r() * 0.7, 0.35 + r() * 0.25);
+      for (let i = 0; i < 200; i++) pebble(r() * s, r() * s, 1.3 + r() * 1.1, 0.4 + r() * 0.3);
+      for (let i = 0; i < 32; i++) pebble(r() * s, r() * s, 2.4 + r() * 1.6, 0.45 + r() * 0.25);
     });
 }
 
@@ -145,8 +183,8 @@ function paperGrain(speck: string) {
 const PATTERNS: Record<string, () => ReturnType<typeof draw>> = {
   [PATTERN_IDS.light.rock]: rockHatch("rgba(96,84,72,0.42)"),
   [PATTERN_IDS.dark.rock]: rockHatch("rgba(205,212,218,0.20)"),
-  [PATTERN_IDS.light.scree]: screeStipple("rgba(110,98,84,0.40)"),
-  [PATTERN_IDS.dark.scree]: screeStipple("rgba(200,206,212,0.20)"),
+  [PATTERN_IDS.light.scree]: screeGravel(false),
+  [PATTERN_IDS.dark.scree]: screeGravel(true),
   [PATTERN_IDS.light.forest]: forestTrees("rgba(92,132,78,0.42)"),
   [PATTERN_IDS.dark.forest]: forestTrees("rgba(140,180,150,0.20)"),
   [PATTERN_IDS.light.paper]: paperGrain("rgba(140,122,95,0.13)"),

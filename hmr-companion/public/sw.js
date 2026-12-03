@@ -1,9 +1,14 @@
-/* HMR Companion — Service Worker (cache mappa + API + shell + aree offline). v4 */
-const VERSION = "hmr-sw-v4";
+/* HMR Companion — Service Worker (cache mappa + API + shell + aree offline). v5 */
+const VERSION = "hmr-sw-v5";
 const SHELL = `${VERSION}-shell`;
 const API = `${VERSION}-api`;
-const TILES = `${VERSION}-tiles`;
+/** Nome stabile: font, TileJSON e tile v1 prefetchate sopravvivono ai cambi di versione. */
+const TILES = "hmr-sw-v4-tiles";
 const STATIC = `${VERSION}-static`;
+const KEEP = new Set([SHELL, API, TILES, STATIC]);
+/** Limiti cache (voci): le API con bbox generano URL sempre nuovi, i chunk Next cambiano a ogni deploy. */
+const API_MAX = 300;
+const STATIC_MAX = 400;
 /** Aree scaricate dall'utente: nome fuori dal prefisso "hmr-sw-", così non si cancella ad ogni versione. */
 const OFFLINE = "hmr-offline-areas-v1";
 const OFFLINE_INDEX = "/__offline/areas.json";
@@ -36,7 +41,7 @@ self.addEventListener("activate", (event) => {
       const keys = await caches.keys();
       await Promise.all(
         keys.map((k) => {
-          if (!k.startsWith(VERSION) && k.startsWith("hmr-sw-")) return caches.delete(k);
+          if (k.startsWith("hmr-sw-") && !KEEP.has(k)) return caches.delete(k);
           return Promise.resolve();
         })
       );
@@ -61,62 +66,118 @@ function isStaticNext(url) {
   return url.pathname.startsWith("/_next/static/");
 }
 
-async function networkFirst(req, cacheName) {
-  const cache = await caches.open(cacheName);
+/** Cache aperte una volta sola per vita del worker. */
+const openCaches = new Map();
+function openCache(name) {
+  let p = openCaches.get(name);
+  if (!p) {
+    p = caches.open(name);
+    openCaches.set(name, p);
+  }
+  return p;
+}
+
+/** Elimina le voci piu' vecchie (keys() e' in ordine di inserimento); controllata ogni ~40 scritture. */
+const putCount = new Map();
+async function trimCache(name, max) {
+  const n = (putCount.get(name) || 0) + 1;
+  putCount.set(name, n);
+  if (n % 40 !== 0) return;
+  const cache = await openCache(name);
+  const keys = await cache.keys();
+  for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
+}
+
+/** Salva in background: la risposta non aspetta la scrittura su disco. */
+function saveLater(event, cacheName, req, res, max) {
+  if (!res || !res.ok) return;
+  const copy = res.clone();
+  event.waitUntil(
+    (async () => {
+      const cache = await openCache(cacheName);
+      await cache.put(req, copy);
+      if (max) await trimCache(cacheName, max);
+    })().catch(() => {})
+  );
+}
+
+async function networkFirst(event, req, cacheName, max) {
   try {
     const res = await fetch(req);
-    if (res && res.ok) await cache.put(req, res.clone());
+    saveLater(event, cacheName, req, res, max);
     return res;
   } catch {
+    const cache = await openCache(cacheName);
     const hit = (await cache.match(req)) || (await caches.match(req));
     if (hit) return hit;
     throw new Error("offline-no-cache");
   }
 }
 
-async function cacheFirst(req, cacheName) {
-  const cache = await caches.open(cacheName);
+async function cacheFirst(event, req, cacheName, max) {
+  const cache = await openCache(cacheName);
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res && res.ok) await cache.put(req, res.clone());
+  saveLater(event, cacheName, req, res, max);
   return res;
 }
+
+/* Aree offline: insieme degli URL in memoria, cosi' le tile fuori area non toccano CacheStorage. */
+let offlineUrls = null; // Set<string> | null (non ancora letto)
+let offlineUrlsP = null;
+function loadOfflineUrls() {
+  if (!offlineUrlsP) {
+    offlineUrlsP = readIndex()
+      .then((index) => {
+        const s = new Set();
+        for (const a of index.areas || []) for (const u of a.urls || []) s.add(u);
+        offlineUrls = s;
+        return s;
+      })
+      .catch(() => {
+        offlineUrls = new Set();
+        return offlineUrls;
+      });
+  }
+  return offlineUrlsP;
+}
+function invalidateOfflineUrls() {
+  offlineUrls = null;
+  offlineUrlsP = null;
+}
+loadOfflineUrls();
 
 /**
- * Mappa v2: prima le aree offline e la cache, poi la rete.
+ * Mappa v2 (OpenFreeMap / Mapterhorn).
  * TileJSON e stili: rete prima (cambiano versione), cache se offline.
- * Font: salvati alla prima richiesta. Tile: salvate solo se fanno parte di un'area.
+ * Font: cache-first, salvati alla prima richiesta (pochi KB).
+ * Tile: dalla cache solo se fanno parte di un'area offline; le altre vanno dirette in rete
+ * senza passare dal SW (centinaia di richieste per vista, anche dai worker neve/alberi).
  */
-async function mapRequest(req, url) {
-  const isTileJson = url.hostname === "tiles.openfreemap.org" && (url.pathname === "/planet" || url.pathname.startsWith("/styles/"));
-  if (isTileJson) return networkFirst(req, TILES);
-  const hit = await caches.match(req);
+function isTileJsonUrl(url) {
+  return url.hostname === "tiles.openfreemap.org" && (url.pathname === "/planet" || url.pathname.startsWith("/styles/"));
+}
+
+function isFontUrl(url) {
+  return url.hostname === "tiles.openfreemap.org" && url.pathname.startsWith("/fonts/");
+}
+
+async function fontRequest(event, req) {
+  const hit = (await (await openCache(TILES)).match(req)) || (await (await openCache(OFFLINE)).match(req));
   if (hit) return hit;
   const res = await fetch(req);
-  if (res && res.ok && url.pathname.startsWith("/fonts/")) {
-    const cache = await caches.open(TILES);
-    await cache.put(req, res.clone());
-  }
+  saveLater(event, TILES, req, res);
   return res;
 }
 
-async function staleWhileRevalidate(req, cacheName) {
-  const cache = await caches.open(cacheName);
-  const hit = await cache.match(req);
-  const fetchPromise = fetch(req)
-    .then((res) => {
-      if (res && res.ok) cache.put(req, res.clone());
-      return res;
-    })
-    .catch(() => null);
-  if (hit) {
-    void fetchPromise;
-    return hit;
+async function offlineTileRequest(req) {
+  const set = await loadOfflineUrls();
+  if (set.has(req.url)) {
+    const hit = await (await openCache(OFFLINE)).match(req);
+    if (hit) return hit;
   }
-  const res = await fetchPromise;
-  if (res) return res;
-  throw new Error("swr-fail");
+  return fetch(req);
 }
 
 self.addEventListener("fetch", (event) => {
@@ -126,33 +187,44 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin && !isTileRequest(url) && !isMapRequest(url)) return;
 
   if (isTileRequest(url)) {
-    event.respondWith(cacheFirst(req, TILES));
+    event.respondWith(cacheFirst(event, req, TILES));
     return;
   }
 
   if (isMapRequest(url)) {
-    event.respondWith(mapRequest(req, url));
+    if (isTileJsonUrl(url)) {
+      event.respondWith(networkFirst(event, req, TILES));
+      return;
+    }
+    if (isFontUrl(url)) {
+      event.respondWith(fontRequest(event, req));
+      return;
+    }
+    // Indice gia' in memoria e tile fuori dalle aree: la gestisce il browser.
+    if (offlineUrls && !offlineUrls.has(req.url)) return;
+    event.respondWith(offlineTileRequest(req));
     return;
   }
 
   if (isApiRequest(url)) {
-    event.respondWith(networkFirst(req, API));
+    event.respondWith(networkFirst(event, req, API, API_MAX));
     return;
   }
 
+  // Chunk Next con hash nel nome: immutabili, cache-first (niente riscaricamento a ogni visita).
   if (isStaticNext(url)) {
-    event.respondWith(staleWhileRevalidate(req, STATIC));
+    event.respondWith(cacheFirst(event, req, STATIC, STATIC_MAX));
     return;
   }
 
   // Pagine dell'app (anche v2): rete prima, l'ultima versione vista se offline.
   if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith(".webmanifest")) {
-    event.respondWith(networkFirst(req, SHELL));
+    event.respondWith(networkFirst(event, req, SHELL));
     return;
   }
 
   if (url.origin === self.location.origin && url.pathname.startsWith("/relief/")) {
-    event.respondWith(cacheFirst(req, TILES));
+    event.respondWith(cacheFirst(event, req, TILES));
   }
 });
 
@@ -213,6 +285,8 @@ async function readIndex() {
 async function writeIndex(index) {
   const cache = await caches.open(OFFLINE);
   await cache.put(OFFLINE_INDEX, new Response(JSON.stringify(index), { headers: { "Content-Type": "application/json" } }));
+  invalidateOfflineUrls();
+  void loadOfflineUrls();
 }
 
 /** Elenco aree senza gli URL (pesanti). */

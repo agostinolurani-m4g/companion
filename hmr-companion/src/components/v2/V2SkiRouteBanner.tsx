@@ -2,6 +2,13 @@
 
 import type { RouteFacts } from "@/lib/route-facts";
 import { ROUTE_SHAPE_LABEL } from "@/lib/route-shape";
+import { c2cRouteIdFromUrl } from "@/lib/c2c-outings/types";
+import V2RouteOutings from "@/components/v2/V2RouteOutings";
+import V2RouteAccess from "@/components/v2/V2RouteAccess";
+import V2SnowStations from "@/components/v2/V2SnowStations";
+import V2AvalancheIncidents from "@/components/v2/V2AvalancheIncidents";
+import V2Webcams from "@/components/v2/V2Webcams";
+import V2MountainWeather from "@/components/v2/V2MountainWeather";
 
 type Props = {
   name: string;
@@ -16,6 +23,8 @@ type Props = {
   facts?: RouteFacts | null;
   /** Confronto esposizioni percorso ↔ bollettino valanghe (solo sci). */
   avalancheNote?: { status: string; text: string } | null;
+  /** Punto di partenza (per stazioni neve e incidenti storici nei dintorni). */
+  start?: { lat: number; lng: number; ele?: number | null } | null;
   onOpen?: () => void;
   onRegisterOuting?: () => void;
   onDismiss?: () => void;
@@ -38,6 +47,7 @@ export default function V2SkiRouteBanner({
   license,
   facts,
   avalancheNote,
+  start,
   onOpen,
   onRegisterOuting,
   onDismiss,
@@ -45,6 +55,7 @@ export default function V2SkiRouteBanner({
   const text = facts?.summary ?? facts?.description ?? null;
   const generated = !facts?.summary && !!facts?.description?.generated;
   const wm = facts?.waymark;
+  const c2cRouteId = source === "camptocamp" ? c2cRouteIdFromUrl(sourceUrl) : null;
   return (
     <div className="ui-glass v2-anim-in pointer-events-auto relative w-full rounded-lg p-3.5">
       <div className="flex items-start justify-between gap-2">
@@ -102,6 +113,17 @@ export default function V2SkiRouteBanner({
             >
               {avalancheNote.text}
             </p>
+          ) : null}
+          {c2cRouteId ? <V2RouteAccess c2cRouteId={c2cRouteId} /> : null}
+          {c2cRouteId || start ? (
+            // Sezioni dati (meteo, uscite, neve, webcam, incidenti): scorrono qui dentro per non coprire la mappa.
+            <div className="max-h-[45vh] overflow-y-auto overscroll-contain">
+              {start ? <V2MountainWeather lat={start.lat} lng={start.lng} /> : null}
+              {c2cRouteId ? <V2RouteOutings c2cRouteId={c2cRouteId} /> : null}
+              {start ? <V2SnowStations lat={start.lat} lng={start.lng} refElevationM={start.ele ?? null} /> : null}
+              {start ? <V2Webcams lat={start.lat} lng={start.lng} /> : null}
+              {start ? <V2AvalancheIncidents lat={start.lat} lng={start.lng} radiusKm={8} /> : null}
+            </div>
           ) : null}
           {generated ? (
             <p className="mt-0.5 text-[10px] italic text-[color:var(--hmr-muted)]">Testo generato automaticamente dai dati del percorso.</p>

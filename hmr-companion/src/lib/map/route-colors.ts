@@ -11,7 +11,7 @@
  * Sfondi chiari tipici sotto le tracce: carta avorio e bosco (il caso peggiore).
  * Allineati a SWISS.paper / SWISS.forest in swiss-style.ts.
  */
-export const LIGHT_MAP_SAMPLES = ["#f6f3ea", "#d4e3c2"] as const;
+export const LIGHT_MAP_SAMPLES = ["#ebe8df", "#cad9b9"] as const;
 /** Soglia WCAG per elementi grafici (3:1) con un piccolo margine per l'ombreggiatura. */
 export const MIN_CONTRAST = 3.2;
 

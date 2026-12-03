@@ -34,10 +34,16 @@
     "backfill:route-derived": "tsx scripts/backfill-route-derived.ts",
     "db:migrate": "tsx scripts/migrate-db.ts",
     "bundle:eaws": "tsx scripts/bundle-eaws-regions-it.ts",
-    "icons:pwa": "node scripts/generate-pwa-icons.mjs"
+    "icons:pwa": "node scripts/generate-pwa-icons.mjs",
+    "import:c2c:outings": "tsx scripts/import-c2c-outings.ts",
+    "import:c2c:waypoints": "tsx scripts/import-c2c-waypoints.ts",
+    "import:snow-stations": "tsx scripts/import-snow-stations.ts",
+    "import:avalanche-incidents": "tsx scripts/import-avalanche-incidents.ts",
+    "bundle:eaws:east": "tsx scripts/bundle-eaws-regions.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
+    "@mapbox/vector-tile": "^2.0.5",
     "better-sqlite3": "^12.8.0",
     "fflate": "^0.8.3",
     "fit-file-parser": "^6.2.7",
@@ -45,6 +51,7 @@
     "maplibre-gl": "^5.22.0",
     "next": "16.2.3",
     "osm-pbf-parser": "^2.3.0",
+    "pbf": "^4.0.2",
     "pmtiles": "^4.5.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",

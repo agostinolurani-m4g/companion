@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import V2ConnectedAccounts from "@/components/v2/V2ConnectedAccounts";
 import V2PhotoCapture from "@/components/v2/V2PhotoCapture";
+import V2TrainingStats from "@/components/v2/V2TrainingStats";
 import type { UserRouteActivity, UserRouteVisibility } from "@/lib/db";
 import { avatarUrl } from "@/lib/social-labels";
 import { OutingCardList } from "@/components/v2/V2OutingList";
@@ -117,7 +118,7 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
   }, []);
 
   const loadRoutes = useCallback(async (scope: "mine" | "public") => {
-    const res = await fetch(`/api/v2/routes?scope=${scope === "public" ? "public" : "mine"}`);
+    const res = await fetch(`/api/v2/routes?scope=${scope === "public" ? "public" : "mine"}&geometry=0`);
     const data = (await res.json()) as { error?: string; routes?: RouteItem[] };
     if (!res.ok) throw new Error(data.error ?? "Percorsi non caricati");
     setRoutes(data.routes ?? []);
@@ -292,6 +293,8 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
             </div>
 
             <V2ConnectedAccounts />
+
+            <V2TrainingStats />
 
             <div className="hmr-panel rounded-lg border border-[color:var(--hmr-border)]/80 p-4">
               <h2 className="text-sm font-medium">Percorsi per sport</h2>
