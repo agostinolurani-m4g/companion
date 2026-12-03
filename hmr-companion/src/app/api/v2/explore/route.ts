@@ -56,7 +56,16 @@ export async function GET(req: Request) {
 
   // Geometrie alleggerite: a zoom basso bastano pochi vertici per tracciato.
   const maxPts = zoom >= 14 ? 800 : zoom >= 12 ? 300 : zoom >= 10 ? 120 : 60;
-  const geojson = routesToExploreGeoJson(routes, maxPts);
+  // Un solo JSON.parse per percorso (serve sia alla FeatureCollection sia agli estremi).
+  const parsedById = new Map<string, GeoJSON.GeoJSON | null>();
+  for (const r of routes) {
+    try {
+      parsedById.set(r.id, JSON.parse(r.geojson) as GeoJSON.GeoJSON);
+    } catch {
+      parsedById.set(r.id, null);
+    }
+  }
+  const geojson = routesToExploreGeoJson(routes, maxPts, parsedById);
   const includeOutings = scope !== "public";
   return NextResponse.json({
     scope,
@@ -65,12 +74,7 @@ export async function GET(req: Request) {
     total: total ?? routes.length,
     geojson,
     routes: routes.map((r) => {
-      let parsed: GeoJSON.GeoJSON;
-      try {
-        parsed = JSON.parse(r.geojson) as GeoJSON.GeoJSON;
-      } catch {
-        parsed = { type: "FeatureCollection", features: [] };
-      }
+      const parsed: GeoJSON.GeoJSON = parsedById.get(r.id) ?? { type: "FeatureCollection", features: [] };
       const ep = routeEndpoints(parsed);
       const outingCount = includeOutings
         ? countOutingsVisibleForRoute(r.id, auth.email)

@@ -4,26 +4,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import V2OutingList, { outingHref } from "@/components/v2/V2OutingList";
-import V2OutingPlanPanel from "@/components/v2/V2OutingPlanPanel";
-import V2PrecisionForecast from "@/components/v2/V2PrecisionForecast";
+import dynamic from "next/dynamic";
 import { stopKindFromOutdoorKind, stopKindFromPoiCategory } from "@/lib/outings-types";
 import { useOutingDraft } from "@/lib/use-outing-draft";
 import V2ExploreAside from "@/components/v2/V2ExploreAside";
-import V2PhotoCapture from "@/components/v2/V2PhotoCapture";
-import V2PhotoLightbox from "@/components/v2/V2PhotoLightbox";
-import { V2HighlightCreateSheet, V2HighlightSheet } from "@/components/v2/V2HighlightSheet";
 import V2RoutePopularity, {
   untroddenFeatureCollection,
   type RouteAlternativeDto,
   type RoutePopularityDto,
 } from "@/components/v2/V2RoutePopularity";
-import V2ReportSheet, { V2ReportCreateSheet } from "@/components/v2/V2ReportSheet";
 import V2SkiRouteBanner from "@/components/v2/V2SkiRouteBanner";
 import V2PlanMap, { type V2MapClickTarget, type V2Waypoint } from "@/components/v2/V2PlanMap";
 import V2PoiBanner, { targetFromMapPlace, targetFromSearchPoi } from "@/components/v2/V2PoiBanner";
-import V2FeatureSheet from "@/components/v2/V2FeatureSheet";
-import V2AreaDataPanel from "@/components/v2/V2AreaDataPanel";
-import V2AlongRoutePanel from "@/components/v2/V2AlongRoutePanel";
 import V2AlongMediaPanel, { useAlongMedia } from "@/components/v2/V2AlongMediaPanel";
 import { photosToGeoJson } from "@/lib/photo-geo";
 import V2WaypointList from "@/components/v2/V2WaypointList";
@@ -62,7 +54,6 @@ import {
 import type { RoutePreference } from "@/lib/openrouteservice-route";
 import type { TrackSurfaceKind } from "@/lib/surface-osm";
 import { isUserRouteActivity, outingNewHref, outingPlanHref, routeEditorHref, SPORTS } from "@/lib/sports";
-import V2ConditionsPanel from "@/components/v2/V2ConditionsPanel";
 import V2SportChips from "@/components/v2/V2SportChips";
 import { useFieldReportsOnMap } from "@/lib/use-field-reports-map";
 import { useOutdoorFeaturesOnMap } from "@/lib/use-outdoor-features-map";
@@ -75,6 +66,21 @@ import { SKI_AVALANCHE_DEFAULT_OPACITY, SKI_SLOPE_DEFAULT_OPACITY } from "@/lib/
 import { estimateDurationMin, formatDuration } from "@/lib/route-time";
 import { geojsonLineToGpx } from "@/lib/gpx";
 import { insertIndexForPoint } from "@/lib/route-insert";
+
+const V2OutingPlanPanel = dynamic(() => import("@/components/v2/V2OutingPlanPanel"), { ssr: false, loading: () => null });
+const V2PrecisionForecast = dynamic(() => import("@/components/v2/V2PrecisionForecast"), { ssr: false, loading: () => null });
+const V2Navigation = dynamic(() => import("@/components/v2/nav/V2Navigation"), { ssr: false, loading: () => null });
+const V2PhotoCapture = dynamic(() => import("@/components/v2/V2PhotoCapture"), { ssr: false, loading: () => null });
+const V2PhotoLightbox = dynamic(() => import("@/components/v2/V2PhotoLightbox"), { ssr: false, loading: () => null });
+const V2HighlightCreateSheet = dynamic(() => import("@/components/v2/V2HighlightSheet").then((m) => m.V2HighlightCreateSheet), { ssr: false, loading: () => null });
+const V2HighlightSheet = dynamic(() => import("@/components/v2/V2HighlightSheet").then((m) => m.V2HighlightSheet), { ssr: false, loading: () => null });
+const V2ReportSheet = dynamic(() => import("@/components/v2/V2ReportSheet"), { ssr: false, loading: () => null });
+const V2ReportCreateSheet = dynamic(() => import("@/components/v2/V2ReportSheet").then((m) => m.V2ReportCreateSheet), { ssr: false, loading: () => null });
+const V2FeatureSheet = dynamic(() => import("@/components/v2/V2FeatureSheet"), { ssr: false, loading: () => null });
+const V2AreaDataPanel = dynamic(() => import("@/components/v2/V2AreaDataPanel"), { ssr: false, loading: () => null });
+const V2AlongRoutePanel = dynamic(() => import("@/components/v2/V2AlongRoutePanel"), { ssr: false, loading: () => null });
+const V2RoundTripPanel = dynamic(() => import("@/components/v2/V2RoundTripPanel"), { ssr: false, loading: () => null });
+const V2ConditionsPanel = dynamic(() => import("@/components/v2/V2ConditionsPanel"), { ssr: false, loading: () => null });
 
 type Props = {
   isAdmin?: boolean;
@@ -213,6 +219,9 @@ export default function V2RouteBuilder({ username }: Props) {
   const [routeTech, setRouteTech] = useState<RouteTech | null>(null);
   const [popularity, setPopularity] = useState<RoutePopularityDto | null>(null);
   const [alternatives, setAlternatives] = useState<RouteAlternativeDto[]>([]);
+  /** Giro ad anello: pannello aperto e anteprima dei giri proposti sulla mappa. */
+  const [roundTripOpen, setRoundTripOpen] = useState(false);
+  const [roundTripPreview, setRoundTripPreview] = useState<import("@/lib/ors-route-tech").RouteColoredSegment[] | null>(null);
   const [lengthKm, setLengthKm] = useState(0);
   const [elevGainM, setElevGainM] = useState(0);
   const [elevLossM, setElevLossM] = useState(0);
@@ -1057,6 +1066,20 @@ export default function V2RouteBuilder({ username }: Props) {
     },
     [commitWaypoints],
   );
+  /** "Cosa c'è qui": azioni sul punto premuto (partenza, tappa nel tratto giusto, arrivo). */
+  const onPointAction = useCallback(
+    (action: "start" | "via" | "end", p: { lng: number; lat: number }) => {
+      commitWaypoints((wps) => {
+        const wp = { lng: p.lng, lat: p.lat };
+        if (action === "start") return wps.length ? [wp, ...wps.slice(1)] : [wp];
+        if (action === "end") return wps.length >= 2 ? [...wps.slice(0, -1), wp] : [...wps, wp];
+        if (wps.length < 2) return [...wps, wp];
+        const { index } = insertIndexForPoint(wps, p, routeCoordsRef.current);
+        return [...wps.slice(0, index), wp, ...wps.slice(index)];
+      });
+    },
+    [commitWaypoints],
+  );
   /** Scheda Gita aperta su una traccia salvata: i luoghi scelti diventano soste, la traccia non cambia. */
   const outingMode = tab === "outing" && !!routeId && !isExplore;
   const saveOuting = async () => {
@@ -1079,6 +1102,7 @@ export default function V2RouteBuilder({ username }: Props) {
   /* ─────────────── Derivati ─────────────── */
   const durationMin = estimateDurationMin(activity, lengthKm, elevGainM, elevLossM);
   const hasRoute = !!routeCoords && routeCoords.length >= 2;
+  const [navOpen, setNavOpen] = useState(false);
   const hasProfile = profileCoords.length >= 2;
   const maxElev = useMemo(() => {
     let m = -Infinity;
@@ -1249,6 +1273,10 @@ export default function V2RouteBuilder({ username }: Props) {
           <Icon name="download" size={15} />
           GPX
         </button>
+        <button type="button" disabled={!hasRoute} onClick={() => setNavOpen(true)} className="ui-btn ui-btn-sm" title="Navigazione passo-passo con la tua posizione">
+          <Icon name="navigate" size={15} />
+          Naviga
+        </button>
         {routeId ? (
           <Link href={`/v2/segmenti/nuovo?route=${encodeURIComponent(routeId)}`} className="ui-btn ui-btn-sm" title="Crea un segmento con classifica da un tratto">
             <Icon name="trophy" size={15} />
@@ -1270,12 +1298,13 @@ export default function V2RouteBuilder({ username }: Props) {
   const untroddenGeo = useMemo(() => untroddenFeatureCollection(popularity), [popularity]);
   // Colori applicati lato client (le risposte in cache possono avere una palette precedente).
   const routeSegments = useMemo(() => {
+    if (roundTripPreview) return roundTripPreview;
     if (!routeTech) return null;
     if (colorBy === "category" && routeTech.category_segments?.length) {
       return routeTech.category_segments.map((seg) => ({ ...seg, color: WAY_CATEGORY_COLORS[seg.category ?? "other"] }));
     }
     return routeTech.colored_segments.map((seg) => ({ ...seg, color: SURFACE_COLORS[seg.surface] }));
-  }, [routeTech, colorBy]);
+  }, [routeTech, colorBy, roundTripPreview]);
   const categoryRows = useMemo(() => {
     const km = terrain?.category_km ?? {};
     const total = Object.values(km).reduce((a, b) => a + (b ?? 0), 0);
@@ -1383,6 +1412,32 @@ export default function V2RouteBuilder({ username }: Props) {
             <div className="mt-4 h-[128px] lg:hidden">
               <ElevationProfile coords={profileCoords} hoverKm={hoverKm} onHoverKm={setHoverKm} />
             </div>
+          ) : null}
+
+          <button
+            type="button"
+            className="ui-btn ui-btn-sm mt-4 w-full justify-center"
+            aria-expanded={roundTripOpen}
+            onClick={() => setRoundTripOpen((v) => !v)}
+          >
+            <Icon name="loop" size={16} />
+            Giro ad anello
+          </button>
+          {roundTripOpen ? (
+            <V2RoundTripPanel
+              activity={activity}
+              preference={preference}
+              firstWaypoint={waypoints[0] ?? null}
+              viewport={mapViewport}
+              waypointCount={waypoints.length}
+              onPreview={setRoundTripPreview}
+              onFit={(bbox) => setFitTo({ bbox, key: Date.now() })}
+              onApply={(wps) => {
+                commitWaypoints(() => wps.map((w) => ({ lng: w.lng, lat: w.lat, label: w.label })));
+                setRoundTripOpen(false);
+              }}
+              onClose={() => setRoundTripOpen(false)}
+            />
           ) : null}
 
           <SectionTitle
@@ -1836,6 +1891,7 @@ export default function V2RouteBuilder({ username }: Props) {
           segmentsGeoJson={isExplore && explore.segmentsVisible ? explore.segmentsGeoJson : null}
           highlightsGeoJson={isExplore ? (explore.highlightsVisible ? explore.highlightsGeoJson : null) : alongHighlightsGeoJson}
           onHighlightSelect={isExplore ? explore.setSelectedHighlightId : setPlanHighlightId}
+          onPointAction={isExplore ? undefined : onPointAction}
           onSegmentSelect={isExplore ? (id) => router.push(`/v2/segmenti/${encodeURIComponent(id)}`) : undefined}
           onRouteSelect={isExplore ? explore.setSelectedRouteId : undefined}
           showWaypoints={!isExplore}
@@ -2197,6 +2253,16 @@ export default function V2RouteBuilder({ username }: Props) {
             explore.setSelectedReport(null);
             if (explore.mapBbox) void explore.loadOverlays(explore.mapBbox);
           }}
+        />
+      ) : null}
+
+      {navOpen && !isExplore && routeCoords && routeCoords.length >= 2 ? (
+        <V2Navigation
+          coords={routeCoords}
+          waypoints={waypoints}
+          activity={activity}
+          elevation={null}
+          onExit={() => setNavOpen(false)}
         />
       ) : null}
 

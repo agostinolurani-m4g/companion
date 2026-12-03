@@ -17,15 +17,26 @@ export function parseActivityFilter(raw: string | null): UserRouteActivity | nul
 }
 
 /** Converte percorsi in FeatureCollection per mappa esplorabile. */
-export function routesToExploreGeoJson(routes: UserRouteRow[], maxPoints?: number): GeoJSON.FeatureCollection {
+export function routesToExploreGeoJson(
+  routes: UserRouteRow[],
+  maxPoints?: number,
+  /** Geometrie già parsate (id percorso → GeoJSON, null se invalido): evita un secondo JSON.parse. */
+  parsedById?: Map<string, GeoJSON.GeoJSON | null>,
+): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature<GeoJSON.LineString>[] = [];
 
   for (const route of routes) {
     let geojson: GeoJSON.GeoJSON;
-    try {
-      geojson = JSON.parse(route.geojson) as GeoJSON.GeoJSON;
-    } catch {
-      continue;
+    if (parsedById?.has(route.id)) {
+      const cached = parsedById.get(route.id);
+      if (!cached) continue;
+      geojson = cached;
+    } else {
+      try {
+        geojson = JSON.parse(route.geojson) as GeoJSON.GeoJSON;
+      } catch {
+        continue;
+      }
     }
 
     if (route.activity === "ski") {

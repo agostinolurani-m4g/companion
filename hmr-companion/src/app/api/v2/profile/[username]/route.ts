@@ -7,7 +7,7 @@ import {
   ensureUserProfile,
   getUserStats,
   isFollowing,
-  listPublicRoutes,
+  listPublicRouteSummariesForOwner,
   listUserPhotos,
 } from "@/lib/db";
 import { serializeProfile, serializeUserStats } from "@/lib/social-serialize";
@@ -35,8 +35,7 @@ export async function GET(_req: Request, ctx: Ctx) {
     stats,
   });
 
-  const routes = listPublicRoutes()
-    .filter((r) => r.owner === u)
+  const routes = listPublicRouteSummariesForOwner(u)
     .map((r) => ({
       id: r.id,
       name: r.name,

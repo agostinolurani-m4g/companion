@@ -241,7 +241,7 @@ export function buildSwissTopoStyle(theme: "light" | "dark" = "light"): StyleSpe
       "source-layer": "landcover",
       minzoom: 12,
       filter: cls("sand"),
-      paint: { "fill-pattern": PAT.scree, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.4, 14, 1] },
+      paint: { "fill-pattern": PAT.scree, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 14, 0.95] },
     },
     {
       id: "landcover-wood-trees",

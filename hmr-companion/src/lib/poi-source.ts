@@ -5,7 +5,7 @@ import type { OsmPoiRow, PoiCategory } from "./db";
 import {
   localCoverageContainsAround,
   localCoverageContainsBbox,
-  localPoiCount,
+  hasLocalPois,
   queryLocalPoisAround,
   queryLocalPoisInBbox,
 } from "./db";
@@ -61,7 +61,7 @@ export async function getPoiTypesInBbox(
   bboxKeys: BboxCategoryKey[] | null
 ): Promise<{ nodes: OsmNode[]; source: PoiSource }> {
   const [south, west, north, east] = bbox;
-  if (localPoiCount() > 0 && localCoverageContainsBbox(south, west, north, east)) {
+  if (hasLocalPois() && localCoverageContainsBbox(south, west, north, east)) {
     const categories = poiCategoriesFromBboxKeys(bboxKeys);
     const rows = queryLocalPoisInBbox(south, west, north, east, categories);
     return { nodes: rows.map(rowToOsmNode), source: "local" };
@@ -77,7 +77,7 @@ export async function getPoiTypesAround(
   bboxKeys: BboxCategoryKey[] | null
 ): Promise<{ nodes: OsmNode[]; source: PoiSource }> {
   const rEff = clampPoiHarvestRadiusM(radiusM);
-  if (localPoiCount() > 0 && localCoverageContainsAround(lat, lng, rEff)) {
+  if (hasLocalPois() && localCoverageContainsAround(lat, lng, rEff)) {
     const categories = poiCategoriesFromBboxKeys(bboxKeys);
     const rows = queryLocalPoisAround(lat, lng, rEff, categories);
     return { nodes: rows.map(rowToOsmNode), source: "local" };

@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import V2PlanMap from "@/components/v2/V2PlanMap";
+import V2KudosBar from "@/components/v2/V2KudosBar";
 import V2PhotoCapture from "@/components/v2/V2PhotoCapture";
-import V2PhotoLightbox from "@/components/v2/V2PhotoLightbox";
+import dynamic from "next/dynamic";
+const V2PhotoLightbox = dynamic(() => import("@/components/v2/V2PhotoLightbox"), { ssr: false, loading: () => null });
 import { photosToGeoJson } from "@/lib/photo-geo";
 import V2OutingReportForm from "@/components/v2/V2OutingReportForm";
 import V2ConditionsPanel from "@/components/v2/V2ConditionsPanel";
@@ -15,6 +17,7 @@ import { sampleElevationsForLine } from "@/lib/elevation";
 import { buildStages, type ProfilePoint } from "@/lib/multiday";
 import { OutingStatusBadge } from "@/components/v2/V2OutingList";
 import Icon from "@/components/v2/ui/Icon";
+import V2Navigation from "@/components/v2/nav/V2Navigation";
 import { fetchJson } from "@/lib/fetch-json";
 import {
   CONDITION_FIELD_LABELS,
@@ -126,6 +129,7 @@ export default function V2OutingDetail({ outingId }: Props) {
   const [outing, setOuting] = useState<OutingDto | null>(null);
   const [route, setRoute] = useState<RouteInfo | null>(null);
   const [canEdit, setCanEdit] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const [canAddPhotos, setCanAddPhotos] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
@@ -243,6 +247,12 @@ export default function V2OutingDetail({ outingId }: Props) {
               </span>
             </p>
           ) : null}
+          {coords.length >= 2 ? (
+            <button type="button" className="ui-btn ui-btn-sm ui-btn-primary mt-2" onClick={() => setNavOpen(true)}>
+              <Icon name="navigate" size={15} />
+              Naviga
+            </button>
+          ) : null}
           {outing.participants.length ? (
             <p className="mt-1 text-[12px] text-[color:var(--hmr-muted)]">
               <Icon name="users" size={13} className="mr-1 inline" />
@@ -309,6 +319,8 @@ export default function V2OutingDetail({ outingId }: Props) {
             ) : null}
           </section>
         ) : null}
+
+        {outing.status === "done" && !reporting ? <V2KudosBar itemType="outing" itemId={outing.id} /> : null}
 
         {outing.photos.length || canAddPhotos ? (
           <section>
@@ -421,6 +433,15 @@ export default function V2OutingDetail({ outingId }: Props) {
           mapSport={activity}
         />
       </div>
+
+      {navOpen && coords.length >= 2 ? (
+        <V2Navigation
+          coords={coords as [number, number][]}
+          waypoints={outing.stops.map((s) => ({ lng: s.lng, lat: s.lat, label: s.name }))}
+          activity={activity}
+          onExit={() => setNavOpen(false)}
+        />
+      ) : null}
 
       {lightbox ? (
         <V2PhotoLightbox

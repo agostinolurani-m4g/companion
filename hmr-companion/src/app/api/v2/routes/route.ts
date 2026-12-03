@@ -16,7 +16,7 @@ export const runtime = "nodejs";
 const VALID_ACTIVITIES = new Set<UserRouteActivity>(USER_ROUTE_ACTIVITIES);
 const VALID_VISIBILITY = new Set<UserRouteVisibility>(["private", "public"]);
 
-function serializeRoute(row: ReturnType<typeof listRoutesForOwner>[number]) {
+function serializeRoute(row: ReturnType<typeof listRoutesForOwner>[number], withGeometry = true) {
   let meta_json: Record<string, unknown> | null = null;
   if (row.meta_json) {
     try {
@@ -30,12 +30,17 @@ function serializeRoute(row: ReturnType<typeof listRoutesForOwner>[number]) {
     owner: row.owner,
     name: row.name,
     activity: row.activity,
-    geojson: JSON.parse(row.geojson) as
-      | GeoJSON.Feature<GeoJSON.LineString>
-      | GeoJSON.FeatureCollection,
-    waypoints: JSON.parse(row.waypoints_json) as
-      | [number, number][]
-      | { ascent: [number, number][]; descent: [number, number][] },
+    // `?geometry=0`: liste che non disegnano la traccia (es. hub personale), niente geometria nel payload.
+    ...(withGeometry
+      ? {
+          geojson: JSON.parse(row.geojson) as
+            | GeoJSON.Feature<GeoJSON.LineString>
+            | GeoJSON.FeatureCollection,
+          waypoints: JSON.parse(row.waypoints_json) as
+            | [number, number][]
+            | { ascent: [number, number][]; descent: [number, number][] },
+        }
+      : {}),
     length_km: row.length_km,
     elev_gain_m: row.elev_gain_m,
     elev_loss_m: row.elev_loss_m,
@@ -57,15 +62,20 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url);
   const scope = url.searchParams.get("scope") ?? "mine";
+  const withGeometry = url.searchParams.get("geometry") !== "0";
+  const serialize = (row: Parameters<typeof serializeRoute>[0]) => serializeRoute(row, withGeometry);
 
   if (scope === "public") {
+    // Migliaia di percorsi pubblici importati con geometria completa = decine di MB: tetto ai più recenti.
+    const rawLimit = Number(url.searchParams.get("limit"));
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 2000) : 300;
     return NextResponse.json({
-      routes: listPublicRoutes().map(serializeRoute),
+      routes: listPublicRoutes(limit).map(serialize),
     });
   }
 
   return NextResponse.json({
-    routes: listRoutesForOwner(auth.email).map(serializeRoute),
+    routes: listRoutesForOwner(auth.email).map(serialize),
   });
 }
 

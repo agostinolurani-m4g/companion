@@ -81,6 +81,10 @@ export type V2PlanMapProps = {
   onReportSelect?: (reportId: string) => void;
   routeMarkersGeoJson?: GeoJSON.FeatureCollection | null;
   terrain3d?: boolean;
+  /** "Cosa c'è qui": azioni di pianificazione sul punto premuto (solo planner). */
+  onPointAction?: (action: import("./whats-here/WhatsHere").PointAction, p: { lng: number; lat: number }) => void;
+  /** Istanza MapLibre pronta (null allo smontaggio): per componenti che guidano la camera (navigazione). */
+  onMapReady?: (map: import("maplibre-gl").Map | null) => void;
   /** Sport attivo: stile topo e sovrapposizioni default. */
   mapSport?: UserRouteActivity;
   sportOverlays?: Partial<Record<MapOverlayId, boolean>>;

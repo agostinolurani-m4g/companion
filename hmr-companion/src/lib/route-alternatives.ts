@@ -1,6 +1,7 @@
 import { geoCacheGet, geoCacheSet, type UserRouteActivity } from "@/lib/db";
 import { activityToOrsProfile, buildOrsRequestBody, type RoutePreference } from "@/lib/openrouteservice-route";
 import { lineLengthKm } from "@/lib/osrm-route";
+import { getOpenRouteServiceBaseUrl } from "@/lib/env";
 
 /**
  * Varianti di percorso da ORS (`alternative_routes`, solo con 2 tappe), poi
@@ -25,7 +26,7 @@ export async function fetchOrsAlternatives(
   body.extra_info = [];
   body.alternative_routes = { target_count: 3, share_factor: 0.6, weight_factor: 1.6 };
   try {
-    const res = await fetch(`https://api.openrouteservice.org/v2/directions/${profile}/geojson`, {
+    const res = await fetch(`${getOpenRouteServiceBaseUrl()}/v2/directions/${profile}/geojson`, {
       method: "POST",
       headers: { Authorization: apiKey, "Content-Type": "application/json", Accept: "application/geo+json" },
       body: JSON.stringify(body),

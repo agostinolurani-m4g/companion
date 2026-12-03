@@ -6,7 +6,7 @@ import type Database from "better-sqlite3";
  * Nessun push: la campanella nella barra le mostra alla prossima apertura.
  */
 
-export type NotificationKind = "segment_pr" | "segment_crown" | "segment_crown_lost";
+export type NotificationKind = "segment_pr" | "segment_crown" | "segment_crown_lost" | "kudos" | "comment";
 
 export type NotificationRow = {
   id: string;
