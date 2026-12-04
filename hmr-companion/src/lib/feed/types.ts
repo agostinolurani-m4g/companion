@@ -7,8 +7,8 @@ export function isFeedItemType(raw: unknown): raw is FeedItemType {
   return typeof raw === "string" && (FEED_ITEM_TYPES as readonly string[]).includes(raw);
 }
 
-export type FeedFilter = "all" | "following" | "me";
-export const FEED_FILTERS: readonly FeedFilter[] = ["all", "following", "me"];
+export type FeedFilter = "all" | "following" | "groups" | "me";
+export const FEED_FILTERS: readonly FeedFilter[] = ["all", "following", "groups", "me"];
 
 export function isFeedFilter(raw: unknown): raw is FeedFilter {
   return typeof raw === "string" && (FEED_FILTERS as readonly string[]).includes(raw);
@@ -32,6 +32,8 @@ export type CommentDto = {
   body: string;
   created_at: number;
   can_delete: boolean;
+  can_edit: boolean;
+  edited: boolean;
 };
 
 export type FeedStat = { label: string; value: string };
@@ -63,3 +65,5 @@ export type FeedItem = {
 };
 
 export type FeedPage = { items: FeedItem[]; next_cursor: string | null };
+
+export type SuggestedPerson = FeedPerson & { activity_count: number; last_at: number };

@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { isKnownHmrUser, requireV2Beta } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { isBlockedPair, hiddenUsers } from "@/lib/social-moderation";
+import { profileActivity } from "@/lib/feed/feed";
+import { feedDeps } from "@/lib/feed/server";
 import {
   countFollowers,
   countFollowing,
@@ -26,6 +30,10 @@ export async function GET(_req: Request, ctx: Ctx) {
     return NextResponse.json({ error: "Utente non trovato" }, { status: 404 });
   }
 
+  const db = getDb();
+  if (isBlockedPair(db, auth.email, u)) {
+    return NextResponse.json({ error: "Utente non trovato" }, { status: 404 });
+  }
   const row = ensureUserProfile(u);
   const stats = getUserStats(u);
   const profile = serializeProfile(row, {
@@ -60,6 +68,7 @@ export async function GET(_req: Request, ctx: Ctx) {
     stats: serializeUserStats(stats),
     routes,
     photos,
+    activity: profileActivity(db, u, auth.email, feedDeps),
     is_self: auth.email === u,
     is_following: auth.email === u ? false : isFollowing(auth.email, u),
   });

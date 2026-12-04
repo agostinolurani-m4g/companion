@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "@/components/v2/ui/Icon";
+import { timeAgoIt } from "@/lib/feed/pure";
+import { groupByDay } from "@/lib/social-pure";
 
 export type NotificationDto = {
   id: string;
-  kind: "segment_pr" | "segment_crown" | "segment_crown_lost" | "kudos" | "comment";
+  kind: "segment_pr" | "segment_crown" | "segment_crown_lost" | "kudos" | "comment" | "mention" | "report_confirmed" | "report_resolved" | "group_invite" | "sos" | "sos_ack" | "checkin_due" | "checkin_overdue" | "certification_approved" | "certification_rejected" | "group_mention" | "group_join_request" | "group_join_approved" | "group_role";
   title: string;
   body: string;
   href: string | null;
@@ -54,68 +56,119 @@ const KIND_ICON: Record<NotificationDto["kind"], string> = {
   segment_crown_lost: "⚔",
   kudos: "👏",
   comment: "💬",
+  mention: "@",
+  report_confirmed: "✔",
+  report_resolved: "✅",
+  group_invite: "👥",
+  sos: "🆘",
+  sos_ack: "🤝",
+  checkin_due: "⏰",
+  checkin_overdue: "⚠",
+  certification_approved: "🎖",
+  certification_rejected: "✖",
+  group_mention: "@",
+  group_join_request: "🙋",
+  group_join_approved: "👥",
+  group_role: "⭐",
 };
 
-function timeAgo(t: number): string {
-  const s = Math.max(0, (Date.now() - t) / 1000);
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min fa`;
-  if (s < 86400) return `${Math.round(s / 3600)} h fa`;
-  return new Date(t).toLocaleDateString("it-IT", { day: "numeric", month: "short" });
-}
-
-/** Elenco notifiche (usato nella campanella e nella pagina profilo). */
+/** Elenco notifiche raggruppate per giorno (campanella e pagina profilo). Non segna lette da solo. */
 export function V2NotificationsList({ onNavigate }: { onNavigate?: () => void }) {
   const [items, setItems] = useState<NotificationDto[] | null>(null);
+  const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     const d = await fetchNotifications();
     setItems(d?.notifications ?? []);
-    if (d && d.unread > 0) {
-      const r = await fetch("/api/v2/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(
-        () => null,
-      );
-      if (r?.ok) window.dispatchEvent(new CustomEvent(EVENT, { detail: 0 }));
-    }
   }, []);
   useEffect(() => {
     void load();
   }, [load]);
 
-  if (items == null) return <p className="p-3 text-xs text-[color:var(--hmr-muted)]">Carico…</p>;
+  const markRead = async (ids?: string[]) => {
+    setBusy(true);
+    const r = await fetch("/api/v2/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(ids ? { ids } : {}),
+    }).catch(() => null);
+    setBusy(false);
+    if (!r?.ok) return;
+    const d = (await r.json().catch(() => null)) as { unread?: number } | null;
+    const now = Date.now();
+    setItems((cur) => cur?.map((n) => (!ids || ids.includes(n.id) ? { ...n, read_at: n.read_at ?? now } : n)) ?? cur);
+    window.dispatchEvent(new CustomEvent(EVENT, { detail: d?.unread ?? 0 }));
+  };
+
+  if (items == null) {
+    return (
+      <div className="animate-pulse space-y-2 p-3" aria-hidden>
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="block h-10 rounded bg-[color:var(--hmr-elev)]" />
+        ))}
+      </div>
+    );
+  }
   if (!items.length) {
     return (
       <p className="p-3 text-xs text-[color:var(--hmr-muted)]">
-        Nessuna notifica. Qui trovi complimenti, commenti, nuovi record e corone sui segmenti.
+        Nessuna notifica. Qui trovi complimenti, commenti, menzioni, nuovi record e corone sui segmenti.
       </p>
     );
   }
+  const unread = items.filter((n) => !n.read_at).length;
   return (
-    <ul className="divide-y divide-[color:var(--hmr-border)]">
-      {items.map((n) => {
-        const inner = (
-          <div className={`flex gap-2.5 px-3 py-2.5 ${n.read_at ? "" : "bg-[color:var(--hmr-accent-dim)]"}`}>
-            <span className="text-base leading-5" aria-hidden>
-              {KIND_ICON[n.kind] ?? "•"}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[12.5px] font-medium leading-snug">{n.title}</span>
-              {n.body ? <span className="block text-[11.5px] text-[color:var(--hmr-muted)]">{n.body}</span> : null}
-              <span className="block text-[10.5px] text-[color:var(--hmr-faint)]">{timeAgo(n.created_at)}</span>
-            </span>
-          </div>
-        );
-        return (
-          <li key={n.id}>
-            {n.href ? (
-              <Link href={n.href} onClick={onNavigate} className="block hover:bg-[color:var(--hmr-elev)]">
-                {inner}
-              </Link>
-            ) : (
-              inner
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <div>
+      {unread > 0 ? (
+        <div className="flex items-center justify-between border-b border-[color:var(--hmr-border)] px-3 py-1.5">
+          <span className="text-[12px] text-[color:var(--hmr-muted)]">{unread} non lette</span>
+          <button type="button" disabled={busy} onClick={() => void markRead()} className="ui-btn ui-btn-sm ui-btn-ghost min-h-[44px]">
+            Segna tutte come lette
+          </button>
+        </div>
+      ) : null}
+      {groupByDay(items).map((g) => (
+        <section key={g.key} aria-label={g.label}>
+          <h3 className="bg-[color:var(--hmr-elev)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">{g.label}</h3>
+          <ul className="divide-y divide-[color:var(--hmr-border)]">
+            {g.items.map((n) => {
+              const inner = (
+                <div className={`flex min-h-[44px] gap-2.5 px-3 py-2.5 ${n.read_at ? "" : "bg-[color:var(--hmr-accent-dim)]"}`}>
+                  <span className="w-5 text-center text-base leading-5" aria-hidden>
+                    {KIND_ICON[n.kind] ?? "•"}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-[12.5px] leading-snug ${n.read_at ? "" : "font-semibold"}`}>{n.title}</span>
+                    {n.body ? <span className="block truncate text-[11.5px] text-[color:var(--hmr-muted)]">{n.body}</span> : null}
+                    <span className="block text-[10.5px] text-[color:var(--hmr-faint)]">{timeAgoIt(n.created_at)}</span>
+                  </span>
+                  {!n.read_at ? <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[color:var(--hmr-accent)]" aria-label="Non letta" /> : null}
+                </div>
+              );
+              return (
+                <li key={n.id}>
+                  {n.href ? (
+                    <Link
+                      href={n.href}
+                      onClick={() => {
+                        if (!n.read_at) void markRead([n.id]);
+                        onNavigate?.();
+                      }}
+                      className="block hover:bg-[color:var(--hmr-elev)]"
+                    >
+                      {inner}
+                    </Link>
+                  ) : (
+                    <button type="button" className="block w-full text-left" onClick={() => !n.read_at && void markRead([n.id])}>
+                      {inner}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 

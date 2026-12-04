@@ -66,5 +66,9 @@ export async function GET(req: Request) {
   }
   for (const p of remote) if (!byKey.has(p.id)) byKey.set(p.id, p);
 
-  return NextResponse.json({ peaks: [...byKey.values()], radius_km: RADIUS_KM });
+  // Le vette cambiano di rado: la cella da 0,25° si riusa anche dalla cache del browser.
+  return NextResponse.json(
+    { peaks: [...byKey.values()], radius_km: RADIUS_KM },
+    { headers: { "Cache-Control": "private, max-age=3600" } },
+  );
 }

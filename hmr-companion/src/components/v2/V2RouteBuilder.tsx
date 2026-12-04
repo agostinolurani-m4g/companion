@@ -53,6 +53,8 @@ import {
 } from "@/lib/ors-route-tech";
 import type { RoutePreference } from "@/lib/openrouteservice-route";
 import type { TrackSurfaceKind } from "@/lib/surface-osm";
+import { useConfirm } from "@/components/v2/ui/ConfirmDialog";
+import { absoluteUrl, shareFeedback, shareOrCopy } from "@/lib/share";
 import { isUserRouteActivity, outingNewHref, outingPlanHref, routeEditorHref, SPORTS } from "@/lib/sports";
 import V2SportChips from "@/components/v2/V2SportChips";
 import { useFieldReportsOnMap } from "@/lib/use-field-reports-map";
@@ -75,6 +77,8 @@ const V2PhotoLightbox = dynamic(() => import("@/components/v2/V2PhotoLightbox"),
 const V2HighlightCreateSheet = dynamic(() => import("@/components/v2/V2HighlightSheet").then((m) => m.V2HighlightCreateSheet), { ssr: false, loading: () => null });
 const V2HighlightSheet = dynamic(() => import("@/components/v2/V2HighlightSheet").then((m) => m.V2HighlightSheet), { ssr: false, loading: () => null });
 const V2ReportSheet = dynamic(() => import("@/components/v2/V2ReportSheet"), { ssr: false, loading: () => null });
+import { V2ReportOutboxBanner } from "@/components/v2/V2ReportOutboxBanner";
+import { voteOnReport } from "@/lib/report-actions";
 const V2ReportCreateSheet = dynamic(() => import("@/components/v2/V2ReportSheet").then((m) => m.V2ReportCreateSheet), { ssr: false, loading: () => null });
 const V2FeatureSheet = dynamic(() => import("@/components/v2/V2FeatureSheet"), { ssr: false, loading: () => null });
 const V2AreaDataPanel = dynamic(() => import("@/components/v2/V2AreaDataPanel"), { ssr: false, loading: () => null });
@@ -179,7 +183,7 @@ function slugify(s: string): string {
 function StatCell({ label, value, unit, icon }: { label: string; value: string; unit?: string; icon?: React.ReactNode }) {
   return (
     <div className="min-w-0 flex-1">
-      <div className="flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">
+      <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">
         {icon}
         {label}
       </div>
@@ -254,6 +258,7 @@ export default function V2RouteBuilder({ username }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [visibility, setVisibility] = useState<UserRouteVisibility>("private");
+  const [confirm, confirmDialog] = useConfirm();
   const [mapAction, setMapAction] = useState<MapAction | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
   /** Il server ha instradato col ripiego per auto (chiave ORS mancante): il percorso non vale per lo sport scelto. */
@@ -1021,6 +1026,52 @@ export default function V2RouteBuilder({ username }: Props) {
     }
   };
 
+  const shareRoute = async () => {
+    if (!routeId) {
+      const ok = await confirm({
+        title: "Salva prima il percorso",
+        message: "Per condividerlo serve un link: salva la traccia e poi premi di nuovo Condividi.",
+        confirmLabel: "Salva ora",
+      });
+      if (ok) await saveRoute();
+      return;
+    }
+    if (visibility !== "public") {
+      const ok = await confirm({
+        title: "Percorso privato",
+        message: "Il percorso è privato: chi apre il link non lo vedrà. Rendilo pubblico?",
+        confirmLabel: "Rendi pubblico",
+      });
+      if (!ok) return;
+      try {
+        const res = await fetch(`/api/v2/routes/${encodeURIComponent(routeId)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ visibility: "public" }),
+        });
+        if (!res.ok) {
+          const d = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(d.error ?? "Impossibile rendere pubblico il percorso");
+        }
+        setVisibility("public");
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : String(e));
+        return;
+      }
+    }
+    const title = name.trim() || "Percorso HMR";
+    const r = await shareOrCopy({
+      title,
+      text: `${title} su HMR Companion`,
+      url: absoluteUrl(routeEditorHref(activity, routeId)),
+    });
+    const msg = shareFeedback(r);
+    if (msg) {
+      setNotice(msg);
+      setTimeout(() => setNotice(null), 2500);
+    }
+  };
+
   const exportGpx = () => {
     if (!routeCoords || routeCoords.length < 2) return;
     const coords3d =
@@ -1088,7 +1139,7 @@ export default function V2RouteBuilder({ username }: Props) {
       const id = await outingDraft.save(routeId, name.trim() || "Gita");
       router.push(outingHref(id));
     } catch {
-      /* errore mostrato dal pannello */
+      /* l'errore resta in outingDraft.error, mostrato da V2OutingPlanPanel (tab Gita) */
     }
   };
   const outingOvernights = useMemo(
@@ -1162,10 +1213,10 @@ export default function V2RouteBuilder({ username }: Props) {
           <h1 className="truncate text-[18px] font-bold tracking-tight">{name.trim() || (routeId ? "Percorso" : "Nuovo percorso")}</h1>
         </div>
         <div className="flex shrink-0 gap-0.5">
-          <button type="button" className="ui-icon-btn !h-9 !w-9" onClick={undo} disabled={!canUndo} title="Annulla (Ctrl+Z)" aria-label="Annulla">
+          <button type="button" className="ui-icon-btn !h-11 !w-11 lg:!h-9 lg:!w-9" onClick={undo} disabled={!canUndo} title="Annulla (Ctrl+Z)" aria-label="Annulla">
             <Icon name="undo" size={18} />
           </button>
-          <button type="button" className="ui-icon-btn !h-9 !w-9" onClick={redo} disabled={!canRedo} title="Ripeti (Ctrl+Shift+Z)" aria-label="Ripeti">
+          <button type="button" className="ui-icon-btn !h-11 !w-11 lg:!h-9 lg:!w-9" onClick={redo} disabled={!canRedo} title="Ripeti (Ctrl+Shift+Z)" aria-label="Ripeti">
             <Icon name="redo" size={18} />
           </button>
         </div>
@@ -1235,7 +1286,7 @@ export default function V2RouteBuilder({ username }: Props) {
           onChange={(e) => setName(e.target.value)}
           placeholder="Nome della traccia"
           aria-label="Nome traccia"
-          className="ui-input !min-h-[38px] flex-1 !text-[13px]"
+          className="ui-input !min-h-[44px] flex-1 !text-[16px] lg:!min-h-[38px] lg:!text-[13px]"
         />
         <button
           type="button"
@@ -1252,7 +1303,7 @@ export default function V2RouteBuilder({ username }: Props) {
         <label className="flex flex-1 cursor-pointer items-center gap-2 text-[12.5px] text-[color:var(--hmr-muted)]">
           <input
             type="checkbox"
-            className="h-4 w-4 accent-[color:var(--hmr-accent)]"
+            className="h-5 w-5 accent-[color:var(--hmr-accent)]"
             checked={visibility === "public"}
             onChange={(e) => setVisibility(e.target.checked ? "public" : "private")}
           />
@@ -1268,6 +1319,10 @@ export default function V2RouteBuilder({ username }: Props) {
         >
           <Icon name="flag" size={15} />
           Gita
+        </button>
+        <button type="button" disabled={!hasRoute} onClick={() => void shareRoute()} className="ui-btn ui-btn-sm" title="Condividi il link del percorso">
+          <Icon name="route" size={15} />
+          Condividi
         </button>
         <button type="button" disabled={!hasRoute} onClick={exportGpx} className="ui-btn ui-btn-sm">
           <Icon name="download" size={15} />
@@ -1338,7 +1393,7 @@ export default function V2RouteBuilder({ username }: Props) {
             {t.label}
             {t.badge ? (
               <span
-                className={`min-w-[18px] rounded-full px-1.5 text-[10.5px] font-bold leading-[18px] ${
+                className={`min-w-[18px] rounded-full px-1.5 text-[11px] font-bold leading-[18px] ${
                   t.id === "conditions"
                     ? "bg-[color:var(--hmr-warn)]/10 text-[color:var(--hmr-warn)]"
                     : "bg-[color:var(--hmr-accent-dim)] text-[color:var(--hmr-accent)]"
@@ -1445,7 +1500,7 @@ export default function V2RouteBuilder({ username }: Props) {
               <div className="flex gap-0.5">
                 <button
                   type="button"
-                  className="ui-icon-btn !h-8 !w-8 lg:!hidden"
+                  className="ui-icon-btn !h-11 !w-11 lg:!h-8 lg:!w-8 lg:!hidden"
                   onClick={undo}
                   disabled={!canUndo}
                   aria-label="Annulla"
@@ -1455,7 +1510,7 @@ export default function V2RouteBuilder({ username }: Props) {
                 </button>
                 <button
                   type="button"
-                  className="ui-icon-btn !h-8 !w-8"
+                  className="ui-icon-btn !h-11 !w-11 lg:!h-8 lg:!w-8"
                   onClick={reverseRoute}
                   disabled={waypoints.length < 2}
                   title="Inverti senso"
@@ -1465,7 +1520,7 @@ export default function V2RouteBuilder({ username }: Props) {
                 </button>
                 <button
                   type="button"
-                  className="ui-icon-btn !h-8 !w-8"
+                  className="ui-icon-btn !h-11 !w-11 lg:!h-8 lg:!w-8"
                   onClick={closeLoop}
                   disabled={waypoints.length < 2}
                   title="Chiudi ad anello (torna al via)"
@@ -1475,7 +1530,7 @@ export default function V2RouteBuilder({ username }: Props) {
                 </button>
                 <button
                   type="button"
-                  className="ui-icon-btn !h-8 !w-8 hover:!text-[color:var(--hmr-danger)]"
+                  className="ui-icon-btn !h-11 !w-11 lg:!h-8 lg:!w-8 hover:!text-[color:var(--hmr-danger)]"
                   onClick={clearAll}
                   disabled={waypoints.length === 0 && pois.length === 0}
                   title="Pulisci tutto"
@@ -1857,7 +1912,11 @@ export default function V2RouteBuilder({ username }: Props) {
   );
 
   return (
-    <div className="relative min-h-0 flex-1 overflow-hidden">
+    <div
+      className="relative min-h-0 flex-1 overflow-hidden"
+      style={{ ["--v2-sheet-b" as string]: `${sheetH}px` }}
+    >
+      {confirmDialog}
       <div className="absolute inset-0">
         <V2PlanMap
           waypoints={isExplore ? [] : waypoints}
@@ -1975,7 +2034,7 @@ export default function V2RouteBuilder({ username }: Props) {
         ) : null}
 
         {!isExplore && mapAction && mapAction.kind !== "poi" ? (
-          <div className="absolute inset-x-2 bottom-2 flex justify-center sm:bottom-3">
+          <div className="absolute inset-x-2 bottom-[calc(var(--v2-sheet-b,0px)+0.5rem)] flex justify-center sm:bottom-[calc(var(--v2-sheet-b,0px)+0.75rem)]">
             <div className="ui-glass v2-anim-in pointer-events-auto w-full max-w-[420px] rounded-lg p-3">
               {mapAction.kind === "new_point" ? (
                 <>
@@ -1987,7 +2046,7 @@ export default function V2RouteBuilder({ username }: Props) {
                         {insertPreview ? ` · tra tappa ${insertPreview.after + 1} e ${insertPreview.before + 1}` : ""}
                       </p>
                     </div>
-                    <button type="button" onClick={dismissAction} className="ui-icon-btn !h-8 !w-8 shrink-0" aria-label="Annulla">
+                    <button type="button" onClick={dismissAction} className="ui-icon-btn !h-11 !w-11 lg:!h-8 lg:!w-8 shrink-0" aria-label="Annulla">
                       <Icon name="x" size={17} />
                     </button>
                   </div>
@@ -2053,7 +2112,7 @@ export default function V2RouteBuilder({ username }: Props) {
                       </p>
                       <p className="text-[11.5px] text-[color:var(--hmr-muted)]">Trascinala sulla mappa per spostarla</p>
                     </div>
-                    <button type="button" onClick={dismissAction} className="ui-icon-btn !h-8 !w-8 shrink-0" aria-label="Chiudi">
+                    <button type="button" onClick={dismissAction} className="ui-icon-btn !h-11 !w-11 lg:!h-8 lg:!w-8 shrink-0" aria-label="Chiudi">
                       <Icon name="x" size={17} />
                     </button>
                   </div>
@@ -2143,8 +2202,8 @@ export default function V2RouteBuilder({ username }: Props) {
         ) : null}
 
         {!isExplore && selectedFeature ? (
-          <div className="absolute inset-x-2 bottom-2 flex justify-center sm:bottom-3">
-            <div className="pointer-events-auto max-h-[60vh] w-full max-w-md overflow-y-auto">
+          <div className="absolute inset-x-2 bottom-[calc(var(--v2-sheet-b,0px)+0.5rem)] flex justify-center sm:bottom-[calc(var(--v2-sheet-b,0px)+0.75rem)]">
+            <div className="pointer-events-auto max-h-[60dvh] w-full max-w-md overflow-y-auto">
               <V2FeatureSheet
                 pick={selectedFeature}
                 onClose={() => setSelectedFeature(null)}
@@ -2202,7 +2261,7 @@ export default function V2RouteBuilder({ username }: Props) {
         ) : null}
 
         {isExplore && explore.selectedRoute ? (
-          <div className="absolute inset-x-2 bottom-2 flex justify-center sm:bottom-3">
+          <div className="absolute inset-x-2 bottom-[calc(var(--v2-sheet-b,0px)+0.5rem)] flex justify-center sm:bottom-[calc(var(--v2-sheet-b,0px)+0.75rem)]">
             <div className="pointer-events-auto relative w-full max-w-lg">
               <V2SkiRouteBanner
                 name={explore.selectedRoute.name}
@@ -2226,8 +2285,15 @@ export default function V2RouteBuilder({ username }: Props) {
         ) : null}
       </div>
 
+      <V2ReportOutboxBanner
+        onSynced={() => {
+          if (explore.mapBbox) void explore.loadOverlays(explore.mapBbox);
+        }}
+      />
+
       {isExplore && explore.createReportAt ? (
         <V2ReportCreateSheet
+          sport={activity}
           lng={explore.createReportAt.lng}
           lat={explore.createReportAt.lat}
           onClose={() => explore.setCreateReportAt(null)}
@@ -2240,16 +2306,19 @@ export default function V2RouteBuilder({ username }: Props) {
 
       {isExplore && explore.selectedReport ? (
         <V2ReportSheet
+          onChanged={() => {
+            if (explore.mapBbox) void explore.loadOverlays(explore.mapBbox);
+          }}
           report={explore.selectedReport}
           isSelf={explore.selectedReport.author === username}
           onClose={() => explore.setSelectedReport(null)}
           onConfirm={async (id) => {
-            await fetch(`/api/v2/reports/${encodeURIComponent(id)}/confirm`, { method: "POST" });
+            await voteOnReport(id, "confirm");
             explore.setSelectedReport(null);
             if (explore.mapBbox) void explore.loadOverlays(explore.mapBbox);
           }}
           onResolve={async (id) => {
-            await fetch(`/api/v2/reports/${encodeURIComponent(id)}/resolve`, { method: "POST" });
+            await voteOnReport(id, "resolve");
             explore.setSelectedReport(null);
             if (explore.mapBbox) void explore.loadOverlays(explore.mapBbox);
           }}

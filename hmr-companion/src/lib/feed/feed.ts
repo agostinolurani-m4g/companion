@@ -1,8 +1,9 @@
 import type Database from "better-sqlite3";
 import { isUserRouteActivity } from "@/lib/sports";
-import { OUTING_VISIBLE_SQL, commentCount, kudosFor, listComments, type CommentRow } from "./store";
+import { hiddenUsers } from "@/lib/social-moderation";
+import { OUTING_VISIBLE_SQL, commentsBatch, kudosBatch, type CommentRow } from "./store";
 import { decodeCursor, formatClock, mergeFeed, previewPoints } from "./pure";
-import type { CommentDto, FeedFilter, FeedItem, FeedPage, FeedPerson, KudosSummary } from "./types";
+import type { CommentDto, FeedFilter, FeedItem, FeedPage, FeedPerson, KudosSummary, SuggestedPerson } from "./types";
 
 /**
  * Costruzione del feed (server, SQLite). Fonti: gite fatte con resoconto,
@@ -31,6 +32,12 @@ type Scope = { authors: string[]; followingOnly: boolean };
 
 /** Autori il cui contenuto entra nel feed per il filtro scelto. */
 export function feedAuthors(db: Database.Database, viewer: string, filter: FeedFilter): Scope {
+  const hidden = new Set(hiddenUsers(db, viewer));
+  const s = feedAuthorsRaw(db, viewer, filter);
+  return { ...s, authors: s.authors.filter((a) => !hidden.has(a)) };
+}
+
+function feedAuthorsRaw(db: Database.Database, viewer: string, filter: FeedFilter): Scope {
   if (filter === "me") return { authors: [viewer], followingOnly: false };
   const following = (db.prepare(`SELECT following FROM user_follows WHERE follower = ?`).all(viewer) as { following: string }[]).map((r) => r.following);
   if (filter === "following") return { authors: following, followingOnly: true };
@@ -42,6 +49,7 @@ export function feedAuthors(db: Database.Database, viewer: string, filter: FeedF
       )
       .all(viewer) as { username: string }[]
   ).map((r) => r.username);
+  if (filter === "groups") return { authors: [...new Set(mates)], followingOnly: false };
   return { authors: [...new Set([viewer, ...following, ...mates])], followingOnly: false };
 }
 
@@ -233,6 +241,8 @@ function toCommentDto(c: CommentRow, viewer: string, itemOwner: string, deps: Fe
     body: c.body,
     created_at: c.created_at,
     can_delete: c.user_id === viewer || itemOwner === viewer,
+    can_edit: c.user_id === viewer,
+    edited: !!c.edited_at,
   };
 }
 
@@ -258,18 +268,73 @@ export function buildFeed(db: Database.Database, q: FeedQuery, deps: FeedDeps): 
     highlightItems(db, { atMax, n, sport }, scope, deps),
     segmentItems(db, { atMax, n, sport }, scope, deps),
   ];
-  const { items, nextCursor } = mergeFeed(lists, limit, cursor);
+  const hidden = new Set(hiddenUsers(db, q.viewer));
+  const { items, nextCursor } = mergeFeed(
+    hidden.size ? lists.map((l) => l.filter((i) => !hidden.has(i.owner.username))) : lists,
+    limit,
+    cursor,
+  );
 
   attachPreview(db, items, outingRows, q.viewer);
   const refs = items.map((i) => ({ type: i.type, id: i.id }));
-  const kudos = kudosFor(db, refs, q.viewer);
+  const kudos = kudosBatch(db, refs, q.viewer);
+  const comments = commentsBatch(db, refs, [...hidden]);
   for (const it of items) {
     it.kudos = kudosSummary(kudos.get(it.key)!, deps);
-    it.comments_count = commentCount(db, { type: it.type, id: it.id });
-    if (it.comments_count) {
-      const all = listComments(db, { type: it.type, id: it.id });
-      it.comments_latest = serializeComments(all.slice(-3), q.viewer, it.owner.username, deps);
-    }
+    const c = comments.get(it.key)!;
+    it.comments_count = c.count;
+    it.comments_latest = serializeComments(c.latest, q.viewer, it.owner.username, deps);
   }
   return { items, next_cursor: nextCursor };
+}
+
+/**
+ * Persone da seguire: autori di attività pubbliche recenti (gite fatte pubbliche con resoconto,
+ * punti consigliati) che il visitatore non segue ancora. Solo contenuti già pubblici, mai privati.
+ */
+export function suggestPeople(db: Database.Database, viewer: string, deps: FeedDeps, limit = 6): SuggestedPerson[] {
+  const since = Date.now() - 90 * 86_400_000;
+  const hidden = new Set(hiddenUsers(db, viewer));
+  const rows = db
+    .prepare(
+      `SELECT owner, COUNT(*) AS n, MAX(at) AS last_at FROM (
+         SELECT o.owner AS owner, o.updated_at AS at FROM outings o
+           WHERE o.status = 'done' AND o.visibility = 'public' AND o.updated_at >= @since AND (o.story != '' OR o.conditions_json IS NOT NULL)
+         UNION ALL
+         SELECT h.owner, h.created_at FROM highlights h WHERE h.created_at >= @since
+       )
+       WHERE owner != @viewer
+         AND owner NOT IN (SELECT following FROM user_follows WHERE follower = @viewer)
+         AND owner NOT IN (SELECT username FROM app_users WHERE active = 0)
+       GROUP BY owner ORDER BY n DESC, last_at DESC LIMIT @limit`,
+    )
+    .all({ since, viewer, limit: Math.min(Math.max(limit, 1), 20) }) as { owner: string; n: number; last_at: number }[];
+  return rows.filter((r) => !hidden.has(r.owner)).map((r) => ({ ...deps.label(r.owner), activity_count: r.n, last_at: r.last_at }));
+}
+
+export type ProfileActivityItem = { id: string; title: string; subtitle: string; at: number; href: string; sport: string; distance_km: number | null; elev_gain_m: number | null };
+
+/** Ultime gite fatte di `owner` che il visitatore può già vedere (stesse regole di visibilità delle gite). */
+export function profileActivity(db: Database.Database, owner: string, viewer: string, _deps: FeedDeps, limit = 6): ProfileActivityItem[] {
+  const rows = db
+    .prepare(
+      `SELECT o.id, o.title, o.story, o.updated_at, r.activity AS activity, r.length_km AS length_km, r.elev_gain_m AS elev_gain_m
+       FROM outings o LEFT JOIN user_routes r ON r.id = o.route_id
+       WHERE o.owner = @owner AND o.status = 'done' AND (${OUTING_VISIBLE_SQL})
+       ORDER BY o.updated_at DESC LIMIT @n`,
+    )
+    .all({ owner, user: viewer, n: limit }) as { id: string; title: string; story: string; updated_at: number; activity: string | null; length_km: number | null; elev_gain_m: number | null }[];
+  return rows.map((r) => {
+    const story = r.story.replace(/\s+/g, " ").trim();
+    return {
+      id: r.id,
+      title: r.title,
+      subtitle: story.length > 120 ? `${story.slice(0, 119)}…` : story,
+      at: r.updated_at,
+      href: `/v2/gite/${r.id}`,
+      sport: r.activity && isUserRouteActivity(r.activity) ? r.activity : "",
+      distance_km: r.length_km,
+      elev_gain_m: r.elev_gain_m,
+    };
+  });
 }

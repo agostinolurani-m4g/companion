@@ -1,5 +1,5 @@
-/* HMR Companion — Service Worker (cache mappa + API + shell + aree offline). v5 */
-const VERSION = "hmr-sw-v5";
+/* HMR Companion — Service Worker (cache mappa + API + shell + aree offline). v6 */
+const VERSION = "hmr-sw-v6";
 const SHELL = `${VERSION}-shell`;
 const API = `${VERSION}-api`;
 /** Nome stabile: font, TileJSON e tile v1 prefetchate sopravvivono ai cambi di versione. */
@@ -28,7 +28,8 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL);
-      const urls = ["/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png"];
+      // "/v2/sos": pagina di emergenza pubblica, disponibile anche offline.
+      const urls = ["/", "/v2/sos", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png"];
       await Promise.all(urls.map((u) => cache.add(u).catch(() => {})));
       await self.skipWaiting();
     })()
@@ -51,6 +52,14 @@ self.addEventListener("activate", (event) => {
 });
 
 function isApiRequest(url) {
+  // Contatti e allerte SOS: dati personali e sempre attuali, mai dalla cache (il client ha la sua copia locale dei contatti).
+  if (url.pathname.startsWith("/api/v2/safety/")) return false;
+  // Dati personali/sensibili: titoli e documenti, moderazione, feed personalizzato.
+  if (
+    url.pathname.startsWith("/api/v2/certifications") ||
+    url.pathname.startsWith("/api/v2/moderation") ||
+    url.pathname.startsWith("/api/v2/feed")
+  ) return false;
   return url.pathname.startsWith("/api/track") || (url.pathname.startsWith("/api/v2/") && !url.pathname.startsWith("/api/v2/notifications"));
 }
 

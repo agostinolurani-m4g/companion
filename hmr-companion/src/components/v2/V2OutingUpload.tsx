@@ -261,7 +261,7 @@ export default function V2OutingUpload({}: Props) {
         }),
       });
       const outingData = (await outingRes.json()) as { error?: string; id?: string };
-      if (!outingRes.ok || !outingData.id) throw new Error(outingData.error ?? "Registrazione gita fallita");
+      if (!outingRes.ok || !outingData.id) throw new Error(outingData.error ?? "Salvataggio gita fallito");
 
       // Nel dettaglio si completano condizioni e foto.
       router.push(`/v2/gite/${encodeURIComponent(outingData.id)}`);
@@ -521,7 +521,7 @@ export default function V2OutingUpload({}: Props) {
                   onClick={() => void save()}
                   className="flex-1 rounded-lg bg-[color:var(--hmr-accent)] py-2 text-sm font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
                 >
-                  {saveBusy ? "Salvo…" : "Salva traccia e gita"}
+                  {saveBusy ? "Salvo…" : "Aggiungi gita"}
                 </button>
               </div>
             </div>

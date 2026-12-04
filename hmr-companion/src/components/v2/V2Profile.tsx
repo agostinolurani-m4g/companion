@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProfileLevel } from "@/lib/db";
 import { avatarUrl } from "@/lib/social-labels";
+import { useConfirm } from "@/components/v2/ui/ConfirmDialog";
+import Skeleton from "@/components/v2/ui/Skeleton";
+import V2ReportButton from "@/components/v2/V2ReportButton";
+import V2CertBadge, { V2VerifiedTitles } from "@/components/v2/V2CertBadge";
+import { timeAgoIt } from "@/lib/feed/pure";
 import { V2NotificationsList } from "@/components/v2/V2Notifications";
 
 type Props = {
@@ -51,6 +56,16 @@ type PhotoItem = {
   photo_path: string;
 };
 
+type ActivityItem = {
+  id: string;
+  title: string;
+  subtitle: string;
+  at: number;
+  href: string;
+  distance_km: number | null;
+  elev_gain_m: number | null;
+};
+
 type FollowUser = { username: string; display_name: string };
 
 const LEVELS: { value: ProfileLevel; label: string }[] = [
@@ -88,6 +103,9 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
   const [stats, setStats] = useState<Profile["stats"] | null>(null);
   const [followList, setFollowList] = useState<FollowUser[] | null>(null);
   const [followListKind, setFollowListKind] = useState<"followers" | "following" | null>(null);
+  const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [blocked, setBlocked] = useState<{ username: string; display_name: string }[] | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [isSelf, setIsSelf] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -102,6 +120,52 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
     gender: "" as "" | "f" | "m" | "x",
   });
 
+  const blockUser = async () => {
+    if (!profile) return;
+    const ok = await confirm({
+      title: `Bloccare ${profile.display_name || profile.username}?`,
+      message: "Non vedrete più contenuti, commenti e notifiche l'uno dell'altro.",
+      confirmLabel: "Blocca",
+      danger: true,
+    });
+    if (ok !== true) return;
+    try {
+      const r = await fetch("/api/v2/moderation/block", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: profile.username }),
+      });
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Blocco non riuscito");
+      router.push("/v2/feed");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const loadBlocked = async () => {
+    try {
+      const r = await fetch("/api/v2/moderation/block");
+      const d = (await r.json().catch(() => ({}))) as { error?: string; blocked?: { username: string; display_name: string }[] };
+      if (!r.ok) throw new Error(d.error ?? "Elenco utenti bloccati non caricato");
+      setBlocked(d.blocked ?? []);
+    } catch (e) {
+      setBlocked([]);
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const unblock = async (u: string) => {
+    try {
+      const r = await fetch(`/api/v2/moderation/block?username=${encodeURIComponent(u)}`, { method: "DELETE" });
+      if (!r.ok) {
+        const d = (await r.json().catch(() => ({}))) as { error?: string };
+        throw new Error(d.error ?? "Sblocco non riuscito");
+      }
+      setBlocked((b) => b?.filter((x) => x.username !== u) ?? b);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const load = useCallback(async () => {
     setBusy(true);
     setErr(null);
@@ -113,6 +177,7 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
         routes?: RouteItem[];
         photos?: PhotoItem[];
         stats?: Profile["stats"];
+        activity?: ActivityItem[];
         is_self?: boolean;
         is_following?: boolean;
       };
@@ -126,14 +191,15 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
         })),
       );
       setStats(data.stats ?? data.profile?.stats ?? null);
+      setActivity(data.activity ?? []);
       setIsSelf(!!data.is_self);
       setIsFollowing(!!data.is_following);
       if (data.profile) {
         let gender: "" | "f" | "m" | "x" = "";
         if (data.is_self) {
-          const own = (await fetch("/api/v2/profile")
-            .then((r) => r.json())
-            .catch(() => null)) as { profile?: { gender?: "" | "f" | "m" | "x" } } | null;
+          const ownRes = await fetch("/api/v2/profile");
+          if (!ownRes.ok) throw new Error("Impostazioni del profilo non caricate");
+          const own = (await ownRes.json()) as { profile?: { gender?: "" | "f" | "m" | "x" } } | null;
           gender = own?.profile?.gender ?? "";
         }
         setForm({
@@ -193,12 +259,12 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
   const loadFollowList = async (kind: "followers" | "following") => {
     try {
       const res = await fetch(`/api/v2/follow/${encodeURIComponent(username)}?list=${kind}`);
-      const data = (await res.json()) as { users?: FollowUser[] };
+      const data = (await res.json()) as { error?: string; users?: FollowUser[] };
+      if (!res.ok) throw new Error(data.error ?? "Elenco non caricato");
       setFollowList(data.users ?? []);
       setFollowListKind(kind);
-    } catch {
-      setFollowList([]);
-      setFollowListKind(kind);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -224,7 +290,9 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
   if (busy) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <p className="p-4 text-sm text-[color:var(--hmr-muted)]">Caricamento profilo…</p>
+        <div className="p-4">
+          <Skeleton rows={4} />
+        </div>
       </div>
     );
   }
@@ -267,7 +335,7 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
           </div>
 
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-semibold">{profile.display_name}</h1>
+            <h1 className="text-xl font-semibold">{profile.display_name} <V2CertBadge username={profile.username} size="md" /></h1>
             <p className="text-sm text-[color:var(--hmr-muted)]">@{profile.username}</p>
             {profile.home_area ? (
               <p className="mt-1 text-sm text-[color:var(--hmr-muted)]">📍 {profile.home_area}</p>
@@ -283,11 +351,11 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
             ) : null}
 
             <div className="mt-4 flex flex-wrap gap-4 text-sm">
-              <button type="button" onClick={() => void loadFollowList("followers")} className="hover:text-[color:var(--hmr-accent)]">
+              <button type="button" onClick={() => void loadFollowList("followers")} className="min-h-[44px] hover:text-[color:var(--hmr-accent)]">
                 <strong>{profile.followers}</strong>{" "}
                 <span className="text-[color:var(--hmr-muted)]">follower</span>
               </button>
-              <button type="button" onClick={() => void loadFollowList("following")} className="hover:text-[color:var(--hmr-accent)]">
+              <button type="button" onClick={() => void loadFollowList("following")} className="min-h-[44px] hover:text-[color:var(--hmr-accent)]">
                 <strong>{profile.following}</strong>{" "}
                 <span className="text-[color:var(--hmr-muted)]">seguiti</span>
               </button>
@@ -333,13 +401,18 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
 
             <div className="mt-4 flex flex-wrap gap-2">
               {isSelf ? (
-                <button
-                  type="button"
-                  onClick={() => setEditing((v) => !v)}
-                  className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-2 text-xs"
-                >
-                  {editing ? "Annulla" : "Modifica profilo"}
-                </button>
+                <>
+                  <Link href="/v2/me" className="ui-btn ui-btn-primary min-h-[44px]">
+                    Il mio hub
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setEditing((v) => !v)}
+                    className="ui-btn min-h-[44px]"
+                  >
+                    {editing ? "Annulla" : "Modifica profilo"}
+                  </button>
+                </>
               ) : (
                 <>
                   <button
@@ -347,12 +420,18 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
                     onClick={() => void toggleFollow()}
                     className={
                       isFollowing
-                        ? "rounded-lg border border-[color:var(--hmr-border)] px-3 py-2 text-xs"
-                        : "rounded-lg bg-[color:var(--hmr-accent)] px-3 py-2 text-xs font-medium text-[color:var(--hmr-bg)]"
+                        ? "min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-xs"
+                        : "min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-3 text-xs font-medium text-[color:var(--hmr-bg)]"
                     }
                   >
                     {isFollowing ? "Non seguire più" : "Segui"}
                   </button>
+                  <button type="button" onClick={() => void blockUser()} className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-xs text-[color:var(--hmr-danger)]">
+                    Blocca
+                  </button>
+                  <span className="inline-flex min-h-[44px] items-center">
+                    <V2ReportButton targetType="user" targetId={profile.username} label="Segnala utente" className="text-xs text-[color:var(--hmr-faint)] underline" />
+                  </span>
                   <Link
                     href={`/v2/groups?invite=${encodeURIComponent(profile.username)}`}
                     className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-2 text-xs text-[color:var(--hmr-accent)]"
@@ -444,6 +523,54 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
           </details>
         ) : null}
 
+        {isSelf ? (
+          <details className="mt-4 hmr-panel rounded-lg border border-[color:var(--hmr-border)]/80" onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && blocked == null && void loadBlocked()}>
+            <summary className="min-h-[44px] cursor-pointer px-4 py-3 text-sm font-medium">Utenti bloccati</summary>
+            <div className="px-4 pb-3 text-[13px]">
+              {blocked == null ? (
+                <Skeleton rows={2} />
+              ) : !blocked.length ? (
+                <p className="text-[color:var(--hmr-muted)]">Nessun utente bloccato. Puoi bloccare qualcuno dal suo profilo.</p>
+              ) : (
+                <ul className="divide-y divide-[color:var(--hmr-border)]">
+                  {blocked.map((b) => (
+                    <li key={b.username} className="flex min-h-[44px] items-center justify-between gap-2">
+                      <span>{b.display_name || b.username}</span>
+                      <button type="button" onClick={() => void unblock(b.username)} className="ui-btn ui-btn-sm min-h-[44px]">
+                        Sblocca
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </details>
+        ) : null}
+
+        <div className="mt-6">
+          <V2VerifiedTitles username={profile.username} />
+          <h2 className="text-sm font-medium">Attività recenti</h2>
+          {activity.length === 0 ? (
+            <p className="ui-card mt-3 p-3.5 text-[13px] text-[color:var(--hmr-muted)]">
+              {isSelf ? "Quando segni una gita come fatta, compare qui." : "Nessuna uscita condivisa con te per ora."}
+            </p>
+          ) : (
+            <ul className="mt-3 grid gap-2">
+              {activity.map((a) => (
+                <li key={a.id}>
+                  <Link href={a.href} className="hmr-panel block rounded-xl border border-[color:var(--hmr-border)]/60 p-3 text-sm hover:border-[color:var(--hmr-accent)]/40">
+                    <span className="font-medium">{a.title}</span>
+                    <span className="ml-2 text-xs text-[color:var(--hmr-muted)]">
+                      {[a.distance_km ? `${a.distance_km.toFixed(1)} km` : "", a.elev_gain_m ? `+${Math.round(a.elev_gain_m)} m` : "", timeAgoIt(a.at)].filter(Boolean).join(" · ")}
+                    </span>
+                    {a.subtitle ? <span className="mt-0.5 line-clamp-2 block text-xs text-[color:var(--hmr-muted)]">{a.subtitle}</span> : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
         {routes.length > 0 ? (
           <div className="mt-6">
             <h2 className="text-sm font-medium">Percorsi pubblici</h2>
@@ -478,7 +605,8 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
           </div>
         ) : null}
 
-        {err ? <p className="mt-4 text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+        {err ? <p role="alert" className="mt-4 text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+        {confirmDialog}
       </div>
     </div>
   );

@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchJson } from "@/lib/fetch-json";
 import { autolink, commentsLabel, kudosLabel, kudosSummaryText, timeAgoIt } from "@/lib/feed/pure";
+import V2ReportButton from "@/components/v2/V2ReportButton";
+import V2CertBadge from "@/components/v2/V2CertBadge";
+import { splitMentions } from "@/lib/social-pure";
 import {
   COMMENT_MAX_LEN,
   type CommentDto,
@@ -58,7 +61,17 @@ function CommentText({ text }: { text: string }) {
             {p.text}
           </a>
         ) : (
-          <span key={i}>{p.text}</span>
+          <span key={i}>
+            {splitMentions(p.text).map((m, j) =>
+              m.type === "mention" ? (
+                <Link key={j} href={`/v2/u/${encodeURIComponent(m.username ?? "")}`} className="font-semibold text-[color:var(--hmr-accent)] hover:underline">
+                  {m.text}
+                </Link>
+              ) : (
+                <span key={j}>{m.text}</span>
+              ),
+            )}
+          </span>
         ),
       )}
     </span>
@@ -76,6 +89,8 @@ export default function V2KudosBar({ itemType, itemId, initial }: Props) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
   const [people, setPeople] = useState<(FeedPerson & { created_at: number })[] | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const q = `item_type=${encodeURIComponent(itemType)}&item_id=${encodeURIComponent(itemId)}`;
@@ -170,6 +185,26 @@ export default function V2KudosBar({ itemType, itemId, initial }: Props) {
     }
   };
 
+  const saveEdit = async () => {
+    const body = editDraft.trim();
+    if (!editId || !body || busy) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const d = await fetchJson<{ comment: CommentDto }>(`/api/v2/comments/${encodeURIComponent(editId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body }),
+      });
+      setComments((c) => c.map((x) => (x.id === d.comment.id ? d.comment : x)));
+      setEditId(null);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const shown = expanded ? comments : comments.slice(-COLLAPSED_COMMENTS);
   const hidden = count - shown.length;
   const summary = kudosSummaryText(
@@ -248,20 +283,57 @@ export default function V2KudosBar({ itemType, itemId, initial }: Props) {
                 <Avatar p={c.user} />
                 <div className="min-w-0 flex-1 leading-snug">
                   <Link href={`/v2/u/${encodeURIComponent(c.user.username)}`} className="font-semibold hover:underline">
-                    {c.user.display_name}
+                    {c.user.display_name} <V2CertBadge username={c.user.username} />
                   </Link>{" "}
-                  <CommentText text={c.body} />
-                  <span className="ml-1.5 text-[10.5px] text-[color:var(--hmr-faint)]">{timeAgoIt(c.created_at)}</span>
-                  {c.can_delete ? (
-                    <button
-                      type="button"
-                      onClick={() => void remove(c.id)}
-                      className="ml-1.5 text-[10.5px] text-[color:var(--hmr-faint)] hover:text-[color:var(--hmr-danger)]"
-                      aria-label="Elimina commento"
-                    >
-                      Elimina
-                    </button>
-                  ) : null}
+                  {editId === c.id ? (
+                    <span className="mt-1 flex items-end gap-2">
+                      <textarea
+                        value={editDraft}
+                        onChange={(e) => setEditDraft(e.target.value.slice(0, COMMENT_MAX_LEN))}
+                        rows={2}
+                        autoFocus
+                        aria-label="Modifica commento"
+                        className="min-h-[44px] flex-1 resize-y rounded-md border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-2.5 py-1.5 text-[13px] outline-none focus:border-[color:var(--hmr-accent)]"
+                      />
+                      <button type="button" disabled={busy || !editDraft.trim()} onClick={() => void saveEdit()} className="ui-btn ui-btn-sm ui-btn-primary">
+                        Salva
+                      </button>
+                      <button type="button" onClick={() => setEditId(null)} className="ui-btn ui-btn-sm ui-btn-ghost">
+                        Annulla
+                      </button>
+                    </span>
+                  ) : (
+                    <>
+                      <CommentText text={c.body} />
+                      <span className="ml-1.5 text-[10.5px] text-[color:var(--hmr-faint)]">
+                        {timeAgoIt(c.created_at)}
+                        {c.edited ? " · modificato" : ""}
+                      </span>
+                      {c.can_edit ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditId(c.id);
+                            setEditDraft(c.body);
+                          }}
+                          className="ml-1.5 inline-flex min-h-[24px] items-center text-[11px] text-[color:var(--hmr-faint)] hover:text-[color:var(--hmr-text)]"
+                        >
+                          Modifica
+                        </button>
+                      ) : null}
+                      {!c.can_edit ? <span className="ml-1.5"><V2ReportButton targetType="comment" targetId={c.id} /></span> : null}
+                      {c.can_delete ? (
+                        <button
+                          type="button"
+                          onClick={() => void remove(c.id)}
+                          className="ml-1.5 inline-flex min-h-[24px] items-center text-[11px] text-[color:var(--hmr-faint)] hover:text-[color:var(--hmr-danger)]"
+                          aria-label="Elimina commento"
+                        >
+                          Elimina
+                        </button>
+                      ) : null}
+                    </>
+                  )}
                 </div>
               </li>
             ))}
@@ -289,7 +361,7 @@ export default function V2KudosBar({ itemType, itemId, initial }: Props) {
             }}
             rows={1}
             maxLength={COMMENT_MAX_LEN}
-            placeholder="Scrivi un commento…"
+            placeholder="Scrivi un commento… usa @nome per citare"
             aria-label="Scrivi un commento"
             className="min-h-[34px] flex-1 resize-y rounded-md border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-2.5 py-1.5 text-[12.5px] outline-none focus:border-[color:var(--hmr-accent)]"
           />

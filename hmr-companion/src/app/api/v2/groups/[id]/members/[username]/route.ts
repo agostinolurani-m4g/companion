@@ -1,45 +1,42 @@
 import { NextResponse } from "next/server";
 import { requireV2Beta } from "@/lib/auth";
-import {
-  getGroup,
-  getGroupMember,
-  isGroupAdmin,
-  isGroupOwner,
-  removeGroupMember,
-} from "@/lib/db";
+import { getDb, getGroup } from "@/lib/db";
+import { removeMember, setMemberRole, transferOwnership } from "@/lib/groups-server";
 import { serializeGroupSummary } from "@/lib/social-serialize";
 
 export const runtime = "nodejs";
 
 type Ctx = { params: Promise<{ id: string; username: string }> };
 
+/** DELETE → rimuove un membro (owner/admin) o esce dal gruppo (se è se stessi). */
 export async function DELETE(_req: Request, ctx: Ctx) {
   const auth = await requireV2Beta();
-  if (!auth) return NextResponse.json({ error: "Non autorizzato" }, { status: 403 });
+  if (!auth) return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
 
   const { id, username } = await ctx.params;
   const group = getGroup(id);
   if (!group) return NextResponse.json({ error: "Gruppo non trovato" }, { status: 404 });
 
-  const target = username.trim().toLowerCase();
-  const targetMember = getGroupMember(id, target);
-  if (!targetMember) {
-    return NextResponse.json({ error: "Membro non trovato" }, { status: 404 });
-  }
+  const r = removeMember(getDb(), id, auth.email, username);
+  if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+  return NextResponse.json({ group: serializeGroupSummary(getGroup(id)!, auth.email) });
+}
 
-  const self = auth.email;
-  const canRemove =
-    self === target ||
-    isGroupOwner(id, self) ||
-    (isGroupAdmin(id, self) && targetMember.role === "member");
+/** PATCH { action: promote | demote | transfer } → ruoli (solo proprietario). */
+export async function PATCH(req: Request, ctx: Ctx) {
+  const auth = await requireV2Beta();
+  if (!auth) return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
 
-  if (!canRemove) {
-    return NextResponse.json({ error: "Permesso negato" }, { status: 403 });
-  }
-  if (targetMember.role === "owner") {
-    return NextResponse.json({ error: "Non puoi rimuovere il proprietario" }, { status: 400 });
-  }
+  const { id, username } = await ctx.params;
+  if (!getGroup(id)) return NextResponse.json({ error: "Gruppo non trovato" }, { status: 404 });
 
-  removeGroupMember(id, target);
+  const b = (await req.json().catch(() => ({}))) as { action?: unknown };
+  const db = getDb();
+  let r;
+  if (b.action === "promote") r = setMemberRole(db, id, auth.email, username, "admin");
+  else if (b.action === "demote") r = setMemberRole(db, id, auth.email, username, "member");
+  else if (b.action === "transfer") r = transferOwnership(db, id, auth.email, username);
+  else return NextResponse.json({ error: "Azione non valida" }, { status: 400 });
+  if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
   return NextResponse.json({ group: serializeGroupSummary(getGroup(id)!, auth.email) });
 }

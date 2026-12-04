@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { isKnownHmrUser, requireV2Beta } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { isBlockedPair } from "@/lib/social-moderation";
 import {
   countFollowers,
   countFollowing,
@@ -55,6 +57,9 @@ export async function POST(_req: Request, ctx: Ctx) {
   }
   if (auth.email === u) {
     return NextResponse.json({ error: "Non puoi seguire te stesso" }, { status: 400 });
+  }
+  if (isBlockedPair(getDb(), auth.email, u)) {
+    return NextResponse.json({ error: "Utente non disponibile" }, { status: 404 });
   }
 
   followUser(auth.email, u);

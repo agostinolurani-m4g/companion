@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import V2PlanMap, { type V2MapClickTarget, type V2Waypoint } from "@/components/v2/V2PlanMap";
 import V2SkiTerrainPanel from "@/components/v2/V2SkiTerrainPanel";
+import V2SkiSafetyCheck from "@/components/v2/V2SkiSafetyCheck";
+import type { TerrainInput } from "@/lib/ski-safety";
 import V2OutingList, { outingHref } from "@/components/v2/V2OutingList";
 import V2OutingPlanPanel from "@/components/v2/V2OutingPlanPanel";
 import { useOutingDraft } from "@/lib/use-outing-draft";
@@ -91,6 +93,13 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
     distanceKm: number[];
     elevationM: (number | null)[];
   } | null>(null);
+  const [terrainInput, setTerrainInput] = useState<TerrainInput | null>(null);
+  const [terrainStatus, setTerrainStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [hlRange, setHlRange] = useState<{ lo: number; hi: number } | null>(null);
+  const handleTerrain = useCallback((t: TerrainInput | null, st: "idle" | "loading" | "ready" | "error") => {
+    setTerrainInput(t);
+    setTerrainStatus(st);
+  }, []);
   const [saveBusy, setSaveBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -623,7 +632,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
               href={outingNewHref("ski")}
               className="mt-2 inline-block rounded-lg border border-[color:var(--hmr-accent)]/50 px-2.5 py-1 text-xs text-[color:var(--hmr-accent)]"
             >
-              + Aggiungi gita fatta (GPX)
+              + Aggiungi gita (GPX)
             </Link>
           </div>
 
@@ -791,7 +800,20 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
             </section>
           )}
 
-          <V2SkiTerrainPanel ascentCoords={ascentCoords} descentCoords={descentCoords} onRiskSegments={setRiskSegments} />
+          <V2SkiSafetyCheck
+            ascentCoords={ascentCoords}
+            descentCoords={descentCoords}
+            terrain={terrainInput}
+            terrainStatus={terrainStatus}
+            date={routeId ? outingDraft.draft.outing_date || null : null}
+            startTime={routeId ? outingDraft.draft.start_time || null : null}
+            elevGainM={elevGainM}
+            elevLossM={elevLossM}
+            onHighlightRange={setHlRange}
+            onFocusPoint={(lng, lat) => setFlyTo({ lng, lat, zoom: 15, key: Date.now() })}
+          />
+
+          <V2SkiTerrainPanel ascentCoords={ascentCoords} descentCoords={descentCoords} onRiskSegments={setRiskSegments} onTerrain={handleTerrain} />
 
           <div className="mt-auto space-y-2 border-t border-[color:var(--hmr-border)]/60 pt-3">
             <p className="text-[10px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
@@ -918,6 +940,8 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                 atKm={null}
                 hoverKm={hoverKm}
                 onHoverKm={setHoverKm}
+                pinAKm={hlRange?.lo ?? null}
+                pinBKm={hlRange?.hi ?? null}
                 surfaceBands={undefined}
               />
             </div>

@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { AppUserRole } from "@/lib/db";
+import { useConfirm } from "@/components/v2/ui/ConfirmDialog";
+import V2ModerationQueue from "@/components/v2/V2ModerationQueue";
+import V2CertificationQueue from "@/components/v2/V2CertificationQueue";
 
 type UserRow = {
   username: string;
@@ -18,6 +21,7 @@ export default function V2AdminUsers() {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<AppUserRole>("user");
   const [creating, setCreating] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -77,8 +81,32 @@ export default function V2AdminUsers() {
     }
   };
 
+  const resetPassword = async (u: UserRow) => {
+    let hint: string | null = null;
+    for (;;) {
+      const pwd = await confirm({
+        title: `Nuova password per ${u.username}`,
+        message: hint ?? "Minimo 6 caratteri.",
+        confirmLabel: "Imposta password",
+        input: { label: "Nuova password", type: "password", autoComplete: "new-password" },
+      });
+      if (typeof pwd !== "string") return;
+      if (pwd.length >= 6) {
+        void patchUser(u, { password: pwd });
+        return;
+      }
+      hint = "La password deve avere almeno 6 caratteri. Riprova.";
+    }
+  };
+
   const deleteUser = async (u: UserRow) => {
-    if (!window.confirm(`Eliminare utente "${u.username}"?`)) return;
+    const ok = await confirm({
+      title: `Eliminare l'utente "${u.username}"?`,
+      message: "L'account verrà rimosso e l'azione non si può annullare.",
+      confirmLabel: "Elimina",
+      danger: true,
+    });
+    if (ok !== true) return;
     setErr(null);
     try {
       const res = await fetch(`/api/v2/admin/users/${encodeURIComponent(u.username)}`, {
@@ -181,10 +209,7 @@ export default function V2AdminUsers() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        const pwd = window.prompt(`Nuova password per ${u.username} (min 6 caratteri):`);
-                        if (pwd && pwd.length >= 6) void patchUser(u, { password: pwd });
-                      }}
+                      onClick={() => void resetPassword(u)}
                       className="rounded-lg border border-[color:var(--hmr-border)] px-2 py-1 text-[11px]"
                     >
                       Reset pwd
@@ -202,7 +227,14 @@ export default function V2AdminUsers() {
             </ul>
           )}
         </section>
+        <section className="mt-6">
+          <V2ModerationQueue />
+        </section>
+        <section className="mt-6">
+          <V2CertificationQueue />
+        </section>
         {err ? <p className="mt-4 text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+        {confirmDialog}
       </div>
     </div>
   );

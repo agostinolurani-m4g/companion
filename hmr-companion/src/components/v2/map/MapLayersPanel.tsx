@@ -270,7 +270,7 @@ export default function MapLayersPanel({
                   type="button"
                   role="radio"
                   aria-checked={prefs.snow3d === v}
-                  onClick={() => onPrefsChange({ snow3d: v })}
+                  onClick={() => onPrefsChange(v === "off" ? { snow3d: v, snowLast: prefs.snow3d === "off" ? prefs.snowLast : prefs.snow3d } : { snow3d: v, snowLast: v })}
                   className="ui-chip !min-h-[28px] !px-2.5 !text-[12px]"
                 >
                   {l}

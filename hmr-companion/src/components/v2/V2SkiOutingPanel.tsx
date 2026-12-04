@@ -98,7 +98,7 @@ export default function V2SkiOutingPanel({
         }),
       });
       const data = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Registrazione gita fallita");
+      if (!res.ok) throw new Error(data.error ?? "Salvataggio gita fallito");
       resetForm();
       setShowForm(false);
       await loadOutings();
@@ -123,7 +123,7 @@ export default function V2SkiOutingPanel({
             onClick={() => setShowForm((v) => !v)}
             className="rounded-lg border border-[color:var(--hmr-accent)]/50 px-2 py-0.5 text-[10px] text-[color:var(--hmr-accent)]"
           >
-            {showForm ? "Annulla" : "+ Nuova gita"}
+            {showForm ? "Annulla" : "+ Aggiungi gita"}
           </button>
         ) : null}
       </div>
@@ -224,7 +224,7 @@ export default function V2SkiOutingPanel({
             onClick={() => void submitOuting()}
             className="w-full rounded-lg bg-[color:var(--hmr-accent)] px-3 py-1.5 text-xs font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
           >
-            {saveBusy ? "Registro…" : "Registra gita"}
+            {saveBusy ? "Salvo…" : "Aggiungi gita"}
           </button>
         </div>
       ) : null}

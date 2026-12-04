@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireV2Beta } from "@/lib/auth";
 import { addFieldReportConfirmation, getFieldReport } from "@/lib/db";
+import { hasResolveVoted, notifyReportAuthor } from "@/lib/db-reports";
 import { serializeFieldReportForViewer } from "@/lib/field-reports-server";
 
 export const runtime = "nodejs";
@@ -21,10 +22,16 @@ export async function POST(_req: Request, ctx: Ctx) {
     return NextResponse.json({ error: "Non puoi confermare la tua segnalazione" }, { status: 400 });
   }
 
+  if (hasResolveVoted(id, auth.email)) {
+    return NextResponse.json({ error: "Hai già votato \"Non c'è più\" per questa segnalazione" }, { status: 400 });
+  }
+
   const added = addFieldReportConfirmation(id, auth.email);
   if (!added) {
     return NextResponse.json({ error: "Hai già confermato" }, { status: 400 });
   }
+
+  notifyReportAuthor(report, auth.email, "confirmed");
 
   const updated = getFieldReport(id)!;
   return NextResponse.json({ report: serializeFieldReportForViewer(updated, auth.email) });

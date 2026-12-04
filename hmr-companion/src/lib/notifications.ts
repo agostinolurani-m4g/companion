@@ -6,7 +6,7 @@ import type Database from "better-sqlite3";
  * Nessun push: la campanella nella barra le mostra alla prossima apertura.
  */
 
-export type NotificationKind = "segment_pr" | "segment_crown" | "segment_crown_lost" | "kudos" | "comment";
+export type NotificationKind = "segment_pr" | "segment_crown" | "segment_crown_lost" | "kudos" | "comment" | "mention" | "report_confirmed" | "report_resolved" | "group_invite" | "sos" | "sos_ack" | "checkin_due" | "checkin_overdue" | "certification_approved" | "certification_rejected" | "group_mention" | "group_join_request" | "group_join_approved" | "group_role";
 
 export type NotificationRow = {
   id: string;
@@ -34,30 +34,45 @@ export function migrateNotifications(db: Database.Database): void {
     );
     CREATE INDEX IF NOT EXISTS idx_user_notifications_user ON user_notifications(username, created_at DESC);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_user_notifications_dedup ON user_notifications(username, dedup_key);
+    CREATE TABLE IF NOT EXISTS user_blocks (
+      blocker TEXT NOT NULL,
+      blocked TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (blocker, blocked),
+      CHECK (blocker != blocked)
+    ) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS idx_user_blocks_blocked ON user_blocks(blocked);
   `);
+  const cols = db.prepare(`PRAGMA table_info(user_notifications)`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === "actor")) db.exec(`ALTER TABLE user_notifications ADD COLUMN actor TEXT`);
 }
+
+/** Esclude le notifiche generate da utenti bloccati (in entrambe le direzioni). Parametri: username, username, username. */
+const NOT_BLOCKED_SQL = `(actor IS NULL OR (
+  NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker = ? AND b.blocked = actor)
+  AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocked = ? AND b.blocker = actor)))`;
 
 export function addNotification(
   db: Database.Database,
-  n: { username: string; kind: NotificationKind; title: string; body?: string; href?: string | null; dedupKey?: string; now: number },
+  n: { username: string; kind: NotificationKind; title: string; body?: string; href?: string | null; dedupKey?: string; actor?: string; now: number },
 ): void {
   db.prepare(
-    `INSERT OR IGNORE INTO user_notifications (id, username, kind, title, body, href, dedup_key, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(crypto.randomUUID(), n.username, n.kind, n.title, n.body ?? "", n.href ?? null, n.dedupKey ?? null, n.now);
+    `INSERT OR IGNORE INTO user_notifications (id, username, kind, title, body, href, dedup_key, actor, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(crypto.randomUUID(), n.username, n.kind, n.title, n.body ?? "", n.href ?? null, n.dedupKey ?? null, n.actor ?? null, n.now);
 }
 
 export function listNotifications(db: Database.Database, username: string, limit = 30): NotificationRow[] {
   return db
     .prepare(
       `SELECT id, username, kind, title, body, href, created_at, read_at FROM user_notifications
-       WHERE username = ? ORDER BY created_at DESC LIMIT ?`,
+       WHERE username = ? AND ${NOT_BLOCKED_SQL} ORDER BY created_at DESC LIMIT ?`,
     )
-    .all(username, limit) as NotificationRow[];
+    .all(username, username, username, limit) as NotificationRow[];
 }
 
 export function unreadCount(db: Database.Database, username: string): number {
-  return (db.prepare(`SELECT COUNT(*) AS n FROM user_notifications WHERE username = ? AND read_at IS NULL`).get(username) as { n: number }).n;
+  return (db.prepare(`SELECT COUNT(*) AS n FROM user_notifications WHERE username = ? AND read_at IS NULL AND ${NOT_BLOCKED_SQL}`).get(username, username, username) as { n: number }).n;
 }
 
 export function markNotificationsRead(db: Database.Database, username: string, now: number, ids?: string[]): void {

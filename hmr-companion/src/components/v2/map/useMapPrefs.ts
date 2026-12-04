@@ -17,6 +17,8 @@ export type MapPrefs = {
   heatCommunity: boolean;
   /** Vista 3D: neve sul terreno (oggi = modello/stagione, inverno = copertura piena). */
   snow3d: "off" | "today" | "winter";
+  /** Ultima modalità neve non-off (per l'interruttore rapido). */
+  snowLast: "today" | "winter";
   /** Vista 3D: alberi, rocce ed edifici in rilievo. */
   objects3d: boolean;
 };
@@ -31,12 +33,13 @@ const DEFAULTS: MapPrefs = {
   heatMe: false,
   heatCommunity: false,
   snow3d: "today",
+  snowLast: "today",
   objects3d: true,
 };
 
-function read(): MapPrefs {
+/** Interpreta il JSON salvato (retrocompatibile con campi mancanti). */
+export function parsePrefs(raw: string | null): MapPrefs {
   try {
-    const raw = window.localStorage.getItem(KEY);
     if (!raw) return DEFAULTS;
     const p = JSON.parse(raw) as Partial<MapPrefs>;
     const allowed = listBaseStyleOptions();
@@ -49,8 +52,28 @@ function read(): MapPrefs {
       heatMe: typeof p.heatMe === "boolean" ? p.heatMe : DEFAULTS.heatMe,
       heatCommunity: typeof p.heatCommunity === "boolean" ? p.heatCommunity : DEFAULTS.heatCommunity,
       snow3d: p.snow3d === "off" || p.snow3d === "today" || p.snow3d === "winter" ? p.snow3d : DEFAULTS.snow3d,
+      snowLast:
+        p.snowLast === "today" || p.snowLast === "winter"
+          ? p.snowLast
+          : p.snow3d === "winter"
+            ? "winter"
+            : DEFAULTS.snowLast,
       objects3d: typeof p.objects3d === "boolean" ? p.objects3d : DEFAULTS.objects3d,
     };
+  } catch {
+    return DEFAULTS;
+  }
+}
+
+/** Patch per l'interruttore neve a un tocco: off <-> ultima modalità usata. */
+export function snowTogglePatch(prefs: Pick<MapPrefs, "snow3d" | "snowLast">): Partial<MapPrefs> {
+  if (prefs.snow3d === "off") return { snow3d: prefs.snowLast };
+  return { snow3d: "off", snowLast: prefs.snow3d };
+}
+
+function read(): MapPrefs {
+  try {
+    return parsePrefs(window.localStorage.getItem(KEY));
   } catch {
     return DEFAULTS;
   }

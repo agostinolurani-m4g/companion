@@ -19,5 +19,10 @@ export async function GET(req: Request) {
   if (!Number.isFinite(radius) || radius <= 0 || radius > 100) {
     return NextResponse.json({ error: "Raggio non valido (1-100 km)" }, { status: 400 });
   }
-  return NextResponse.json(await nearestStations(lat, lng, { radiusKm: radius }));
+  try {
+    return NextResponse.json(await nearestStations(lat, lng, { radiusKm: radius }));
+  } catch (e) {
+    console.error("[snow-stations]", e);
+    return NextResponse.json({ error: "Stazioni neve non disponibili" }, { status: 502 });
+  }
 }

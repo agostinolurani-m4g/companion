@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { serializeComments } from "@/lib/feed/feed";
 import { authed, displayName, feedDeps, resolveItem } from "@/lib/feed/server";
-import { addComment, listComments, notifyComment } from "@/lib/feed/store";
+import { hiddenUsers } from "@/lib/social-moderation";
+import { addComment, listComments, notifyComment, notifyMentions } from "@/lib/feed/store";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const r = resolveItem(a, url.searchParams.get("item_type"), url.searchParams.get("item_id"));
   if (r instanceof NextResponse) return r;
-  return NextResponse.json({ comments: serializeComments(listComments(a.db, r.ref), a.viewer, r.meta.owner, feedDeps) });
+  return NextResponse.json({ comments: serializeComments(listComments(a.db, r.ref, 500, hiddenUsers(a.db, a.viewer)), a.viewer, r.meta.owner, feedDeps) });
 }
 
 /** POST { item_type, item_id, body } → aggiunge un commento (testo semplice, max 1000 caratteri). */
@@ -26,7 +27,10 @@ export async function POST(req: Request) {
   const now = Date.now();
   const res = a.db.transaction(() => {
     const out = addComment(a.db, r.ref, a.viewer, body.body as string, now);
-    if (out.ok) notifyComment(a.db, r.ref, out.comment, now, displayName);
+    if (out.ok) {
+      notifyComment(a.db, r.ref, out.comment, now, displayName);
+      notifyMentions(a.db, r.ref, out.comment, now, displayName);
+    }
     return out;
   })();
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: 400 });

@@ -6,6 +6,8 @@ import {
   listPendingInvitesForUser,
   updateGroupInviteStatus,
 } from "@/lib/db";
+import { getDb } from "@/lib/db";
+import { isBlockedFromGroup } from "@/lib/groups-server";
 import { serializeGroupSummary } from "@/lib/social-serialize";
 
 export const runtime = "nodejs";
@@ -40,7 +42,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "group_id e action richiesti" }, { status: 400 });
   }
 
+  const pending = listPendingInvitesForUser(auth.email).some((i) => i.group_id === groupId);
+  if (!pending) return NextResponse.json({ error: "Nessun invito in sospeso per questo gruppo" }, { status: 404 });
+
   if (action === "accept") {
+    if (!getGroup(groupId) || isBlockedFromGroup(getDb(), groupId, auth.email)) {
+      return NextResponse.json({ error: "Nessun invito in sospeso per questo gruppo" }, { status: 404 });
+    }
     updateGroupInviteStatus(groupId, auth.email, "accepted");
     addGroupMember({ group_id: groupId, username: auth.email, role: "member", joined_at: Date.now() });
     const group = getGroup(groupId);
