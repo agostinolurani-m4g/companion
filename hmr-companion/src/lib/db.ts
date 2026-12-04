@@ -401,6 +401,7 @@ function initSchema(db: Database.Database): void {
   migrateUserProfilesTrust(db);
   migrateV2SocialTables(db);
   migrateFieldReportsExpanded(db);
+  migrateFieldReportsDetails(db);
   migrateConditionsCache(db);
   migrateSkiOutingsToOutings(db);
   migrateOutingsPlanReport(db);
@@ -554,6 +555,18 @@ function migrateFieldReportsExpanded(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_field_reports_status ON field_reports(status, updated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_field_reports_author ON field_reports(author);
   `);
+}
+
+/** Dettagli strutturati (JSON) e flag di moderazione per le segnalazioni. Additivo. */
+function migrateFieldReportsDetails(db: Database.Database): void {
+  const cols = db.prepare(`PRAGMA table_info(field_reports)`).all() as { name: string }[];
+  const names = new Set(cols.map((c) => c.name));
+  if (!names.has("details")) {
+    db.exec(`ALTER TABLE field_reports ADD COLUMN details TEXT`);
+  }
+  if (!names.has("hidden")) {
+    db.exec(`ALTER TABLE field_reports ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0`);
+  }
 }
 
 function migrateConditionsCache(db: Database.Database): void {

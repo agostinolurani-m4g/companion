@@ -41,7 +41,7 @@ export type MountainWeatherPayload = {
   warnings_source: { label: string; attribution: string; url: string } | null;
 };
 
-export const METEOALARM_ATTRIBUTION = "MeteoAlarm (meteoalarm.org) · servizi meteorologici nazionali";
+export const METEOALARM_ATTRIBUTION = "MeteoAlarm (meteoalarm.org) · servizi meteorologici nazionali EUMETNET · CC BY 4.0";
 export const METEOALARM_URL = "https://meteoalarm.org/";
 
 export function emptyPayload(): MountainWeatherPayload {

@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Dove atterra il tesserato dopo l'accesso da Amaro. */
-const LANDING_PATH = "/v2/esplora";
+const LANDING_PATH = "/v2/plan?mode=explore";
 
 function back(req: Request, error: string): NextResponse {
   const res = NextResponse.redirect(`${appBaseUrl(req)}/?amaro=${error}`, 303);

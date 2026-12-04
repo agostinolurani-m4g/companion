@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireV2Beta } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -27,11 +28,16 @@ function tileResponse(body: Buffer, extraHeaders?: Record<string, string>) {
 type Ctx = { params: Promise<{ z: string; x: string; y: string }> };
 
 export async function GET(_req: Request, ctx: Ctx) {
+  const auth = await requireV2Beta();
+  if (!auth) return new NextResponse("Non autorizzato", { status: 403 });
   const { z, x, y } = await ctx.params;
   const zi = Number(z);
   const xi = Number(x);
   const yi = Number(y);
-  if (!Number.isFinite(zi) || !Number.isFinite(xi) || !Number.isFinite(yi)) {
+  if (!Number.isInteger(zi) || !Number.isInteger(xi) || !Number.isInteger(yi)) {
+    return new NextResponse("Invalid tile", { status: 400 });
+  }
+  if (zi >= 0 && zi <= 16 && (xi < 0 || yi < 0 || xi >= 2 ** zi || yi >= 2 ** zi)) {
     return new NextResponse("Invalid tile", { status: 400 });
   }
   if (zi < 0 || zi > 16) {

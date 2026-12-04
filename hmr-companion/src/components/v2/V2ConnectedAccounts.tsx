@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import V2PhotoCapture from "@/components/v2/V2PhotoCapture";
 import { V2ReportCreateSheet } from "@/components/v2/V2ReportSheet";
+import { useConfirm } from "@/components/v2/ui/ConfirmDialog";
 import type { FieldReportKind } from "@/lib/field-reports";
 import { activityLabel, isUserRouteActivity, isWinterSport, PLANNER_ACTIVITIES } from "@/lib/sports";
 
@@ -78,6 +79,7 @@ export default function V2ConnectedAccounts() {
   const [reportFor, setReportFor] = useState<ActivityItem | null>(null);
   const [photoFor, setPhotoFor] = useState<ActivityItem | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const loadStatus = useCallback(async () => {
     const res = await fetch("/api/v2/integrations");
@@ -133,7 +135,13 @@ export default function V2ConnectedAccounts() {
   };
 
   const disconnect = async () => {
-    if (!window.confirm("Scollegare Strava? Le attività importate da Strava e la loro heatmap verranno cancellate.")) return;
+    const ok = await confirm({
+      title: "Scollegare Strava?",
+      message: "Le attività importate da Strava e la loro heatmap verranno cancellate.",
+      confirmLabel: "Scollega",
+      danger: true,
+    });
+    if (!ok) return;
     setBusy("disconnect");
     try {
       const res = await fetch("/api/v2/integrations/strava/disconnect", { method: "POST" });
@@ -215,6 +223,7 @@ export default function V2ConnectedAccounts() {
 
   return (
     <>
+      {confirmDialog}
       <div className="hmr-panel rounded-lg border border-[color:var(--hmr-border)]/80 p-4">
         <h2 className="text-sm font-medium">Collegamenti e import</h2>
         <p className="mt-1 text-xs text-[color:var(--hmr-muted)]">

@@ -14,7 +14,13 @@ import {
   RESCUE_TIPS,
   SAFETY_SOURCES,
 } from "@/lib/content/safety";
+import { SKI_AVALANCHE_RESCUE, SKI_AVALANCHE_RESCUE_INTRO } from "@/lib/content/ski-safety-content";
 import { AVALANCHE_LEGEND } from "@/lib/ski-overlays";
+import { SKI_SAFETY_DISCLAIMER } from "@/lib/ski-safety";
+import V2SkiPredeparture from "@/components/v2/V2SkiPredeparture";
+import V2EmergencyContacts from "@/components/v2/V2EmergencyContacts";
+import V2TripPlan from "@/components/v2/V2TripPlan";
+import { readCachedContacts, toDMSPair, type CachedContact } from "@/lib/emergency";
 import { PLANNER_ACTIVITIES, SPORTS, type UserRouteActivity } from "@/lib/sports";
 
 type Props = {
@@ -46,20 +52,11 @@ function relTime(ms: number): string {
   return d === 1 ? "ieri" : `${d} giorni fa`;
 }
 
-/** Coordinate in gradi/primi/secondi (formato richiesto spesso dal soccorso). */
-function toDms(v: number, pos: string, neg: string): string {
-  const a = Math.abs(v);
-  const d = Math.floor(a);
-  const mFloat = (a - d) * 60;
-  const m = Math.floor(mFloat);
-  const s = ((mFloat - m) * 60).toFixed(1);
-  return `${d}°${m}′${s}″${v >= 0 ? pos : neg}`;
-}
-
 function EmergencyCard() {
   const [fix, setFix] = useState<Fix | null>(null);
   const [state, setState] = useState<"idle" | "locating" | "error">("idle");
   const [copied, setCopied] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
 
   const locate = () => {
     if (!("geolocation" in navigator)) {
@@ -78,7 +75,7 @@ function EmergencyCard() {
   };
 
   const text = fix
-    ? `Posizione: ${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)} (${toDms(fix.lat, "N", "S")} ${toDms(fix.lng, "E", "W")})` +
+    ? `Posizione: ${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)} (${toDMSPair(fix.lat, fix.lng)})` +
       `${fix.alt != null ? ` · quota ${Math.round(fix.alt)} m` : ""} · precisione ±${fix.acc} m`
     : "";
 
@@ -93,18 +90,46 @@ function EmergencyCard() {
     }
   };
 
+  const mapLink = fix ? `https://www.openstreetmap.org/?mlat=${fix.lat.toFixed(5)}&mlon=${fix.lng.toFixed(5)}#map=16/${fix.lat.toFixed(5)}/${fix.lng.toFixed(5)}` : "";
+
+  const share = async () => {
+    if (!fix) return;
+    const message = `${text}
+${mapLink}`;
+    setShareNote(null);
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title: "La mia posizione", text: message });
+        return;
+      }
+    } catch (e) {
+      // L'utente ha annullato la condivisione: niente da fare.
+      if (e instanceof DOMException && e.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(message);
+      setShareNote("Condivisione non disponibile: posizione e link copiati.");
+    } catch {
+      setShareNote("Impossibile condividere: leggi le coordinate qui sopra e comunicale a voce.");
+    }
+  };
+
   return (
     <section className="overflow-hidden rounded-lg border border-[color:var(--hmr-border)] border-l-4 border-l-[color:var(--hmr-accent)] bg-[color:var(--hmr-surface)]">
       <div className="flex flex-wrap items-center gap-3 p-4">
         <div className="min-w-0 flex-1">
           <p className="text-[15px] font-semibold">Emergenza in montagna</p>
           <p className="text-[13px] text-[color:var(--hmr-muted)]">
-            Numero unico europeo 112: chiedi del Soccorso Alpino e comunica la tua posizione.
+            Numero unico europeo 112: chiedi del Soccorso Alpino e comunica la tua posizione. Mostra le coordinate prima di chiamare: senza campo,
+            spostati più in alto o in un punto aperto e prova comunque a chiamare. L&apos;app non chiama i soccorsi al posto tuo.
           </p>
         </div>
-        <a href="tel:112" className="ui-btn !border-[color:var(--hmr-accent)] !bg-[color:var(--hmr-accent)] !text-white">
+        <a href="tel:112" className="ui-btn !min-h-[44px] !border-[#c62828] !bg-[#c62828] !text-white">
           Chiama 112
         </a>
+        <Link href="/v2/sos" className="ui-btn !min-h-[44px]">
+          Pagina SOS completa
+        </Link>
       </div>
       <div className="border-t border-[color:var(--hmr-border)] px-4 py-3">
         {fix ? (
@@ -114,16 +139,24 @@ function EmergencyCard() {
                 {fix.lat.toFixed(5)}, {fix.lng.toFixed(5)}
               </p>
               <p className="text-[11.5px] text-[color:var(--hmr-muted)]">
-                {toDms(fix.lat, "N", "S")} {toDms(fix.lng, "E", "W")}
+                {toDMSPair(fix.lat, fix.lng)}
                 {fix.alt != null ? ` · ${Math.round(fix.alt)} m` : ""} · ±{fix.acc} m
               </p>
             </div>
+            <button type="button" onClick={() => void share()} className="ui-btn ui-btn-sm">
+              Condividi posizione
+            </button>
             <button type="button" onClick={() => void copy()} className="ui-btn ui-btn-sm">
               {copied ? "Copiata ✓" : "Copia posizione"}
             </button>
             <button type="button" onClick={locate} className="ui-btn ui-btn-sm ui-btn-ghost" aria-label="Aggiorna posizione">
               <Icon name="locate" size={15} />
             </button>
+            {shareNote ? (
+              <p className="w-full text-[12px] text-[color:var(--hmr-muted)]" role="status">
+                {shareNote}
+              </p>
+            ) : null}
           </div>
         ) : (
           <button type="button" onClick={locate} className="ui-btn ui-btn-sm" disabled={state === "locating"}>
@@ -251,9 +284,36 @@ function DangerScale() {
   );
 }
 
+function SkiSafetySection() {
+  return (
+    <>
+      <InfoSection title="Scialpinismo: prima di partire" defaultOpen>
+        <V2SkiPredeparture />
+        <p className="mt-3 text-[12px] text-[color:var(--hmr-muted)]">{SKI_SAFETY_DISCLAIMER}</p>
+      </InfoSection>
+      <InfoSection title="Valanga: ricerca di un compagno sepolto">
+        <p className="text-[color:var(--hmr-muted)]">{SKI_AVALANCHE_RESCUE_INTRO}</p>
+        <ol className="mt-2 grid gap-1.5">
+          {SKI_AVALANCHE_RESCUE.map((c, i) => (
+            <li key={c.title} className="flex gap-2.5">
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[color:var(--hmr-accent-dim)] text-[11px] font-bold text-[color:var(--hmr-accent)]">
+                {i + 1}
+              </span>
+              <span>
+                <b>{c.title}.</b> <span className="text-[color:var(--hmr-muted)]">{c.detail}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </InfoSection>
+    </>
+  );
+}
+
 function SafetyInfo() {
   return (
     <div className="mt-4 grid gap-2">
+      <SkiSafetySection />
       <CallGuide />
       <GearChecklist />
       <DangerScale />
@@ -276,6 +336,13 @@ export default function V2Safety(_props: Props) {
   const [mine, setMine] = useState<ReportRow[]>([]);
   const [kindFilter, setKindFilter] = useState<FieldReportKind | "all">("all");
   const [loading, setLoading] = useState(true);
+  const [contacts, setContacts] = useState<CachedContact[]>([]);
+
+  // Contatti per l'SMS del piano di uscita: cache locale subito, poi aggiornati da V2EmergencyContacts (API).
+  useEffect(() => {
+    setContacts(readCachedContacts());
+  }, []);
+  const tripContacts = contacts.filter((c) => c.phone).map((c) => ({ name: c.name, phone: c.phone }));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -306,6 +373,20 @@ export default function V2Safety(_props: Props) {
         <div className="mt-6">
           <EmergencyCard />
         </div>
+
+        <div className="mt-4">
+          <V2EmergencyContacts onChange={setContacts} />
+        </div>
+
+        <section className="mt-6" aria-labelledby="trip-plan-title">
+          <h2 id="trip-plan-title" className="text-[16px] font-bold">
+            Prima di partire: lascia detto dove vai
+          </h2>
+          <p className="mt-1 text-[13px] text-[color:var(--hmr-muted)]">
+            Scrivi il piano di uscita e, se vuoi, fatti avvisare i contatti se non rientri entro l&apos;orario.
+          </p>
+          <V2TripPlan className="mt-3" contacts={tripContacts} />
+        </section>
 
         <SafetyInfo />
 

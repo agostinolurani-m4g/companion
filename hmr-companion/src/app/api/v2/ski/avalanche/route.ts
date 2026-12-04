@@ -23,18 +23,28 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const lat = numParam(url, "lat");
   const lng = numParam(url, "lng");
+  const hasLat = url.searchParams.has("lat");
+  const hasLng = url.searchParams.has("lng");
+  if (hasLat !== hasLng || (hasLat && (lat == null || lng == null || Math.abs(lat) > 90 || Math.abs(lng) > 180))) {
+    return NextResponse.json({ error: "Coordinate non valide (lat, lng)" }, { status: 400 });
+  }
+  const minEle = numParam(url, "min_ele");
+  const maxEle = numParam(url, "max_ele");
+  for (const e of [minEle, maxEle]) {
+    if (e != null && (e < -500 || e > 9000)) {
+      return NextResponse.json({ error: "Quota non valida (-500..9000 m)" }, { status: 400 });
+    }
+  }
 
   try {
     if (lat != null && lng != null) {
       const orientations = (url.searchParams.get("orientations") ?? "")
+        .slice(0, 80)
         .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const point = await avalancheForPoint(lat, lng, {
-        orientations,
-        minEle: numParam(url, "min_ele"),
-        maxEle: numParam(url, "max_ele"),
-      });
+        .map((s) => s.trim().slice(0, 4))
+        .filter(Boolean)
+        .slice(0, 16);
+      const point = await avalancheForPoint(lat, lng, { orientations, minEle, maxEle });
       return NextResponse.json({ point }, { headers: { "Cache-Control": "private, max-age=300" } });
     }
     const payload = await buildAvalancheMap();
@@ -43,9 +53,7 @@ export async function GET(req: Request) {
       headers: { "Cache-Control": "private, max-age=300" },
     });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Errore bollettino" },
-      { status: 500 },
-    );
+    console.error("[ski/avalanche]", e);
+    return NextResponse.json({ error: "Bollettino valanghe non disponibile" }, { status: 502 });
   }
 }

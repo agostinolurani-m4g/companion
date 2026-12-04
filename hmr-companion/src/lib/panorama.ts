@@ -45,13 +45,6 @@ function elevationAngleDeg(h0: number, e: number, d: number): number {
   return (Math.atan2(e - curvatureDrop(d) - h0, d) * 180) / Math.PI;
 }
 
-function destination(lng: number, lat: number, azDeg: number, d: number): [number, number] {
-  const az = (azDeg * Math.PI) / 180;
-  const dLat = (d * Math.cos(az)) / 111_320;
-  const dLng = (d * Math.sin(az)) / (111_320 * Math.cos((lat * Math.PI) / 180));
-  return [lng + dLng, lat + dLat];
-}
-
 export function bearingDeg(lng0: number, lat0: number, lng1: number, lat1: number): number {
   const k = Math.cos((lat0 * Math.PI) / 180);
   const dx = (lng1 - lng0) * k;
@@ -64,11 +57,140 @@ export function distanceM(lng0: number, lat0: number, lng1: number, lat1: number
   return Math.hypot((lng1 - lng0) * k, lat1 - lat0) * 111_320;
 }
 
-/** Distanze di campionamento: fitte vicino, rade lontano (crescita geometrica). */
-export function sampleDistances(maxM: number): number[] {
-  const out: number[] = [];
-  for (let d = 40; d <= maxM; d = Math.max(d + 30, d * 1.018)) out.push(d);
+const distCache = new Map<number, Float64Array>();
+/** Distanze di campionamento: fitte vicino, rade lontano (crescita geometrica). Memo per maxM. */
+export function sampleDistances(maxM: number): Float64Array {
+  let out = distCache.get(maxM);
+  if (!out) {
+    const tmp: number[] = [];
+    for (let d = 40; d <= maxM; d = Math.max(d + 30, d * 1.018)) tmp.push(d);
+    out = Float64Array.from(tmp);
+    distCache.set(maxM, out);
+  }
   return out;
+}
+
+/** Risultato del raycast, riusabile per scegliere le vette senza rifarlo. */
+export type PanoramaCore = {
+  observer: { lng: number; lat: number };
+  ground: number;
+  h0: number;
+  stepDeg: number;
+  maxDistanceM: number;
+  dists: Float64Array;
+  horizon: Float32Array;
+  ridges: Float32Array[];
+  /** Massimo cumulato per azimut e passo: serve per l'occlusione delle vette. */
+  cum: Float32Array;
+};
+
+const R2D = 180 / Math.PI;
+const NO_SLOPE = Number.NEGATIVE_INFINITY;
+
+/**
+ * Raycast dell'orizzonte e delle creste a bande. Cicli senza allocazioni: si
+ * confrontano le pendenze (atan è monotona, e d > 0) e si converte in gradi solo
+ * quando il massimo cambia.
+ */
+export function computeHorizon(
+  sample: ElevationSampler,
+  observer: { lng: number; lat: number },
+  opts: { maxDistanceM?: number; stepDeg?: number; eyeHeightM?: number; observerEle?: number } = {},
+): PanoramaCore | null {
+  const maxD = opts.maxDistanceM ?? 80_000;
+  const step = opts.stepDeg ?? 0.5;
+  const ground = opts.observerEle ?? sample(observer.lng, observer.lat);
+  if (ground == null) return null;
+  const h0 = ground + (opts.eyeHeightM ?? 2);
+  const n = Math.round(360 / step);
+  const dists = sampleDistances(maxD);
+  const nd = dists.length;
+  const horizon = new Float32Array(n).fill(-90);
+  const ridges = RIDGE_BANDS_M.map(() => new Float32Array(n).fill(Number.NaN));
+  const cum = new Float32Array(n * nd);
+  // Per distanza: caduta per curvatura+rifrazione e metri-per-grado.
+  const drop = new Float64Array(nd);
+  for (let j = 0; j < nd; j++) drop[j] = curvatureDrop(dists[j]) + h0;
+  const kLng = 1 / (111_320 * Math.cos((observer.lat * Math.PI) / 180));
+  const kLat = 1 / 111_320;
+  const nBands = RIDGE_BANDS_M.length;
+
+  for (let i = 0; i < n; i++) {
+    const az = ((i * step) * Math.PI) / 180;
+    const dLngU = Math.sin(az) * kLng;
+    const dLatU = Math.cos(az) * kLat;
+    const ridge = (b: number, slope: number) => {
+      if (slope > NO_SLOPE) ridges[b][i] = Math.atan(slope) * R2D;
+    };
+    let max = NO_SLOPE;
+    let maxDeg = -90;
+    let band = 0;
+    let bandMax = NO_SLOPE;
+    const base = i * nd;
+    for (let j = 0; j < nd; j++) {
+      const d = dists[j];
+      while (band < nBands && d > RIDGE_BANDS_M[band]) {
+        ridge(band, bandMax);
+        band++;
+        bandMax = NO_SLOPE;
+      }
+      const e = sample(observer.lng + dLngU * d, observer.lat + dLatU * d);
+      if (e != null) {
+        const slope = (e - drop[j]) / d;
+        // Cresta della fascia solo dove spunta sopra tutto ciò che è più vicino.
+        if (slope > max) {
+          if (slope > bandMax) bandMax = slope;
+          max = slope;
+          maxDeg = Math.atan(slope) * R2D;
+        }
+      }
+      cum[base + j] = maxDeg;
+    }
+    if (band < nBands) ridge(band, bandMax);
+    horizon[i] = maxDeg;
+  }
+  return { observer: { lng: observer.lng, lat: observer.lat }, ground, h0, stepDeg: step, maxDistanceM: maxD, dists, horizon, ridges, cum };
+}
+
+/** Quali vette sono visibili (non coperte dal terreno più vicino) dato il raycast. */
+export function findVisiblePeaks(core: PanoramaCore, sample: ElevationSampler, peaks: PanoramaPeak[]): VisiblePeak[] {
+  const { observer, h0, stepDeg: step, maxDistanceM: maxD, dists, cum } = core;
+  const n = core.horizon.length;
+  const nd = dists.length;
+  const visible: VisiblePeak[] = [];
+  for (const p of peaks) {
+    const d = distanceM(observer.lng, observer.lat, p.lng, p.lat);
+    if (d < 150 || d > maxD) continue;
+    const az = bearingDeg(observer.lng, observer.lat, p.lng, p.lat);
+    // La quota OSM è spesso più precisa del DEM (che smussa le cime); il DEM copre i buchi.
+    const e = p.ele ?? sample(p.lng, p.lat);
+    if (e == null) continue;
+    const angle = elevationAngleDeg(h0, e, d);
+    // Terreno fra osservatore e vetta (escluso l'intorno della cima, dove il DEM è la vetta stessa).
+    const before = Math.max(0, d - Math.max(300, d * 0.03));
+    let jMax = -1;
+    while (jMax + 1 < nd && dists[jMax + 1] <= before) jMax++;
+    let occl = -90;
+    if (jMax >= 0) {
+      const i0 = Math.round(az / step) % n;
+      // Azimut vicini: la vetta ha larghezza angolare, evita falsi "nascosti" per un campione.
+      occl = Math.min(cum[i0 * nd + jMax], cum[((i0 + 1) % n) * nd + jMax], cum[((i0 - 1 + n) % n) * nd + jMax]);
+    }
+    if (angle + 0.08 >= occl) visible.push({ ...p, azimuth: az, distance_m: Math.round(d), angle, ele_used: Math.round(e) });
+  }
+  visible.sort((a, b) => a.azimuth - b.azimuth);
+  return visible;
+}
+
+export function panoramaFromCore(core: PanoramaCore, peaks: VisiblePeak[]): Panorama {
+  return {
+    observer: { lng: core.observer.lng, lat: core.observer.lat, ele: Math.round(core.ground) },
+    stepDeg: core.stepDeg,
+    horizon: core.horizon,
+    ridges: core.ridges,
+    peaks,
+    maxDistanceM: core.maxDistanceM,
+  };
 }
 
 export function computePanorama(
@@ -77,70 +199,8 @@ export function computePanorama(
   peaks: PanoramaPeak[],
   opts: { maxDistanceM?: number; stepDeg?: number; eyeHeightM?: number; observerEle?: number } = {},
 ): Panorama | null {
-  const maxD = opts.maxDistanceM ?? 80_000;
-  const step = opts.stepDeg ?? 0.5;
-  const ground = opts.observerEle ?? sample(observer.lng, observer.lat);
-  if (ground == null) return null;
-  const h0 = ground + (opts.eyeHeightM ?? 2);
-  const n = Math.round(360 / step);
-  const dists = sampleDistances(maxD);
-  const horizon = new Float32Array(n).fill(-90);
-  const ridges = RIDGE_BANDS_M.map(() => new Float32Array(n).fill(Number.NaN));
-  // Massimo cumulato per azimut e passo: serve per l'occlusione delle vette.
-  const cum = new Float32Array(n * dists.length);
-
-  for (let i = 0; i < n; i++) {
-    const az = i * step;
-    let max = -90;
-    let band = 0;
-    let bandMax = -90;
-    for (let j = 0; j < dists.length; j++) {
-      const d = dists[j];
-      while (d > RIDGE_BANDS_M[band]) {
-        if (bandMax > -90) ridges[band][i] = bandMax;
-        band++;
-        bandMax = -90;
-      }
-      const [lng, lat] = destination(observer.lng, observer.lat, az, d);
-      const e = sample(lng, lat);
-      if (e != null) {
-        const a = elevationAngleDeg(h0, e, d);
-        // Cresta della fascia solo dove spunta sopra tutto ciò che è più vicino.
-        if (a > max) {
-          if (a > bandMax) bandMax = a;
-          max = a;
-        }
-      }
-      cum[i * dists.length + j] = max;
-    }
-    if (bandMax > -90) ridges[band][i] = bandMax;
-    horizon[i] = max;
-  }
-
-  const visible: VisiblePeak[] = [];
-  for (const p of peaks) {
-    const d = distanceM(observer.lng, observer.lat, p.lng, p.lat);
-    if (d < 150 || d > maxD) continue;
-    const az = bearingDeg(observer.lng, observer.lat, p.lng, p.lat);
-    const dem = sample(p.lng, p.lat);
-    // La quota OSM è spesso più precisa del DEM (che smussa le cime); il DEM copre i buchi.
-    const e = p.ele ?? dem;
-    if (e == null) continue;
-    const angle = elevationAngleDeg(h0, e, d);
-    // Terreno fra osservatore e vetta (escluso l'intorno della cima, dove il DEM è la vetta stessa).
-    const before = Math.max(0, d - Math.max(300, d * 0.03));
-    let jMax = -1;
-    while (jMax + 1 < dists.length && dists[jMax + 1] <= before) jMax++;
-    let occl = -90;
-    if (jMax >= 0) {
-      const i0 = Math.round(az / step) % n;
-      // Azimut vicini: la vetta ha larghezza angolare, evita falsi "nascosti" per un campione.
-      occl = Math.min(cum[i0 * dists.length + jMax], cum[((i0 + 1) % n) * dists.length + jMax], cum[((i0 - 1 + n) % n) * dists.length + jMax]);
-    }
-    if (angle + 0.08 >= occl) visible.push({ ...p, azimuth: az, distance_m: Math.round(d), angle, ele_used: Math.round(e) });
-  }
-  visible.sort((a, b) => a.azimuth - b.azimuth);
-  return { observer: { lng: observer.lng, lat: observer.lat, ele: Math.round(ground) }, stepDeg: step, horizon, ridges, peaks: visible, maxDistanceM: maxD };
+  const core = computeHorizon(sample, observer, opts);
+  return core ? panoramaFromCore(core, findVisiblePeaks(core, sample, peaks)) : null;
 }
 
 /**

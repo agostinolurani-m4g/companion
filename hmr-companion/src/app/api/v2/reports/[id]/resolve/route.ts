@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireV2Beta } from "@/lib/auth";
+import { isAdminUser, requireV2Beta } from "@/lib/auth";
 import {
   addFieldReportResolveVote,
-  getAppUser,
   getFieldReport,
   resolveFieldReport,
 } from "@/lib/db";
+import { hasResolveVoted, notifyReportAuthor } from "@/lib/db-reports";
+import { hasConfirmedReport } from "@/lib/db";
 import { serializeFieldReportForViewer } from "@/lib/field-reports-server";
 
 export const runtime = "nodejs";
@@ -23,15 +24,21 @@ export async function POST(_req: Request, ctx: Ctx) {
     return NextResponse.json({ error: "Già risolta" }, { status: 400 });
   }
 
-  const user = getAppUser(auth.email);
-  const isAdmin = user?.role === "admin";
+  const isAdmin = isAdminUser(auth.email);
   const isAuthor = report.author === auth.email;
 
   if (isAuthor || isAdmin) {
     resolveFieldReport(id);
   } else {
+    if (hasConfirmedReport(id, auth.email)) {
+      return NextResponse.json({ error: "Hai già confermato questa segnalazione" }, { status: 400 });
+    }
+    if (hasResolveVoted(id, auth.email)) {
+      return NextResponse.json({ error: "Hai già votato \"Non c'è più\"" }, { status: 400 });
+    }
     const { resolved, votes } = addFieldReportResolveVote(id, auth.email);
     if (!resolved && votes < 2) {
+      notifyReportAuthor(report, auth.email, "resolve_vote");
       return NextResponse.json({
         report: serializeFieldReportForViewer(getFieldReport(id)!, auth.email),
         pending_votes: votes,
@@ -40,6 +47,7 @@ export async function POST(_req: Request, ctx: Ctx) {
     }
   }
 
+  if (!isAuthor) notifyReportAuthor(report, auth.email, "resolved");
   const updated = getFieldReport(id)!;
   return NextResponse.json({ report: serializeFieldReportForViewer(updated, auth.email) });
 }

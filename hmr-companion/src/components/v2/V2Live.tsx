@@ -3,6 +3,7 @@
 import maplibregl, { type Map as MaplibreMap, type Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ErrorState from "@/components/v2/ui/ErrorState";
 import Icon from "@/components/v2/ui/Icon";
 import {
   aroundMe,
@@ -71,6 +72,7 @@ export default function V2Live({ me, friends, trackId, startKm }: Props) {
   const sprintUntil = useRef(0);
 
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [trackName, setTrackName] = useState("");
   const [groups, setGroups] = useState<GroupDto[] | null>(null);
   /** Fotografia immutabile della simulazione per il render (la sim vera vive nel ref e muta a ogni tick). */
@@ -101,7 +103,7 @@ export default function V2Live({ me, friends, trackId, startKm }: Props) {
       try {
         const [t, g] = await Promise.all([
           fetch(`/api/track/${encodeURIComponent(trackId)}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("Traccia non trovata")))),
-          fetch("/api/v2/groups").then((r) => (r.ok ? r.json() : { groups: [] })).catch(() => ({ groups: [] })),
+          fetch("/api/v2/groups").then((r) => (r.ok ? r.json() : Promise.reject(new Error("Impossibile caricare i gruppi")))),
         ]);
         if (cancelled) return;
         setTrackName(t.name);
@@ -114,7 +116,7 @@ export default function V2Live({ me, friends, trackId, startKm }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [trackId]);
+  }, [trackId, reloadKey]);
 
   // Simulazione: parte quando ci sono traccia e gruppi.
   useEffect(() => {
@@ -226,7 +228,15 @@ export default function V2Live({ me, friends, trackId, startKm }: Props) {
   }, [draft, publish]);
 
   if (error) {
-    return <p className="p-6 text-sm text-[color:var(--hmr-muted)]">{error}</p>;
+    return (
+      <ErrorState
+        message={error}
+        onRetry={() => {
+          setError(null);
+          setReloadKey((k) => k + 1);
+        }}
+      />
+    );
   }
 
   return (
@@ -256,6 +266,9 @@ export default function V2Live({ me, friends, trackId, startKm }: Props) {
 
       <aside className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 lg:w-[400px] lg:flex-none">
         <div>
+          <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-orange-400 bg-orange-500/15 px-3 py-1 text-[12px] font-semibold text-orange-500">
+            <Icon name="info" size={14} /> Demo · dati simulati
+          </span>
           <h1 className="flex items-center gap-2 text-xl font-semibold">
             <Icon name="sparkles" size={20} /> Live
           </h1>
@@ -349,7 +362,7 @@ export default function V2Live({ me, friends, trackId, startKm }: Props) {
               ))}
             </ul>
           ) : (
-            <p className="px-2 text-[12px] text-[color:var(--hmr-muted)]">Nessuno: sei in testa 🏆</p>
+            <p className="px-2 text-[12px] text-[color:var(--hmr-muted)]">Nessuno: sei in testa.</p>
           )}
           <div className="my-1 rounded-md bg-yellow-400/20 px-2 py-1 text-[12.5px] font-semibold">Tu · {me}</div>
           <h2 className="ui-eyebrow mb-1 mt-2">Dietro</h2>

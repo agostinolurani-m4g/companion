@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import V2PlanMap from "@/components/v2/V2PlanMap";
+import { useConfirm } from "@/components/v2/ui/ConfirmDialog";
 import Icon from "@/components/v2/ui/Icon";
 import { fetchJson } from "@/lib/fetch-json";
+import { absoluteUrl, shareFeedback, shareOrCopy } from "@/lib/share";
 import { formatDistance, formatDuration, segmentsToGeoJson } from "@/lib/segments/geo";
 import type { SegmentDto } from "@/lib/segments/serialize";
 import { activityLabel, isUserRouteActivity } from "@/lib/sports";
@@ -62,6 +64,8 @@ export default function V2SegmentDetail({ segmentId }: { segmentId: string }) {
   const [period, setPeriod] = useState<Period>("all");
   const [gender, setGender] = useState<"" | "f" | "m" | "x">("");
   const [hydrating, setHydrating] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
 
   const load = useCallback(
     async (opts: { hydrate?: boolean } = {}) => {
@@ -98,13 +102,30 @@ export default function V2SegmentDetail({ segmentId }: { segmentId: string }) {
   };
 
   const remove = async () => {
-    if (!confirm("Eliminare il segmento e la sua classifica?")) return;
+    const ok = await confirm({
+      title: "Eliminare il segmento?",
+      message: "Il segmento e la sua classifica verranno cancellati.",
+      confirmLabel: "Elimina",
+      danger: true,
+    });
+    if (!ok) return;
     const res = await fetch(`/api/v2/segments/${encodeURIComponent(s.id)}`, { method: "DELETE" });
     if (res.ok) router.push("/v2/segmenti");
   };
 
+  const share = async () => {
+    const r = await shareOrCopy({
+      title: s.name,
+      text: `Segmento "${s.name}" su HMR Companion`,
+      url: absoluteUrl(`/v2/segmenti/${encodeURIComponent(s.id)}`),
+    });
+    setShareMsg(shareFeedback(r));
+    setTimeout(() => setShareMsg(null), 2500);
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col lg:flex-row">
+      {confirmDialog}
       <aside className="order-2 min-h-0 flex-1 space-y-4 overflow-y-auto p-4 lg:order-1 lg:w-[400px] lg:flex-none">
         <div>
           <Link href="/v2/segmenti" className="text-[12px] text-[color:var(--hmr-muted)]">
@@ -297,10 +318,23 @@ export default function V2SegmentDetail({ segmentId }: { segmentId: string }) {
           </section>
         ) : null}
 
-        {d.can_delete ? (
-          <button type="button" className="ui-btn ui-btn-sm ui-btn-danger" onClick={remove}>
-            <Icon name="trash" size={14} /> Elimina segmento
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="ui-btn ui-btn-sm !min-h-[44px]" onClick={() => void share()}>
+            <Icon name="route" size={14} /> Condividi
           </button>
+          {d.can_delete ? (
+            <button type="button" className="ui-btn ui-btn-sm ui-btn-danger !min-h-[44px]" onClick={remove}>
+              <Icon name="trash" size={14} /> Elimina segmento
+            </button>
+          ) : null}
+          {shareMsg ? (
+            <span role="status" className="text-[12px] text-[color:var(--hmr-muted)]">
+              {shareMsg}
+            </span>
+          ) : null}
+        </div>
+        {s.visibility === "private" ? (
+          <p className="text-[11.5px] text-[color:var(--hmr-faint)]">Il segmento è privato: chi apre il link non lo vedrà.</p>
         ) : null}
       </aside>
 

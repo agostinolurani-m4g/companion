@@ -1,10 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { requireAuthenticated } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
+  // Foto di segnalazioni, gite e avatar: solo con sessione (le <img> stesso-origine inviano il cookie).
+  if (!(await requireAuthenticated())) {
+    return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
+  }
   const url = new URL(req.url);
   const rel = url.searchParams.get("path");
   if (!rel || rel.includes("..")) {
@@ -41,6 +46,7 @@ export async function GET(req: Request) {
     headers: {
       "Content-Type": mime,
       "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

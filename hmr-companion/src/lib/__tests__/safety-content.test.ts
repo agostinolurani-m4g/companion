@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { AVALANCHE_DANGER_SCALE, CALL_SCRIPT, checklistForSport, EMERGENCY_NUMBERS } from "@/lib/content/safety";
+import {
+  AML_NOTE,
+  AVALANCHE_DANGER_SCALE,
+  CALL_SCRIPT,
+  checklistForSport,
+  EMERGENCY_NUMBERS,
+  RESCUE_SIGNALS,
+  WHERE_ARE_U,
+} from "@/lib/content/safety";
 import { USER_ROUTE_ACTIVITIES } from "@/lib/sports";
 
 describe("contenuti sicurezza", () => {
@@ -21,5 +29,16 @@ describe("contenuti sicurezza", () => {
     }
     expect(checklistForSport("ski").some((g) => g.items.some((i) => i.includes("ARTVA")))).toBe(true);
     expect(checklistForSport("road").some((g) => g.items.some((i) => i.includes("ARTVA")))).toBe(false);
+  });
+
+  it("script chiamata: meteo/visibilità e non riattaccare", () => {
+    expect(CALL_SCRIPT.some((c) => /Meteo/.test(c.title))).toBe(true);
+    expect(CALL_SCRIPT.some((c) => /riattaccare/.test(c.title))).toBe(true);
+  });
+
+  it("segnali, Where ARE U e AML", () => {
+    expect(RESCUE_SIGNALS.some((s) => s.detail.includes("6 segnali al minuto") && s.detail.includes("3 segnali"))).toBe(true);
+    expect(WHERE_ARE_U.appStoreUrl).toBe("https://apps.apple.com/app/id888964800");
+    expect(AML_NOTE).toMatch(/AML/);
   });
 });

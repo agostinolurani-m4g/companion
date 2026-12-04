@@ -34,7 +34,11 @@ export async function POST(req: Request, ctx: Ctx) {
 
   const relDir = path.join("data", "uploads", "v2", "groups", id);
   fs.mkdirSync(path.join(process.cwd(), relDir), { recursive: true });
-  const ext = path.extname(file.name) || ".jpg";
+  // l'estensione arriva dal client: solo formati immagine noti
+  const ext = path.extname(file.name).toLowerCase();
+  if (![".jpg", ".jpeg", ".png", ".webp"].includes(ext) || !file.type.startsWith("image/")) {
+    return NextResponse.json({ error: "Formato non supportato (jpg, png, webp)" }, { status: 400 });
+  }
   const relPath = path.join(relDir, `${crypto.randomUUID()}${ext}`).replace(/\\/g, "/");
   fs.writeFileSync(path.join(process.cwd(), relPath), Buffer.from(await file.arrayBuffer()));
 

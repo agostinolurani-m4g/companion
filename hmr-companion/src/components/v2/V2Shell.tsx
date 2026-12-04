@@ -1,12 +1,16 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Icon, { type IconName } from "@/components/v2/ui/Icon";
-import { activeNavId, V2_NAV_LINKS } from "@/lib/v2-nav";
+import { activeNavId, mobileBarLinks, V2_NAV_LINKS } from "@/lib/v2-nav";
 import { useV2Theme, V2ThemeProvider } from "@/components/v2/ui/theme";
 import V2NotificationBell, { useUnreadNotifications } from "@/components/v2/V2Notifications";
+import V2AccountMenu from "@/components/v2/V2AccountMenu";
+import V2MoreSheet from "@/components/v2/V2MoreSheet";
+import V2CheckinBanner from "@/components/v2/V2CheckinBanner";
+import V2Onboarding from "@/components/v2/V2Onboarding";
 
 function ThemeToggle() {
   const { theme, toggle } = useV2Theme();
@@ -25,6 +29,11 @@ function ThemeToggle() {
 
 function ThemedRoot({ children }: { children: React.ReactNode }) {
   const { theme } = useV2Theme();
+  // Allinea la barra di stato del browser al tema scelto nell'app (non a quello di sistema).
+  useEffect(() => {
+    const color = theme === "light" ? "#e7e4de" : "#131619";
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", color));
+  }, [theme]);
   return <div className={`v2-theme ${theme === "light" ? "v2-light" : ""} flex h-[100dvh] min-h-0`}>{children}</div>;
 }
 
@@ -47,7 +56,7 @@ export function BrandMark({ size = 30 }: { size?: number }) {
   );
 }
 
-function RailLink({ href, label, icon, active }: { href: string; label: string; icon: IconName; active: boolean }) {
+function RailLink({ href, label, icon, active, demo }: { href: string; label: string; icon: IconName; active: boolean; demo?: boolean }) {
   return (
     <Link
       href={href}
@@ -57,19 +66,61 @@ function RailLink({ href, label, icon, active }: { href: string; label: string; 
       }`}
     >
       {active ? <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-[color:var(--hmr-accent)]" aria-hidden /> : null}
-      <Icon name={icon} size={20} strokeWidth={active ? 2 : 1.7} />
+      <span className="relative">
+        <Icon name={icon} size={20} strokeWidth={active ? 2 : 1.7} />
+        {demo ? (
+          <span className="absolute -right-5 -top-1.5 rounded-full bg-[color:var(--hmr-accent)] px-1 text-[8px] font-bold uppercase leading-3 text-[color:var(--hmr-accent-ink)]">
+            Demo
+          </span>
+        ) : null}
+      </span>
       {label}
     </Link>
   );
 }
 
+/** Pulsante SOS sempre raggiungibile: nella rail (desktop) e nella barra in basso (mobile), senza coprire la mappa. */
+function SosLink({ variant }: { variant: "rail" | "tab" }) {
+  return (
+    <Link
+      href="/v2/sos"
+      prefetch
+      aria-label="SOS emergenza"
+      title="SOS emergenza"
+      className={
+        variant === "rail"
+          ? "mb-2 grid h-11 w-12 place-items-center rounded-lg bg-[#c62828] text-[13px] font-extrabold tracking-wide text-white hover:bg-[#b71c1c]"
+          : "my-auto mr-1.5 ml-1 grid h-11 min-w-[48px] shrink-0 place-items-center rounded-lg bg-[#c62828] px-2 text-[13px] font-extrabold tracking-wide text-white active:bg-[#b71c1c]"
+      }
+    >
+      SOS
+    </Link>
+  );
+}
+
 function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }) {
+  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const active = activeNavId(pathname, searchParams.get("mode"));
   const profileHref = username ? `/v2/u/${encodeURIComponent(username)}` : "/v2/me";
   const initial = (username ?? "?").slice(0, 1).toUpperCase();
   const unread = useUnreadNotifications();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreActive = !mobileBarLinks().some((l) => l.id === active) && active !== null;
+
+  // Cambio pagina: chiude lo sheet "Altro".
+  useEffect(() => setMoreOpen(false), [pathname]);
+
+  // Online: prefetch della pagina SOS e del suo chunk, così il service worker li tiene per l'uso offline.
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    router.prefetch("/v2/sos");
+    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    const warm = () => void import("@/components/v2/V2SosLive").catch(() => {});
+    if (idle) idle(warm);
+    else setTimeout(warm, 3000);
+  }, [router]);
 
   return (
     <>
@@ -78,24 +129,14 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
           <BrandMark />
         </Link>
         {V2_NAV_LINKS.map((l) => (
-          <RailLink key={l.id} href={l.href} label={l.label} icon={l.icon} active={active === l.id} />
+          <RailLink key={l.id} href={l.href} label={l.label} icon={l.icon} active={active === l.id} demo={l.demo} />
         ))}
         <div className="flex-1" />
+        <SosLink variant="rail" />
         <V2NotificationBell />
         <ThemeToggle />
         {isAdmin ? <RailLink href="/v2/admin" label="Admin" icon="settings" active={active === "admin"} /> : null}
-        <Link
-          href={profileHref}
-          aria-current={active === "profile" ? "page" : undefined}
-          title="Profilo"
-          className={`mt-2 grid h-9 w-9 place-items-center rounded-full border text-[13px] font-semibold ${
-            active === "profile"
-              ? "border-[color:var(--hmr-accent)] bg-[color:var(--hmr-accent-dim)] text-[color:var(--hmr-accent)]"
-              : "border-[color:var(--hmr-border)] text-[color:var(--hmr-text)] hover:border-[color:var(--hmr-faint)]"
-          }`}
-        >
-          {initial}
-        </Link>
+        <V2AccountMenu initial={initial} username={username} profileHref={profileHref} active={active === "profile"} />
       </aside>
 
       <nav
@@ -103,34 +144,57 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
         style={{ paddingBottom: "var(--safe-bottom)", height: "calc(var(--v2-tabbar) + var(--safe-bottom))" }}
         aria-label="Navigazione principale"
       >
-        {[...V2_NAV_LINKS.filter((l) => l.mobile), { id: "profile", href: profileHref, label: "Profilo", icon: "user" as IconName }].map((l) => {
+        {mobileBarLinks().map((l) => {
           const on = active === l.id;
           return (
             <Link
               key={l.id}
               href={l.href}
               aria-current={on ? "page" : undefined}
-              className={`relative flex flex-1 flex-col items-center justify-center gap-1 text-[10.5px] font-medium ${
-                on ? "text-[color:var(--hmr-text)]" : "text-[color:var(--hmr-faint)]"
+              className={`relative flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+                on ? "font-semibold text-[color:var(--hmr-text)]" : "text-[color:var(--hmr-faint)]"
               }`}
             >
-              {on ? <span className="absolute inset-x-5 top-0 h-[2px] bg-[color:var(--hmr-accent)]" aria-hidden /> : null}
-              <span className="relative">
-                <Icon name={l.icon} size={20} strokeWidth={on ? 2 : 1.7} />
-                {l.id === "profile" && unread > 0 ? (
-                  <span
-                    className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-[color:var(--hmr-danger)] px-1 text-[9px] font-bold text-white"
-                    aria-label={`${unread} notifiche non lette`}
-                  >
-                    {unread > 9 ? "9+" : unread}
-                  </span>
-                ) : null}
+              <span
+                className={`relative grid h-7 w-12 place-items-center rounded-full transition-colors ${
+                  on ? "bg-[color:var(--hmr-accent-dim)] text-[color:var(--hmr-accent)]" : ""
+                }`}
+              >
+                <Icon name={l.icon} size={22} strokeWidth={on ? 2 : 1.7} />
               </span>
               {l.label}
             </Link>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMoreOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          className={`relative flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+            moreActive ? "font-semibold text-[color:var(--hmr-text)]" : "text-[color:var(--hmr-faint)]"
+          }`}
+        >
+          <span
+            className={`relative grid h-7 w-12 place-items-center rounded-full transition-colors ${
+              moreActive ? "bg-[color:var(--hmr-accent-dim)] text-[color:var(--hmr-accent)]" : ""
+            }`}
+          >
+            <Icon name="grip" size={22} strokeWidth={moreActive ? 2 : 1.7} />
+            {unread > 0 ? (
+              <span
+                className="absolute right-1 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-[color:var(--hmr-danger)] px-1 text-[9px] font-bold text-white"
+                aria-label={`${unread} notifiche non lette`}
+              >
+                {unread > 9 ? "9+" : unread}
+              </span>
+            ) : null}
+          </span>
+          Altro
+        </button>
+        <SosLink variant="tab" />
       </nav>
+      <V2MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} profileHref={profileHref} isAdmin={isAdmin} unread={unread} />
     </>
   );
 }
@@ -143,8 +207,12 @@ export default function V2Shell({ children, username, isAdmin = false }: Props) 
           <ShellNav username={username} isAdmin={isAdmin} />
         </Suspense>
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col pb-[calc(var(--v2-tabbar)+var(--safe-bottom))] lg:pb-0">
+          <div className="empty:hidden shrink-0 px-2 pt-2 lg:px-3">
+            <V2CheckinBanner />
+          </div>
           {children}
         </main>
+        {username ? <V2Onboarding /> : null}
       </ThemedRoot>
     </V2ThemeProvider>
   );

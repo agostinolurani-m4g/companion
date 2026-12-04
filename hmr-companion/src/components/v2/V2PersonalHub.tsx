@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { useConfirm } from "@/components/v2/ui/ConfirmDialog";
+import EmptyState from "@/components/v2/ui/EmptyState";
+import ErrorState from "@/components/v2/ui/ErrorState";
+import Skeleton from "@/components/v2/ui/Skeleton";
 import V2ConnectedAccounts from "@/components/v2/V2ConnectedAccounts";
+import V2CertificationRequest from "@/components/v2/V2CertificationRequest";
 import V2PhotoCapture from "@/components/v2/V2PhotoCapture";
 import V2TrainingStats from "@/components/v2/V2TrainingStats";
 import type { UserRouteActivity, UserRouteVisibility } from "@/lib/db";
@@ -109,6 +114,8 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [activityFilter, setActivityFilter] = useState<UserRouteActivity | "all">("all");
   const [showPhotoCapture, setShowPhotoCapture] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   const loadProfile = useCallback(async () => {
     const res = await fetch("/api/v2/profile");
@@ -148,6 +155,7 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
   const loadAll = useCallback(async () => {
     setBusy(true);
     setErr(null);
+    setLoadFailed(false);
     try {
       await Promise.all([
         loadProfile(),
@@ -158,6 +166,7 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
       ]);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
+      setLoadFailed(true);
     } finally {
       setBusy(false);
     }
@@ -189,7 +198,13 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
   };
 
   const deleteRoute = async (route: RouteItem) => {
-    if (!window.confirm(`Eliminare "${route.name}"?`)) return;
+    const ok = await confirm({
+      title: `Eliminare "${route.name}"?`,
+      message: "Il percorso verrà rimosso e l'azione non si può annullare.",
+      confirmLabel: "Elimina",
+      danger: true,
+    });
+    if (ok !== true) return;
     setDeletingId(route.id);
     try {
       const res = await fetch(`/api/v2/routes/${encodeURIComponent(route.id)}`, { method: "DELETE" });
@@ -248,7 +263,11 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
         </div>
 
         {busy ? (
-          <p className="mt-6 text-sm text-[color:var(--hmr-muted)]">Caricamento…</p>
+          <div className="mt-6">
+            <Skeleton rows={4} />
+          </div>
+        ) : loadFailed ? (
+          <ErrorState message={err ?? undefined} onRetry={() => void loadAll()} />
         ) : tab === "overview" && stats ? (
           <div className="mt-4 grid gap-4">
             <div className="hmr-panel flex items-center gap-4 rounded-lg border border-[color:var(--hmr-border)]/80 p-4">
@@ -294,6 +313,11 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
 
             <V2ConnectedAccounts />
 
+            <V2CertificationRequest />
+            <Link href="/v2/professionisti" className="ui-card flex min-h-[44px] items-center p-3.5 text-[13px] font-medium">
+              Professionisti verificati: guide, istruttori, maestri di sci
+            </Link>
+
             <V2TrainingStats />
 
             <div className="hmr-panel rounded-lg border border-[color:var(--hmr-border)]/80 p-4">
@@ -330,7 +354,7 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
                 Carica foto
               </Link>
               <Link
-                href="/v2/esplora"
+                href="/v2/plan?mode=explore"
                 className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-2 text-xs text-[color:var(--hmr-accent)]"
               >
                 Esplora mappa
@@ -383,7 +407,13 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
               ))}
             </div>
             {visibleRoutes.length === 0 ? (
-              <p className="mt-6 text-sm text-[color:var(--hmr-muted)]">Nessun percorso.</p>
+              <EmptyState
+                icon="route"
+                title={routesTab === "mine" ? "Nessun percorso" : "Nessun percorso pubblico"}
+                text={routesTab === "mine" ? "Pianifica una traccia sulla mappa e la ritroverai qui." : undefined}
+                ctaLabel="Pianifica"
+                href="/v2/plan"
+              />
             ) : (
               <ul className="mt-4 grid gap-3">
                 {visibleRoutes.map((r) => (
@@ -448,13 +478,23 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <p className="text-xs text-[color:var(--hmr-muted)]">Le tue uscite: in programma e fatte. Ogni gita vive su una traccia.</p>
               <Link href="/v2/gite/nuova" className="ml-auto text-xs text-[color:var(--hmr-accent)]">
-                + Aggiungi gita fatta
+                + Aggiungi gita
               </Link>
               <Link href="/v2/plan?tab=outing" className="text-xs text-[color:var(--hmr-accent)]">
                 + Pianifica gita
               </Link>
             </div>
-            <OutingCardList outings={outings} emptyText="Nessuna gita ancora." />
+            {outings.length === 0 ? (
+              <EmptyState
+                icon="route"
+                title="Nessuna gita ancora"
+                text="Registra le tue uscite, fatte o in programma."
+                ctaLabel="Aggiungi gita"
+                href="/v2/gite/nuova"
+              />
+            ) : (
+              <OutingCardList outings={outings} emptyText="Nessuna gita ancora." />
+            )}
           </div>
         ) : tab === "photos" ? (
           <div className="mt-4">
@@ -466,7 +506,13 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
               + Carica foto
             </button>
             {photos.length === 0 ? (
-              <p className="text-sm text-[color:var(--hmr-muted)]">Nessuna foto ancora.</p>
+              <EmptyState
+                icon="camera"
+                title="Nessuna foto ancora"
+                text="Le foto che carichi dalla mappa compaiono qui."
+                ctaLabel="Esplora la mappa"
+                href="/v2/plan?mode=explore"
+              />
             ) : (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {photos.map((p) => (
@@ -490,7 +536,13 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
         ) : tab === "reports" ? (
           <div className="mt-4">
             {reports.length === 0 ? (
-              <p className="text-sm text-[color:var(--hmr-muted)]">Nessuna segnalazione inviata.</p>
+              <EmptyState
+                icon="alert"
+                title="Nessuna segnalazione inviata"
+                text="Per segnalare un pericolo o una condizione, apri la mappa e usa il tasto Segnala."
+                ctaLabel="Vai alla mappa"
+                href="/v2/plan?mode=explore"
+              />
             ) : (
               <ul className="grid gap-2">
                 {reports.map((r) => (
@@ -526,7 +578,8 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
           </div>
         ) : null}
 
-        {err ? <p className="mt-4 text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+        {err && !loadFailed ? <p role="alert" className="mt-4 text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+        {confirmDialog}
       </div>
 
       {showPhotoCapture ? (

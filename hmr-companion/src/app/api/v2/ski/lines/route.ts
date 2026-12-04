@@ -15,6 +15,12 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "bbox non valido (south,west,north,east)" }, { status: 400 });
   }
   const [south, west, north, east] = parts;
+  if (
+    Math.abs(south) > 90 || Math.abs(north) > 90 || Math.abs(west) > 180 || Math.abs(east) > 180 ||
+    south >= north || west >= east || north - south > 6 || east - west > 6
+  ) {
+    return NextResponse.json({ error: "bbox fuori range o troppo grande (max 6 gradi)" }, { status: 400 });
+  }
   const rows = getDb()
     .prepare(
       `SELECT id, name, geojson, meta_json FROM user_routes

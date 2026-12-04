@@ -1,15 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import V2PlanMap, { type V2MapClickTarget } from "@/components/v2/V2PlanMap";
 import Icon from "@/components/v2/ui/Icon";
-import { demSamplerForBbox } from "@/lib/dem-sample";
 import { fetchJson } from "@/lib/fetch-json";
+import { createPanoramaEngine, type EngineIn, type EngineOut } from "@/lib/panorama-engine";
 import {
   COMPASS_LABELS,
-  computePanorama,
   declutterPeaks,
-  distanceM,
   RIDGE_BANDS_M,
   type Panorama,
   type PanoramaPeak,
@@ -27,10 +25,78 @@ const RIDGE_COLORS = ["#1e293b", "#334155", "#4b5f78", "#7189a6", "#a7b8cc"];
 
 type Status = "idle" | "loading" | "ready" | "error";
 
-function bboxAround(lng: number, lat: number, km: number) {
-  const dLat = km / 111.32;
-  const dLng = km / (111.32 * Math.cos((lat * Math.PI) / 180));
-  return { west: lng - dLng, east: lng + dLng, south: lat - dLat, north: lat + dLat };
+type HeadingBus = { value: number | null; subs: Set<(h: number | null) => void> };
+
+function publishHeading(bus: HeadingBus, h: number | null) {
+  bus.value = h;
+  bus.subs.forEach((f) => f(h));
+}
+
+/** Etichetta della bussola: l'unica parte che si ridisegna quando cambia il grado. */
+function HeadingLabel({ bus }: { bus: HeadingBus }) {
+  const [deg, setDeg] = useState<number | null>(bus.value == null ? null : Math.round(bus.value));
+  useEffect(() => {
+    const f = (h: number | null) => setDeg(h == null ? null : Math.round(h));
+    bus.subs.add(f);
+    return () => {
+      bus.subs.delete(f);
+    };
+  }, [bus]);
+  return <>{deg != null ? `${deg}°` : "Bussola"}</>;
+}
+
+/**
+ * Calcolo in un Web Worker (tile DEM, raycast, vette); se i worker non ci sono
+ * o non partono, lo stesso motore gira sul thread principale.
+ */
+function createEngineClient(onMsg: (m: EngineOut) => void) {
+  const sent: EngineIn[] = [];
+  let local: ReturnType<typeof createPanoramaEngine> | null = null;
+  let worker: Worker | null = null;
+  const fallBackToMain = () => {
+    worker?.terminate();
+    worker = null;
+    local = createPanoramaEngine(onMsg);
+    for (const m of sent) local.handle(m);
+  };
+  try {
+    worker = new Worker(new URL("../../lib/panorama.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = (ev: MessageEvent<EngineOut>) => onMsg(ev.data);
+    worker.onerror = () => fallBackToMain();
+  } catch {
+    local = createPanoramaEngine(onMsg);
+  }
+  return {
+    post(m: EngineIn) {
+      if (m.type === "compute") sent.length = 0;
+      sent.push(m);
+      if (local) local.handle(m);
+      else worker?.postMessage(m);
+    },
+    close() {
+      worker?.terminate();
+      worker = null;
+      local?.handle({ type: "cancel" });
+    },
+  };
+}
+
+/** Vette per cella da 0,25° (come la cache del server): spostamenti nella stessa cella non rifanno la richiesta. */
+const peaksCache = new Map<string, Promise<PanoramaPeak[]>>();
+function fetchPeaksCached(lat: number, lng: number): Promise<PanoramaPeak[]> {
+  const key = `${Math.round(lat * 4)}:${Math.round(lng * 4)}`;
+  let p = peaksCache.get(key);
+  if (!p) {
+    p = fetchJson<{ peaks: PanoramaPeak[] }>(`/api/v2/panorama/peaks?lat=${lat}&lng=${lng}`)
+      .then((r) => r.peaks)
+      .catch(() => {
+        peaksCache.delete(key);
+        return [] as PanoramaPeak[];
+      });
+    peaksCache.set(key, p);
+    if (peaksCache.size > 8) peaksCache.delete(peaksCache.keys().next().value as string);
+  }
+  return p;
 }
 
 /** Bussola del telefono (iOS chiede il permesso; altrove `deviceorientationabsolute`). */
@@ -50,31 +116,34 @@ async function startCompass(onHeading: (deg: number, beta: number | null) => voi
   return () => window.removeEventListener(evt, handler as EventListener);
 }
 
-function PanoramaView({
+const PanoramaView = memo(function PanoramaView({
   pano,
   selected,
   onSelect,
-  heading,
+  bus,
   sun,
   sunNow,
 }: {
   pano: Panorama;
   selected: VisiblePeak | null;
   onSelect: (p: VisiblePeak) => void;
-  heading: number | null;
+  bus: HeadingBus;
   sun: SunPathPoint[] | null;
   sunNow: { azimuth: number; elevation: number } | null;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lineRef = useRef<HTMLDivElement>(null);
   const n = pano.horizon.length;
   const step = pano.stepDeg;
   const labels = useMemo(() => declutterPeaks(pano.peaks, 1.6, 120), [pano]);
   const sunUp = useMemo(() => (sun ?? []).filter((p) => p.elevation > -2), [sun]);
-  const terrainMax = Math.max(3, ...Array.from(pano.horizon), ...labels.map((p) => p.angle));
+  const hMin = useMemo(() => pano.horizon.reduce((m, v) => Math.min(m, v), Infinity), [pano]);
+  const hMax = useMemo(() => pano.horizon.reduce((m, v) => Math.max(m, v), -Infinity), [pano]);
+  const terrainMax = Math.max(3, hMax, ...labels.map((p) => p.angle));
   // Il sole alto d'estate schiaccerebbe le montagne: si allarga la scala solo fino a +14°, il resto esce in alto.
   const sunMax = sunUp.length ? Math.max(...sunUp.map((p) => p.elevation)) : -90;
   const maxA = Math.max(terrainMax, Math.min(sunMax, terrainMax + 14)) + 0.8;
-  const minA = Math.max(-8, Math.min(...Array.from(pano.horizon)) - 1.2);
+  const minA = Math.max(-8, hMin - 1.2);
   const W = (360 + 2 * WRAP_DEG) * PX_PER_DEG;
   const x = (az: number) => (az + WRAP_DEG) * PX_PER_DEG;
   const y = (a: number) => LABEL_H + ((maxA - a) / (maxA - minA)) * (H - LABEL_H - 18);
@@ -96,19 +165,46 @@ function PanoramaView({
   };
   const horizonArea = `${linePath(pano.horizon)} L${W},${H} L0,${H} Z`;
 
-  // Centra su direzione bussola, altrimenti sulla vetta più alta visibile.
+  // Linea e scorrimento seguono la bussola senza re-render React: un solo aggiornamento per frame.
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el) return;
-    const target = heading ?? [...pano.peaks].sort((a, b) => b.ele_used - a.ele_used)[0]?.azimuth ?? 0;
-    el.scrollTo({ left: x(target) - el.clientWidth / 2, behavior: heading != null ? "auto" : "smooth" });
-  }, [pano, heading]);
+    const line = lineRef.current;
+    if (!el || !line) return;
+    const apply = (h: number | null, smooth: boolean) => {
+      if (h == null) {
+        line.style.display = "none";
+        return;
+      }
+      line.style.display = "block";
+      line.style.transform = `translateX(${x(h) - 0.75}px)`;
+      el.scrollTo({ left: x(h) - el.clientWidth / 2, behavior: smooth ? "smooth" : "auto" });
+    };
+    if (bus.value != null) apply(bus.value, false);
+    else el.scrollTo({ left: x([...pano.peaks].sort((a, b) => b.ele_used - a.ele_used)[0]?.azimuth ?? 0) - el.clientWidth / 2, behavior: "smooth" });
+    let raf = 0;
+    let pending: number | null = null;
+    const onHeading = (h: number | null) => {
+      pending = h;
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        apply(pending, false);
+      });
+    };
+    bus.subs.add(onHeading);
+    return () => {
+      bus.subs.delete(onHeading);
+      if (raf) cancelAnimationFrame(raf);
+    };
+    // x() dipende solo da costanti: l'effetto riparte quando cambia il panorama.
+  }, [pano, bus]);
 
   const ticks: number[] = [];
   for (let az = -WRAP_DEG - (-WRAP_DEG % 10); az <= 360 + WRAP_DEG; az += 10) ticks.push(az);
 
   return (
     <div ref={scrollRef} className="ui-no-scrollbar relative w-full overflow-x-auto overscroll-x-contain" style={{ height: H }}>
+      <div className="relative" style={{ width: W, height: H }}>
       <svg width={W} height={H} role="img" aria-label="Panorama delle vette">
         <defs>
           <linearGradient id="pano-sky" x1="0" y1="0" x2="0" y2="1">
@@ -198,13 +294,23 @@ function PanoramaView({
               <circle key={`now-${k}`} cx={x(sunNow.azimuth + k)} cy={y(sunNow.elevation)} r={7} fill="#fbbf24" stroke="#fff" strokeWidth={1.5} />
             ))
           : null}
-        {heading != null ? (
-          <line x1={x(heading)} x2={x(heading)} y1={0} y2={H} stroke="#dc2626" strokeDasharray="4 4" strokeWidth={1.5} />
-        ) : null}
       </svg>
+      <div
+        ref={lineRef}
+        aria-hidden
+        className="pointer-events-none absolute left-0 top-0"
+        style={{
+          display: "none",
+          width: 1.5,
+          height: H,
+          willChange: "transform",
+          backgroundImage: "repeating-linear-gradient(to bottom,#dc2626 0 4px,transparent 4px 8px)",
+        }}
+      />
+      </div>
     </div>
   );
-}
+});
 
 const AR_FOV_KEY = "hmr-pano-ar-fov";
 
@@ -398,81 +504,76 @@ export default function V2Panorama({ initial }: { initial: { lng: number; lat: n
   const [msg, setMsg] = useState<string | null>(null);
   const [pano, setPano] = useState<Panorama | null>(null);
   const [selected, setSelected] = useState<VisiblePeak | null>(null);
-  const [heading, setHeading] = useState<number | null>(null);
+  const [compassOn, setCompassOn] = useState(false);
   const [peaksLoading, setPeaksLoading] = useState(false);
   const [arOpen, setArOpen] = useState(false);
   const [sunDay, setSunDay] = useState<string>(() => todayIso());
   const [now, setNow] = useState(() => Date.now());
+  const [bus] = useState<HeadingBus>(() => ({ value: null, subs: new Set() }));
   const stopCompass = useRef<(() => void) | null>(null);
+  const runId = useRef(0);
+  const client = useRef<ReturnType<typeof createEngineClient> | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(id);
   }, []);
 
+  const lat = pano?.observer.lat;
+  const lng = pano?.observer.lng;
+  const horizon = pano?.horizon;
+  const stepDeg = pano?.stepDeg ?? 0.5;
   const sun = useMemo(
-    () => (pano ? sunPath(dayFromIso(sunDay), pano.observer.lat, pano.observer.lng, 10) : null),
-    [pano, sunDay],
+    () => (lat != null && lng != null ? sunPath(dayFromIso(sunDay), lat, lng, 10) : null),
+    [lat, lng, sunDay],
   );
   const sunTimes = useMemo(() => {
-    if (!pano) return null;
-    const n = pano.horizon.length;
+    if (lat == null || lng == null || !horizon) return null;
+    const n = horizon.length;
     // Passo di 2 minuti per orari precisi; il disegno usa quello da 10.
-    const fine = sunPath(dayFromIso(sunDay), pano.observer.lat, pano.observer.lng, 2);
-    return terrainSunTimes(fine, (az) => pano.horizon[Math.round(az / pano.stepDeg) % n]);
-  }, [pano, sunDay]);
+    const fine = sunPath(dayFromIso(sunDay), lat, lng, 2);
+    return terrainSunTimes(fine, (az) => horizon[Math.round(az / stepDeg) % n]);
+  }, [lat, lng, horizon, stepDeg, sunDay]);
   const sunNow = useMemo(
-    () => (pano && sunDay === todayIso() ? sunPosition(now, pano.observer.lat, pano.observer.lng) : null),
-    [pano, sunDay, now],
+    () => (lat != null && lng != null && sunDay === todayIso() ? sunPosition(now, lat, lng) : null),
+    [lat, lng, sunDay, now],
   );
 
-  useEffect(() => () => stopCompass.current?.(), []);
+  useEffect(
+    () => () => {
+      stopCompass.current?.();
+      client.current?.close();
+      client.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!observer) return;
-    let alive = true;
-    setStatus("loading");
-    setSelected(null);
-    (async () => {
-      try {
-        // Le vette (Overpass, lento al primo accesso) arrivano dopo: l'orizzonte non le aspetta.
-        const peaksP = fetchJson<{ peaks: PanoramaPeak[] }>(`/api/v2/panorama/peaks?lat=${observer.lat}&lng=${observer.lng}`)
-          .then((r) => r.peaks)
-          .catch(() => [] as PanoramaPeak[]);
-        const [far, near] = await Promise.all([
-          demSamplerForBbox(bboxAround(observer.lng, observer.lat, MAX_KM + 2), 9),
-          demSamplerForBbox(bboxAround(observer.lng, observer.lat, NEAR_KM + 1), 12),
-        ]);
-        if (!alive) return;
-        if (!far) throw new Error("Modello del terreno non raggiungibile");
-        const sample = (lng: number, lat: number) =>
-          near && distanceM(observer.lng, observer.lat, lng, lat) < NEAR_KM * 1000 ? (near(lng, lat) ?? far(lng, lat)) : far(lng, lat);
-        // Lascia disegnare lo stato "calcolo" prima del lavoro sincrono.
-        await new Promise((r) => setTimeout(r, 30));
-        const opts = { maxDistanceM: MAX_KM * 1000, stepDeg: 0.5 };
-        const p = computePanorama(sample, observer, [], opts);
-        if (!alive) return;
-        if (!p) throw new Error("Quota del punto non disponibile");
-        setPano(p);
+    if (!client.current) {
+      client.current = createEngineClient((m) => {
+        if (m.id !== runId.current) return;
+        if (m.type === "error") {
+          setStatus("error");
+          setMsg(m.message);
+          return;
+        }
+        setPano(m.pano);
         setStatus("ready");
         setMsg(null);
-        setPeaksLoading(true);
-        const peaks = await peaksP;
-        if (!alive) return;
-        setPeaksLoading(false);
-        if (peaks.length) {
-          const withPeaks = computePanorama(sample, observer, peaks, opts);
-          if (alive && withPeaks) setPano(withPeaks);
-        }
-      } catch (e) {
-        if (!alive) return;
-        setStatus("error");
-        setMsg(e instanceof Error ? e.message : "Errore");
-      }
-    })();
-    return () => {
-      alive = false;
-    };
+      });
+    }
+    const id = ++runId.current;
+    setStatus("loading");
+    setSelected(null);
+    // Il worker scarica i tile e calcola a stadi (grezzo → fine); le vette (Overpass, lente al primo accesso) arrivano dopo.
+    client.current.post({ type: "compute", id, observer, maxKm: MAX_KM, nearKm: NEAR_KM });
+    setPeaksLoading(true);
+    void fetchPeaksCached(observer.lat, observer.lng).then((peaks) => {
+      if (id !== runId.current) return;
+      setPeaksLoading(false);
+      if (peaks.length) client.current?.post({ type: "peaks", id, peaks });
+    });
   }, [observer]);
 
   const locate = () => {
@@ -488,18 +589,16 @@ export default function V2Panorama({ initial }: { initial: { lng: number; lat: n
     if (stopCompass.current) {
       stopCompass.current();
       stopCompass.current = null;
-      setHeading(null);
+      setCompassOn(false);
+      publishHeading(bus, null);
       return;
     }
     try {
-      let last = 0;
       stopCompass.current = await startCompass((h) => {
-        const now = Date.now();
-        if (now - last > 120) {
-          last = now;
-          setHeading(h);
-        }
+        // Gli eventi arrivano a 60 Hz: la vista si aggiorna via bus, senza re-render del panorama.
+        if (bus.value == null || Math.abs(wrap180(h - bus.value)) >= 0.4) publishHeading(bus, h);
       });
+      setCompassOn(true);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Bussola non disponibile");
     }
@@ -542,8 +641,8 @@ export default function V2Panorama({ initial }: { initial: { lng: number; lat: n
             <button type="button" className="ui-btn ui-btn-sm" onClick={locate}>
               <Icon name="locate" size={14} /> Qui
             </button>
-            <button type="button" className="ui-btn ui-btn-sm" aria-pressed={heading != null} onClick={toggleCompass}>
-              <Icon name="compass" size={14} /> {heading != null ? `${Math.round(heading)}°` : "Bussola"}
+            <button type="button" className="ui-btn ui-btn-sm" aria-pressed={compassOn} onClick={toggleCompass}>
+              <Icon name="compass" size={14} /> <HeadingLabel bus={bus} />
             </button>
             {pano && status === "ready" ? (
               <button type="button" className="ui-btn ui-btn-sm" onClick={() => setArOpen(true)} title="Nomi delle vette sulla fotocamera">
@@ -557,7 +656,7 @@ export default function V2Panorama({ initial }: { initial: { lng: number; lat: n
       <div className="border-t border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)]">
         {status === "ready" && pano ? (
           <>
-            <PanoramaView pano={pano} selected={selected} onSelect={setSelected} heading={heading} sun={sun} sunNow={sunNow} />
+            <PanoramaView pano={pano} selected={selected} onSelect={setSelected} bus={bus} sun={sun} sunNow={sunNow} />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[color:var(--hmr-border)] px-3 py-1.5 text-[11.5px]">
               <span className="inline-flex items-center gap-1 font-medium">
                 <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400" /> Sole

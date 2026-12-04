@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import V2PlanMap from "@/components/v2/V2PlanMap";
+import EmptyState from "@/components/v2/ui/EmptyState";
+import ErrorState from "@/components/v2/ui/ErrorState";
 import Icon from "@/components/v2/ui/Icon";
+import Skeleton from "@/components/v2/ui/Skeleton";
 import { fetchJson } from "@/lib/fetch-json";
 import type { ViewBbox } from "@/lib/overpass";
 import { formatDistance, segmentsToGeoJson } from "@/lib/segments/geo";
@@ -30,10 +33,20 @@ export default function V2Segments() {
   const [sportFilter, setSportFilter] = useState<string>("");
   const [kindFilter, setKindFilter] = useState<"" | "climb" | "descent" | "flat">("");
 
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
     void (async () => {
+      setLoading(true);
+      setLoadError(false);
+      let failed = false;
       const [s, a, r] = await Promise.all([
-        fetchJson<{ segments: SegmentDto[] }>("/api/v2/segments").catch(() => ({ segments: [] })),
+        fetchJson<{ segments: SegmentDto[] }>("/api/v2/segments").catch(() => {
+          failed = true;
+          return { segments: [] };
+        }),
         fetchJson<{ activities: { id: string; name: string; sport: string; start_time: number; distance_m: number }[] }>(
           "/api/v2/activities?limit=15",
         ).catch(() => ({ activities: [] })),
@@ -45,8 +58,10 @@ export default function V2Segments() {
       if (s.segments.length) setFitKey(1);
       setActs(a.activities.map((x) => ({ id: x.id, name: x.name, sport: x.sport, when: x.start_time, km: x.distance_m / 1000 })));
       setRoutes(r.routes.slice(0, 15).map((x) => ({ id: x.id, name: x.name, sport: x.activity, when: x.updated_at ?? 0, km: x.length_km })));
+      setLoadError(failed);
+      setLoading(false);
     })();
-  }, []);
+  }, [reloadKey]);
 
   useEffect(() => {
     if (!bbox) return;
@@ -124,7 +139,17 @@ export default function V2Segments() {
       </ul>
     ) : (
       <p className="px-2 text-[12px] text-[color:var(--hmr-muted)]">
-        {kind === "activity" ? "Nessuna attività: collega Strava o carica GPX/FIT dal profilo." : "Nessun percorso salvato."}
+        {kind === "activity" ? (
+          <>
+            Nessuna attività:{" "}
+            <Link href="/v2/me" className="underline">
+              collega Strava o carica GPX/FIT dal profilo
+            </Link>
+            .
+          </>
+        ) : (
+          "Nessun percorso salvato."
+        )}
       </p>
     );
 
@@ -172,10 +197,22 @@ export default function V2Segments() {
 
         <section>
           <h2 className="ui-eyebrow mb-1">I miei segmenti</h2>
-          {mineShown.length ? (
+          {loading ? (
+            <Skeleton rows={3} />
+          ) : loadError ? (
+            <ErrorState message="Non riesco a caricare i segmenti." onRetry={() => setReloadKey((k) => k + 1)} />
+          ) : mineShown.length ? (
             <ul>{mineShown.map(row)}</ul>
+          ) : mine.length ? (
+            <p className="px-2 text-[12px] text-[color:var(--hmr-muted)]">Nessuno con questi filtri.</p>
           ) : (
-            <p className="px-2 text-[12px] text-[color:var(--hmr-muted)]">{mine.length ? "Nessuno con questi filtri." : "Ancora nessuno."}</p>
+            <EmptyState
+              icon="trophy"
+              title="Ancora nessun segmento"
+              text="Crea il primo da un'attività o da un percorso qui sotto."
+              ctaLabel="Importa attività dal profilo"
+              href="/v2/me"
+            />
           )}
         </section>
 

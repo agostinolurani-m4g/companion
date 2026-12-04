@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import type Database from "better-sqlite3";
 import { migrateNotifications, addNotification } from "@/lib/notifications";
+import { isBlockedPair, migrateModeration } from "@/lib/social-moderation";
+import { extractMentions, isRateLimited } from "@/lib/social-pure";
 import { kudosSummaryText, normalizeCommentBody } from "./pure";
 import { COMMENT_MAX_LEN, type FeedItemType } from "./types";
 
@@ -11,6 +13,7 @@ import { COMMENT_MAX_LEN, type FeedItemType } from "./types";
 
 export function migrateFeed(db: Database.Database): void {
   migrateNotifications(db);
+  migrateModeration(db);
   db.exec(`
     CREATE TABLE IF NOT EXISTS kudos (
       item_type TEXT NOT NULL CHECK(item_type IN ('outing','highlight','segment_effort')),
@@ -34,6 +37,8 @@ export function migrateFeed(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_comments_item ON comments(item_type, item_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_comments_user ON comments(user_id, created_at DESC);
   `);
+  const cols = db.prepare(`PRAGMA table_info(comments)`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === "edited_at")) db.exec(`ALTER TABLE comments ADD COLUMN edited_at INTEGER`);
 }
 
 export type ItemRef = { type: FeedItemType; id: string };
@@ -68,6 +73,8 @@ export function getItemMeta(db: Database.Database, type: FeedItemType, id: strin
  *   pubblici, oppure i propri
  */
 export function canViewItem(db: Database.Database, type: FeedItemType, id: string, viewer: string): boolean {
+  const owner = getItemMeta(db, type, id)?.owner;
+  if (owner && isBlockedPair(db, owner, viewer)) return false;
   if (type === "outing") {
     return !!db
       .prepare(
@@ -174,7 +181,18 @@ export function syncKudosNotification(
 
 // --- commenti --------------------------------------------------------------
 
-export type CommentRow = { id: string; item_type: FeedItemType; item_id: string; user_id: string; body: string; created_at: number };
+export type CommentRow = {
+  id: string;
+  item_type: FeedItemType;
+  item_id: string;
+  user_id: string;
+  body: string;
+  created_at: number;
+  edited_at?: number | null;
+};
+
+/** Limite anti-spam: max 10 commenti al minuto per utente. */
+export const COMMENT_RATE = { max: 10, windowMs: 60_000 };
 
 export type AddCommentResult = { ok: true; comment: CommentRow } | { ok: false; error: string };
 
@@ -184,6 +202,10 @@ export function addComment(db: Database.Database, ref: ItemRef, user: string, ra
   if (typeof rawBody === "string" && rawBody.trim().length > COMMENT_MAX_LEN) {
     return { ok: false, error: `Massimo ${COMMENT_MAX_LEN} caratteri` };
   }
+  const recent = (
+    db.prepare(`SELECT created_at FROM comments WHERE user_id = ? AND created_at > ?`).all(user, now - COMMENT_RATE.windowMs) as { created_at: number }[]
+  ).map((r) => r.created_at);
+  if (isRateLimited(recent, now, COMMENT_RATE.max, COMMENT_RATE.windowMs)) return { ok: false, error: "Troppi commenti, aspetta un minuto" };
   const id = crypto.randomUUID();
   db.prepare(`INSERT INTO comments (id, item_type, item_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)`).run(
     id,
@@ -197,14 +219,15 @@ export function addComment(db: Database.Database, ref: ItemRef, user: string, ra
 }
 
 /** Commenti non cancellati, in ordine cronologico (il più recente per ultimo). */
-export function listComments(db: Database.Database, ref: ItemRef, limit = 500): CommentRow[] {
+export function listComments(db: Database.Database, ref: ItemRef, limit = 500, hidden: string[] = []): CommentRow[] {
   return db
     .prepare(
-      `SELECT id, item_type, item_id, user_id, body, created_at FROM comments
+      `SELECT id, item_type, item_id, user_id, body, created_at, edited_at FROM comments
        WHERE item_type = ? AND item_id = ? AND deleted_at IS NULL
+         AND user_id NOT IN (SELECT value FROM json_each(?))
        ORDER BY created_at ASC, id ASC LIMIT ?`,
     )
-    .all(ref.type, ref.id, limit) as CommentRow[];
+    .all(ref.type, ref.id, JSON.stringify(hidden), limit) as CommentRow[];
 }
 
 export function getComment(db: Database.Database, id: string): (CommentRow & { deleted_at: number | null }) | undefined {
@@ -247,6 +270,118 @@ export function notifyComment(
     body: snippet,
     href: meta.href,
     dedupKey: `comment:${comment.id}`,
+    actor: comment.user_id,
     now,
   });
+}
+
+/** Modifica il proprio commento (solo l'autore). */
+export function editComment(
+  db: Database.Database,
+  id: string,
+  actor: string,
+  rawBody: string,
+  now: number,
+): { ok: true; comment: CommentRow } | { ok: false; error: string; status: number } {
+  const c = getComment(db, id);
+  if (!c || c.deleted_at) return { ok: false, error: "Commento non trovato", status: 404 };
+  if (c.user_id !== actor) return { ok: false, error: "Puoi modificare solo i tuoi commenti", status: 403 };
+  const body = normalizeCommentBody(typeof rawBody === "string" ? rawBody : "", COMMENT_MAX_LEN);
+  if (!body) return { ok: false, error: "Scrivi qualcosa", status: 400 };
+  if (rawBody.trim().length > COMMENT_MAX_LEN) return { ok: false, error: `Massimo ${COMMENT_MAX_LEN} caratteri`, status: 400 };
+  db.prepare(`UPDATE comments SET body = ?, edited_at = ? WHERE id = ?`).run(body, now, id);
+  return { ok: true, comment: { ...c, body, edited_at: now } };
+}
+
+/** Utenti attivi con questi nomi (le menzioni verso nomi inesistenti sono ignorate). */
+export function resolveMentionUsers(db: Database.Database, names: string[]): string[] {
+  if (!names.length) return [];
+  return (
+    db
+      .prepare(`SELECT username FROM app_users WHERE active = 1 AND username IN (SELECT value FROM json_each(?))`)
+      .all(JSON.stringify(names)) as { username: string }[]
+  ).map((r) => r.username);
+}
+
+/** Notifica chi è menzionato (@nome) in un commento, se può vedere l'elemento. Il proprietario riceve già la notifica di commento. */
+export function notifyMentions(
+  db: Database.Database,
+  ref: ItemRef,
+  comment: Pick<CommentRow, "id" | "user_id" | "body">,
+  now: number,
+  nameOf: (username: string) => string = (u) => u,
+): string[] {
+  const meta = getItemMeta(db, ref.type, ref.id);
+  if (!meta) return [];
+  const targets = resolveMentionUsers(db, extractMentions(comment.body)).filter(
+    (u) => u !== comment.user_id && u !== meta.owner && !isBlockedPair(db, comment.user_id, u) && canViewItem(db, ref.type, ref.id, u),
+  );
+  const snippet = comment.body.length > 90 ? `${comment.body.slice(0, 89)}…` : comment.body;
+  for (const u of targets) {
+    addNotification(db, {
+      username: u,
+      kind: "mention",
+      title: `${nameOf(comment.user_id)} ti ha menzionato in "${meta.title}"`,
+      body: snippet,
+      href: meta.href,
+      dedupKey: `mention:${comment.id}`,
+      actor: comment.user_id,
+      now,
+    });
+  }
+  return targets;
+}
+
+/** Conteggi commenti e ultimi 3 per molti elementi, in due query (niente N+1). */
+export function commentsBatch(
+  db: Database.Database,
+  refs: ItemRef[],
+  hidden: string[] = [],
+): Map<string, { count: number; latest: CommentRow[] }> {
+  const out = new Map<string, { count: number; latest: CommentRow[] }>();
+  for (const r of refs) out.set(`${r.type}:${r.id}`, { count: 0, latest: [] });
+  if (!refs.length) return out;
+  const keys = JSON.stringify(refs.map((r) => `${r.type}:${r.id}`));
+  const hid = JSON.stringify(hidden);
+  const counts = db
+    .prepare(
+      `SELECT item_type || ':' || item_id AS k, COUNT(*) AS n FROM comments
+       WHERE deleted_at IS NULL AND user_id NOT IN (SELECT value FROM json_each(?)) AND item_type || ':' || item_id IN (SELECT value FROM json_each(?)) GROUP BY k`,
+    )
+    .all(hid, keys) as { k: string; n: number }[];
+  for (const c of counts) {
+    const slot = out.get(c.k);
+    if (slot) slot.count = c.n;
+  }
+  const latest = db
+    .prepare(
+      `SELECT id, item_type, item_id, user_id, body, created_at, edited_at FROM (
+         SELECT *, ROW_NUMBER() OVER (PARTITION BY item_type, item_id ORDER BY created_at DESC, id DESC) AS rn
+         FROM comments WHERE deleted_at IS NULL AND user_id NOT IN (SELECT value FROM json_each(?)) AND item_type || ':' || item_id IN (SELECT value FROM json_each(?))
+       ) WHERE rn <= 3 ORDER BY created_at ASC, id ASC`,
+    )
+    .all(hid, keys) as CommentRow[];
+  for (const c of latest) out.get(`${c.item_type}:${c.item_id}`)?.latest.push(c);
+  return out;
+}
+
+/** Kudos per molti elementi in una sola query. */
+export function kudosBatch(db: Database.Database, refs: ItemRef[], viewer: string): Map<string, KudosRaw> {
+  const out = new Map<string, KudosRaw>();
+  for (const r of refs) out.set(`${r.type}:${r.id}`, { count: 0, mine: false, recent: [] });
+  if (!refs.length) return out;
+  const rows = db
+    .prepare(
+      `SELECT item_type || ':' || item_id AS k, user_id, created_at FROM kudos
+       WHERE item_type || ':' || item_id IN (SELECT value FROM json_each(?)) ORDER BY created_at DESC, user_id`,
+    )
+    .all(JSON.stringify(refs.map((r) => `${r.type}:${r.id}`))) as { k: string; user_id: string }[];
+  for (const r of rows) {
+    const slot = out.get(r.k);
+    if (!slot) continue;
+    slot.count++;
+    if (r.user_id === viewer) slot.mine = true;
+    if (slot.recent.length < 3) slot.recent.push(r.user_id);
+  }
+  return out;
 }

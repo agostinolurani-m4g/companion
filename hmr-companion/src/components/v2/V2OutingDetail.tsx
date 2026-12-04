@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import V2PlanMap from "@/components/v2/V2PlanMap";
 import V2KudosBar from "@/components/v2/V2KudosBar";
+import V2ReportButton from "@/components/v2/V2ReportButton";
+import V2CertBadge from "@/components/v2/V2CertBadge";
 import V2PhotoCapture from "@/components/v2/V2PhotoCapture";
 import dynamic from "next/dynamic";
 const V2PhotoLightbox = dynamic(() => import("@/components/v2/V2PhotoLightbox"), { ssr: false, loading: () => null });
@@ -231,6 +233,13 @@ export default function V2OutingDetail({ outingId }: Props) {
           </div>
           <h1 className="mt-1 text-[19px] font-bold tracking-tight">{outing.title}</h1>
           <p className="mt-0.5 text-[12.5px] text-[color:var(--hmr-muted)]">
+            di{" "}
+            <Link href={`/v2/u/${encodeURIComponent(outing.owner)}`} className="hover:underline">
+              @{outing.owner}
+            </Link>{" "}
+            <V2CertBadge username={outing.owner} />
+          </p>
+          <p className="mt-0.5 text-[12.5px] text-[color:var(--hmr-muted)]">
             {formatOutingDate(outing.outing_date)}
             {outingDays(outing.stops) > 1 ? ` · ${outingDays(outing.stops)} giorni` : ""}
             {outing.start_time ? ` · partenza ${outing.start_time}` : ""}
@@ -321,6 +330,11 @@ export default function V2OutingDetail({ outingId }: Props) {
         ) : null}
 
         {outing.status === "done" && !reporting ? <V2KudosBar itemType="outing" itemId={outing.id} /> : null}
+        {!canEdit ? (
+          <div className="flex justify-end">
+            <V2ReportButton targetType="outing" targetId={outing.id} label="Segnala gita" />
+          </div>
+        ) : null}
 
         {outing.photos.length || canAddPhotos ? (
           <section>

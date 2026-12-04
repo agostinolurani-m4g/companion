@@ -35,16 +35,53 @@ export const EMERGENCY_NUMBERS: EmergencyNumber[] = [
 
 /** Cosa comunicare, nell'ordine in cui di solito viene chiesto. */
 export const CALL_SCRIPT: { title: string; detail: string }[] = [
-  { title: "Chi sei", detail: "Nome e numero di telefono da cui chiami. Tieni il telefono acceso e la linea libera dopo la chiamata." },
-  { title: "Cosa è successo", detail: "Tipo di incidente (caduta, valanga, malore, persona dispersa, bloccati)." },
+  { title: "Chi sei", detail: "Nome e numero di telefono da cui chiami." },
+  { title: "Cosa è successo", detail: "Tipo di incidente (caduta, valanga, malore, persona dispersa, bloccati) e da quanto tempo." },
   {
     title: "Dove sei",
-    detail: "Coordinate GPS (sopra trovi le tue), quota, nome del sentiero, del rifugio o della vetta più vicina, versante.",
+    detail:
+      "Leggi le coordinate dallo schermo (gradi decimali o UTM), la quota e il nome del sentiero, del rifugio o della vetta più vicina. Se non hai le coordinate, descrivi il luogo.",
   },
   { title: "Quante persone", detail: "Numero di feriti, condizioni (coscienti, respirano, sanguinano), età approssimativa." },
-  { title: "Condizioni sul posto", detail: "Meteo, visibilità, vento, ostacoli per l'elicottero (cavi, teleferiche, alberi)." },
-  { title: "Non riattaccare per primo", detail: "Rispondi alle domande dell'operatore e segui le sue istruzioni." },
+  {
+    title: "Meteo e visibilità",
+    detail: "Nebbia, vento, visibilità e ostacoli per l'elicottero (cavi, teleferiche, alberi): decidono se può arrivare.",
+  },
+  {
+    title: "Non riattaccare per primo",
+    detail: "Rispondi alle domande e segui le istruzioni. Tieni la linea libera e il telefono carico: i soccorritori possono richiamarti.",
+  },
 ];
+
+/** Segnali di soccorso (alpino internazionale e verso l'elicottero). */
+export const RESCUE_SIGNALS: { title: string; detail: string }[] = [
+  {
+    title: "Richiesta di soccorso alpino",
+    detail: "6 segnali al minuto (fischio, luce o richiamo), poi un minuto di pausa; ripeti. La risposta è di 3 segnali al minuto.",
+  },
+  { title: "Elicottero: serve aiuto", detail: "Braccia alzate a «Y»." },
+  { title: "Elicottero: non serve aiuto", detail: "Un braccio alzato in diagonale e l'altro abbassato." },
+];
+
+/** Consigli per quando il telefono non prende. */
+export const SOS_PHONE_TIPS: string[] = [
+  "Senza campo: sali di quota o spostati in un punto aperto (cresta, dosso) e prova comunque a chiamare il 112, anche se la tacca è assente.",
+  "Risparmia la batteria: modalità aereo solo se non devi chiamare, luminosità al minimo, chiudi le altre app, tieni il telefono al caldo.",
+  "Prova a chiamare a intervalli: la rete può comparire a tratti.",
+];
+
+export const WHERE_ARE_U = {
+  title: "Where ARE U (Italia)",
+  detail:
+    "È l'app ufficiale del Numero Unico di Emergenza 112 in Italia: permette chiamata, chat, chiamata silenziosa e invio automatico della posizione. Va installata e registrata PRIMA di partire.",
+  appStoreUrl: "https://apps.apple.com/app/id888964800",
+  playStoreSearchUrl: "https://play.google.com/store/search?q=Where%20ARE%20U%20112&c=apps",
+};
+
+export const AML_NOTE =
+  "Molti smartphone inviano in automatico la posizione quando chiami il 112 (AML), ma non ovunque: leggi comunque le coordinate all'operatore.";
+
+export const SOS_APP_ALERT_NOTE = "L'allerta in app NON avvisa i soccorsi: chiama sempre il 112.";
 
 export const RESCUE_TIPS: string[] = [
   "Mettiti al sicuro prima di soccorrere: non creare un secondo incidente.",

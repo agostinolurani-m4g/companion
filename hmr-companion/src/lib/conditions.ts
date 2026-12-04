@@ -391,7 +391,7 @@ export function parseMeteoAlarmWarnings(json: unknown, now: number): RegionalAle
   return out.sort((x, y) => y.level - x.level || (x.onset ?? "").localeCompare(y.onset ?? ""));
 }
 
-const ALERTS_SOURCE = "MeteoAlarm (Aeronautica Militare)";
+const ALERTS_SOURCE = "MeteoAlarm (Aeronautica Militare) · CC BY 4.0";
 const ALERTS_DISCLAIMER =
   "Avvisi MeteoAlarm riferiti all'intera regione: indicano intensità dei fenomeni, non sono le allerte ufficiali della Protezione Civile (protezionecivile.gov.it).";
 

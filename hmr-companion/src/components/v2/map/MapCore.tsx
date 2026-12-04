@@ -32,7 +32,7 @@ import { adaptLineColors } from "@/lib/map/route-colors";
 import { applyTerrain3d } from "./terrain";
 import type { V2PlanMapProps } from "./types";
 import { ensureContourLayers, setContourLayerVisible } from "./contourLayer";
-import { useMapPrefs } from "./useMapPrefs";
+import { useMapPrefs, snowTogglePatch } from "./useMapPrefs";
 import { usePhotoMarkers } from "./photoMarkers";
 import { ensureHeatLayers, HEAT_SOURCE, setGeoJsonData, setHeatVisible, UNTRODDEN_SOURCE, type HeatScope } from "./heatmapLayer";
 import { heatSportFamily } from "@/lib/activities/sport-family";
@@ -837,6 +837,16 @@ export default function MapCore({
             title="Livelli mappa"
           >
             <Icon name="layers" />
+          </button>
+          <button
+            type="button"
+            className="ui-icon-btn"
+            onClick={() => updatePrefs(snowTogglePatch(prefs))}
+            aria-pressed={prefs.snow3d !== "off"}
+            aria-label="Neve"
+            title={prefs.snow3d !== "off" ? "Neve: tocca per spegnere" : "Neve: tocca per accendere"}
+          >
+            <Icon name="snow" />
           </button>
           <button
             type="button"

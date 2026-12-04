@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { RegionBulletin } from "@/lib/avalanche-caaml";
+import { bulletinToInput, type TerrainInput } from "@/lib/ski-safety";
 import { demSamplerForBbox } from "@/lib/dem-sample";
 import type { RouteColoredSegment } from "@/lib/ors-route-tech";
 import {
@@ -9,7 +10,6 @@ import {
   ASPECT_IT,
   ASPECT_ORDER,
   overallRisk,
-  parseBandElevation,
   RISK_COLORS,
   RISK_LABELS,
   riskSections,
@@ -25,24 +25,9 @@ type Props = {
   descentCoords: [number, number][] | null;
   /** Tratti colorati per rischio da mostrare sulla mappa (null = colori normali). */
   onRiskSegments: (segments: RouteColoredSegment[] | null) => void;
+  /** Punti di terreno analizzati (per il controllo sicurezza): null finché non pronti o in caso di errore. */
+  onTerrain?: (terrain: TerrainInput | null, status: "idle" | "loading" | "ready" | "error") => void;
 };
-
-function toBulletinInput(b: RegionBulletin): BulletinInput {
-  return {
-    maxDanger: b.maxDanger,
-    ratings: b.ratings.map((r) => ({
-      level: r.level,
-      lower: parseBandElevation(r.elevation.lower),
-      upper: parseBandElevation(r.elevation.upper),
-      aspects: r.aspects,
-    })),
-    problems: b.problems.map((p) => ({
-      aspects: p.aspects,
-      lower: parseBandElevation(p.elevation.lower),
-      upper: parseBandElevation(p.elevation.upper),
-    })),
-  };
-}
 
 /** Rosa delle esposizioni: spicchio = km sul versante; pieno = tratti ≥ 30°. */
 function AspectRose({ all, steep }: { all: Record<string, number>; steep: Record<string, number> }) {
@@ -83,7 +68,7 @@ function AspectRose({ all, steep }: { all: Record<string, number>; steep: Record
  * Terreno valanghivo lungo la traccia: pendenza ed esposizione dei versanti
  * dal DEM, incrociati col bollettino del giorno → rischio per tratto.
  */
-export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskSegments }: Props) {
+export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskSegments, onTerrain }: Props) {
   const [points, setPoints] = useState<{ ascent: TerrainPoint[]; descent: TerrainPoint[] } | null>(null);
   const [bulletin, setBulletin] = useState<{ input: BulletinInput; label: string } | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -122,7 +107,7 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
         descent: descentCoords && descentCoords.length >= 2 ? analyzeTrack(sampler, descentCoords) : [],
       });
       const b = bul?.point?.bulletin;
-      setBulletin(b ? { input: toBulletinInput(b), label: `${bul?.point?.region?.name ?? b.regionName} · grado max ${b.maxDanger ?? "—"}` } : null);
+      setBulletin(b ? { input: bulletinToInput(b), label: `${bul?.point?.region?.name ?? b.regionName} · grado max ${b.maxDanger ?? "—"}` } : null);
       setStatus("ready");
     })();
     return () => {
@@ -130,6 +115,10 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+
+  useEffect(() => {
+    onTerrain?.(status === "ready" ? points : null, status);
+  }, [points, status, onTerrain]);
 
   const summary = useMemo(() => (points ? summarizeTerrain([...points.ascent, ...points.descent]) : null), [points]);
   const sections = useMemo<{ ascent: RiskSection[]; descent: RiskSection[] } | null>(

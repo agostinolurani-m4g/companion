@@ -31,7 +31,12 @@ const CACHE_KEY = "ski:avalanche:eaws:v3";
  */
 export type AvalancheProvider = { id: string; label: string; italian: boolean };
 
-/** Attribuzione: poligoni EAWS CC0 1.0; bollettini dei servizi regionali via avalanche.report (licenza da verificare caso per caso). */
+/**
+ * Attribuzione: poligoni EAWS CC0 1.0. Licenze dei bollettini (avalanche.report/more/open-data): Euregio (Tirolo, Alto Adige,
+ * Trentino), Carinzia e SLF sono CC BY 4.0 (contenuto invariato e distinto dalle nostre analisi, attribuzione per regione con
+ * link a originale e licenza, nessuna implicazione di approvazione, User-Agent univoco, dati aggiornati prima dell'uso);
+ * AINEVA non ha licenza esplicita (permesso richiesto): solo attribuzione e link, testo non rielaborato.
+ */
 export const AVALANCHE_ATTRIBUTION =
   "Bollettini: servizi valanghe regionali EAWS (AINEVA, SLF, Météo-France, Euregio/avalanche.report, LWD Bayern, ARSO, ICGC, Lauegi Aran, SMA, AEMET) via avalanche.report. Micro-regioni: EAWS, CC0 1.0.";
 
@@ -350,6 +355,8 @@ export type AvalanchePointPayload = {
   region: { id: string; name: string; provider: string | null } | null;
   bulletin: RegionBulletin | null;
   next: Pick<RegionBulletin, "maxDanger" | "publicationTime" | "validFrom" | "validUntil"> | null;
+  /** Prossimo bollettino completo (già pubblicato, non ancora in vigore): serve a pianificare il giorno dopo. */
+  nextBulletin?: RegionBulletin | null;
   aspectCheck: AspectCheck;
   fetchedAt: number;
 };
@@ -371,6 +378,7 @@ export async function avalancheForPoint(
       region: null,
       bulletin: null,
       next: null,
+      nextBulletin: null,
       aspectCheck: checkRouteAspects(opts.orientations, null, elev),
       fetchedAt: cached.fetchedAt,
     };
@@ -387,6 +395,7 @@ export async function avalancheForPoint(
     region: { id: region.id, name: b?.regionName ?? n?.regionName ?? region.id, provider: (b ?? n)?.provider.name ?? prov?.label ?? null },
     bulletin: b,
     next: n ? { maxDanger: n.maxDanger, publicationTime: n.publicationTime, validFrom: n.validFrom, validUntil: n.validUntil } : null,
+    nextBulletin: n,
     aspectCheck: checkRouteAspects(opts.orientations, b, elev),
     fetchedAt: cached.fetchedAt,
   };

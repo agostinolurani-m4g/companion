@@ -116,7 +116,7 @@ export default function MapPanel({ header, children, footer, snap, onSnapChange,
         style={{ width: DESKTOP_PANEL_W }}
       >
         <div className="shrink-0 px-5 pb-3 pt-5">{header}</div>
-        <div className="ui-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
+        <div className="ui-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
         {footer ? <div className="shrink-0 border-t border-[color:var(--hmr-border)] px-5 py-3">{footer}</div> : null}
       </div>
     );
@@ -131,16 +131,16 @@ export default function MapPanel({ header, children, footer, snap, onSnapChange,
       style={{ height }}
     >
       <div
-        className="shrink-0 touch-none px-4 pb-2.5 pt-2"
+        className="shrink-0 touch-none px-4 pb-2.5 pt-3"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-[color:var(--hmr-border)]" aria-hidden />
+        <div className="mx-auto mb-1.5 h-1.5 w-10 rounded-full bg-[color:var(--hmr-faint)] opacity-60" aria-hidden />
         <div onPointerDown={(e) => e.stopPropagation()}>{header}</div>
       </div>
-      <div className="ui-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4">{children}</div>
+      <div className="ui-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,var(--safe-bottom))]">{children}</div>
     </div>
   );
 }
