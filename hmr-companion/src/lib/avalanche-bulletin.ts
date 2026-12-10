@@ -35,7 +35,7 @@ export type AvalancheProvider = { id: string; label: string; italian: boolean };
  * Attribuzione: poligoni EAWS CC0 1.0. Licenze dei bollettini (avalanche.report/more/open-data): Euregio (Tirolo, Alto Adige,
  * Trentino), Carinzia e SLF sono CC BY 4.0 (contenuto invariato e distinto dalle nostre analisi, attribuzione per regione con
  * link a originale e licenza, nessuna implicazione di approvazione, User-Agent univoco, dati aggiornati prima dell'uso);
- * AINEVA non ha licenza esplicita (permesso richiesto): solo attribuzione e link, testo non rielaborato.
+ * AINEVA (bollettini.aineva.it/more/open-data): CC BY 4.0, confermato da AINEVA il 2026-12-10, citando AINEVA e l'ente regionale.
  */
 export const AVALANCHE_ATTRIBUTION =
   "Bollettini: servizi valanghe regionali EAWS (AINEVA, SLF, Météo-France, Euregio/avalanche.report, LWD Bayern, ARSO, ICGC, Lauegi Aran, SMA, AEMET) via avalanche.report. Micro-regioni: EAWS, CC0 1.0.";

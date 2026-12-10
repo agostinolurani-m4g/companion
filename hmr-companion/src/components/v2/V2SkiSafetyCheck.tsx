@@ -514,6 +514,14 @@ function OfficialBulletin({ b }: { b: RegionBulletin }) {
               </a>
             </>
           ) : null}
+          {attr.sourceUrl ? (
+            <>
+              {" · "}
+              <a href={attr.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                open data
+              </a>
+            </>
+          ) : null}
           {b.provider.website ? (
             <>
               {" · "}
