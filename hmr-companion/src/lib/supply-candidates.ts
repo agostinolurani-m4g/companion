@@ -206,13 +206,32 @@ export function kindFamily(kind: string): string {
 
 function isDuplicate(a: SupplyCandidate, b: SupplyCandidate, family: boolean): boolean {
   if (a.category !== b.category) return false;
-  if (family ? kindFamily(a.kind) !== kindFamily(b.kind) : a.kind !== b.kind) return false;
   const na = normName(a.name);
   const nb = normName(b.name);
   const d = distanceM(a.lat, a.lng, b.lat, b.lng);
+  const sameKind = family ? kindFamily(a.kind) === kindFamily(b.kind) : a.kind === b.kind;
+  if (!sameKind) {
+    // Stesso posto mappato due volte con tag diversi (es. rifugio + ristorante "Morteratsch"):
+    // stesso nome a pochi metri. Non per le vie d'uscita, dove treno e bus restano distinti.
+    return a.category !== "bailout" && !!na && na === nb && d <= SAME_PLACE_M;
+  }
   if (na && nb) return na === nb && d <= 150;
   if (!na && !nb) return d <= 30;
   return false;
+}
+
+/** Stesso nome, kind diversi: entro questa distanza è lo stesso posto. */
+const SAME_PLACE_M = 60;
+
+/** Completa i dati mancanti del candidato tenuto con quelli del doppione scartato. */
+function fillMissing(keep: SupplyCandidate, drop: SupplyCandidate): SupplyCandidate {
+  return {
+    ...keep,
+    openingHours: keep.openingHours ?? drop.openingHours,
+    checkDate: keep.checkDate ?? drop.checkDate,
+    phone: keep.phone ?? drop.phone,
+    website: keep.website ?? drop.website,
+  };
 }
 
 /** Elimina quasi-duplicati tenendo il più vicino al percorso. */
@@ -220,7 +239,9 @@ export function dedupeCandidates(list: SupplyCandidate[]): SupplyCandidate[] {
   const sorted = [...list].sort((a, b) => a.offRouteM - b.offRouteM);
   const kept: SupplyCandidate[] = [];
   for (const c of sorted) {
-    if (!kept.some((k) => isDuplicate(k, c, false))) kept.push(c);
+    const i = kept.findIndex((k) => isDuplicate(k, c, false));
+    if (i < 0) kept.push(c);
+    else kept[i] = fillMissing(kept[i], c);
   }
   return sortCandidates(kept);
 }

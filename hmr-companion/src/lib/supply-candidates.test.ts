@@ -161,9 +161,28 @@ describe("dedupe", () => {
     const far = dedupeCandidates([cand("a", {}), cand("b", { lat: 46.001 })]);
     expect(far).toHaveLength(2);
   });
-  it("categorie o kind diversi restano", () => {
-    expect(dedupeCandidates([cand("a", { name: "X" }), cand("b", { name: "X", kind: "restaurant" })])).toHaveLength(2);
+  it("categorie diverse restano", () => {
     expect(dedupeCandidates([cand("a", { name: "X" }), cand("b", { name: "X", category: "sleep" })])).toHaveLength(2);
+  });
+  it("kind diversi, stesso nome a pochi metri: stesso posto, completa i dati", () => {
+    const out = dedupeCandidates([
+      cand("hut", { name: "Morteratsch", kind: "alpine_hut", offRouteM: 14 }),
+      cand("rest", { name: "Morteratsch", kind: "restaurant", lat: 46.00008, offRouteM: 16, openingHours: "Mo-Su 08:00-18:00", phone: "+41 81 000 00 00" }),
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0].id).toBe("hut");
+    expect(out[0].openingHours).toBe("Mo-Su 08:00-18:00");
+    expect(out[0].phone).toBe("+41 81 000 00 00");
+  });
+  it("kind diversi restano se lontani, senza nome o vie d'uscita", () => {
+    expect(dedupeCandidates([cand("a", { name: "X" }), cand("b", { name: "X", kind: "restaurant", lat: 46.001 })])).toHaveLength(2);
+    expect(dedupeCandidates([cand("a", {}), cand("b", { kind: "restaurant" })])).toHaveLength(2);
+    expect(
+      dedupeCandidates([
+        cand("t", { name: "Morteratsch", kind: "train_station", category: "bailout" }),
+        cand("b", { name: "Morteratsch", kind: "bus_stop", category: "bailout" }),
+      ]),
+    ).toHaveLength(2);
   });
   it("mergeOverpass scarta i doppioni dei locali", () => {
     const local = [cand("a", { name: "Panetteria Rossi", kind: "shop_supermarket" })];
