@@ -278,9 +278,18 @@ export default function V2Roadbook({ outingId }: { outingId: string }) {
     );
   }
 
-  const first = profile[0] ?? (coords[0] ? ([coords[0][0], coords[0][1], null, 0] as const) : null);
-  const countries = first ? detectCountries(first[1], first[0]) : null;
-  const groups = countries && countries.countries.length ? countries.countries.map((c) => COUNTRY_NUMBERS[c]) : [COUNTRY_NUMBERS.EU];
+  // Numeri di emergenza di tutti i paesi attraversati (partenza, arrivo e alcuni punti intermedi).
+  const samplePts: (readonly [number, number])[] =
+    profile.length >= 2
+      ? [0, 0.25, 0.5, 0.75, 1].map((f) => profile[Math.round(f * (profile.length - 1))]).map((p) => [p[0], p[1]] as const)
+      : coords.length
+        ? [coords[0], coords[coords.length - 1]]
+        : [];
+  const countryCodes: (keyof typeof COUNTRY_NUMBERS)[] = [];
+  for (const [lng, lat] of samplePts) {
+    for (const c of detectCountries(lat, lng).countries) if (!countryCodes.includes(c)) countryCodes.push(c);
+  }
+  const groups = countryCodes.length ? countryCodes.map((c) => COUNTRY_NUMBERS[c]) : [COUNTRY_NUMBERS.EU];
   const hasPlanB = (plan?.gaps ?? []).length > 0;
 
   return (
@@ -357,16 +366,16 @@ export default function V2Roadbook({ outingId }: { outingId: string }) {
           <summary className="cursor-pointer font-semibold">Come caricarlo sul tuo GPS</summary>
           <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[color:var(--hmr-muted)]">
             <li>
-              <b className="text-[color:var(--hmr-text)]">Garmin:</b> importa il file .tcx in Garmin Connect (Allenamento e pianificazione → Percorsi → Importa) e invialo al dispositivo: acqua e cibo diventano punti del percorso. Sugli orologi al massimo 50 punti: per traversate lunghe usa un file per giorno.
+              <b className="text-[color:var(--hmr-text)]">Garmin:</b>{" "}importa il file .tcx in Garmin Connect (Allenamento e pianificazione → Percorsi → Importa) e invialo al dispositivo: acqua e cibo diventano punti del percorso. Sugli orologi al massimo 50 punti: per traversate lunghe usa un file per giorno.
             </li>
             <li>
-              <b className="text-[color:var(--hmr-text)]">Wahoo:</b> apri il file .tcx o .gpx dal telefono con l&apos;app Wahoo (Condividi → Wahoo).
+              <b className="text-[color:var(--hmr-text)]">Wahoo:</b>{" "}apri il file .tcx o .gpx dal telefono con l&apos;app Wahoo (Condividi → Wahoo).
             </li>
             <li>
-              <b className="text-[color:var(--hmr-text)]">Hammerhead Karoo:</b> importa il .gpx dalla dashboard Hammerhead (Percorsi → Importa). I punti potrebbero non comparire: tieni il roadbook stampato.
+              <b className="text-[color:var(--hmr-text)]">Hammerhead Karoo:</b>{" "}importa il .gpx dalla dashboard Hammerhead (Percorsi → Importa). I punti potrebbero non comparire: tieni il roadbook stampato.
             </li>
             <li>
-              <b className="text-[color:var(--hmr-text)]">COROS e altri:</b> importa il .gpx dall&apos;app; i waypoint vengono mantenuti.
+              <b className="text-[color:var(--hmr-text)]">COROS e altri:</b>{" "}importa il .gpx dall&apos;app; i waypoint vengono mantenuti.
             </li>
           </ul>
         </details>
@@ -385,8 +394,9 @@ export default function V2Roadbook({ outingId }: { outingId: string }) {
           <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-5">
             {[
               ["Distanza", totalKm > 0 ? `${totalKm.toFixed(1)} km` : "—"],
-              ["Salita", route ? `${Math.round(route.elev_gain_m)} m` : "—"],
-              ["Discesa", route ? `${Math.round(route.elev_loss_m)} m` : "—"],
+              // Stessi numeri delle tabelle di tappa (profilo levigato), non le statistiche salvate della traccia.
+              ["Salita", stages.length ? `${stages.reduce((a, x) => a + x.gain_m, 0)} m` : route ? `${Math.round(route.elev_gain_m)} m` : "—"],
+              ["Discesa", stages.length ? `${stages.reduce((a, x) => a + x.loss_m, 0)} m` : route ? `${Math.round(route.elev_loss_m)} m` : "—"],
               ["Tempo stimato", totalMin > 0 ? formatDuration(totalMin) : "—"],
               ["Giorni", String(days)],
             ].map(([k, v]) => (
@@ -519,7 +529,8 @@ export default function V2Roadbook({ outingId }: { outingId: string }) {
                         s ? (
                           <li key={lab}>
                             {lab}: {s.candidate.name?.trim() || s.candidate.kindLabel}, km {s.candidate.alongKm.toFixed(1)}
-                            {s.onRoute ? "" : ` (deviazione ${(s.candidate.offRouteM / 1000).toFixed(1)} km)`}, {s.open.state === "unknown" ? "orari sconosciuti" : s.open.label}
+                            {s.candidate.offRouteM >= 100 ? `, a ${(s.candidate.offRouteM / 1000).toFixed(1)} km dal percorso` : ", sul percorso"}
+                            {lab === "Bus" ? " · verifica gli orari" : lab === "Impianto" ? " · stagionale, verifica gli orari" : ""}
                           </li>
                         ) : null,
                       )}
