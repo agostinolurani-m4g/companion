@@ -19,6 +19,7 @@ export const V2_NAV_LINKS: readonly V2NavLink[] = [
   { id: "ski", href: "/v2/scialpinismo", label: "Scialpinismo", short: "Skialp", icon: "ski", mobile: true },
   { id: "bike", href: "/v2/bike", label: "Bike", icon: "bike", mobile: true },
   { id: "trek", href: "/v2/trekking", label: "Trekking", icon: "hike", mobile: true },
+  { id: "help", href: "/v2/aiuto", label: "Aiuto qui", icon: "locate", mobile: false },
   { id: "explore", href: "/v2/plan?mode=explore", label: "Esplora", icon: "compass", mobile: false },
   { id: "safety", href: "/v2/sicurezza", label: "Sicurezza", icon: "shield", mobile: false },
   { id: "groups", href: "/v2/groups", label: "Gruppi", icon: "users", mobile: false },
@@ -51,6 +52,7 @@ export function activeNavId(pathname: string, mode: string | null): string | nul
   if (pathname.startsWith("/v2/scialpinismo")) return "ski";
   if (pathname.startsWith("/v2/bike")) return "bike";
   if (pathname.startsWith("/v2/trekking")) return "trek";
+  if (pathname.startsWith("/v2/aiuto")) return "help";
   if (pathname.startsWith("/v2/sicurezza")) return "safety";
   if (pathname.startsWith("/v2/groups")) return "groups";
   if (pathname.startsWith("/v2/feed")) return "feed";

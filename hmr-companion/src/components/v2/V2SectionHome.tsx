@@ -207,6 +207,14 @@ export default function V2SectionHome({ sectionId }: Props) {
         </>
       )}
 
+      <CardTitle>In viaggio</CardTitle>
+      <div className="ui-card p-4">
+        <p className="text-sm">Ospedale, farmacia, acqua, riparo e stazione più vicini a te, quando ti servono. Funziona anche senza accesso.</p>
+        <Link href="/v2/aiuto" className="ui-btn mt-3 min-h-[44px]">
+          <Icon name="shield" size={18} /> Aiuto qui
+        </Link>
+      </div>
+
       <CardTitle>Sicurezza e rientro</CardTitle>
       <div className="ui-card p-4">
         <p className="text-sm">Imposta un check-in di rientro e i contatti da avvisare se non torni all&apos;ora prevista.</p>

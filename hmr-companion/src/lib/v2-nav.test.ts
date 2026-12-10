@@ -29,5 +29,6 @@ describe("v2 nav", () => {
     expect(activeNavId("/v2/scialpinismo/esplora", null)).toBe("ski");
     expect(activeNavId("/v2/bike", null)).toBe("bike");
     expect(activeNavId("/v2/trekking", null)).toBe("trek");
+    expect(activeNavId("/v2/aiuto", null)).toBe("help");
   });
 });

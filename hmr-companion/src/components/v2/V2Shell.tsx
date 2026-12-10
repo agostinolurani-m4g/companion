@@ -116,8 +116,12 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
   useEffect(() => {
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
     router.prefetch("/v2/sos");
+    router.prefetch("/v2/aiuto");
     const idle = (window as unknown as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
-    const warm = () => void import("@/components/v2/V2SosLive").catch(() => {});
+    const warm = () => {
+      void import("@/components/v2/V2SosLive").catch(() => {});
+      void import("@/components/v2/V2HelpNearby").catch(() => {});
+    };
     if (idle) idle(warm);
     else setTimeout(warm, 3000);
   }, [router]);
