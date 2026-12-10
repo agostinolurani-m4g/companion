@@ -171,13 +171,21 @@ export default function V2SectionHome({ sectionId }: Props) {
         <>
           <CardTitle>Acqua e rifornimenti</CardTitle>
           <div className="ui-card p-4">
-            <p className="text-sm">Acqua potabile, alimentari e ciclofficine sulla mappa, per non restare a secco lontano da tutto.</p>
-            <Link
-              href={exploreHref(firstSport, { poi: ["drinking_water", "shop_supermarket", "bicycle_repair"] })}
-              className="ui-btn mt-3 min-h-[44px]"
-            >
-              Mostra acqua e rifornimenti
-            </Link>
+            <p className="text-sm">
+              Nella scheda Gita del pianificatore vedi dove trovi acqua e cibo, cosa sarà aperto quando arrivi, i tratti scoperti
+              (anche di notte o di domenica) e da dove abbandonare ogni tappa.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link href={plannerHref(firstSport, { section: sectionId, multiday: true })} className="ui-btn ui-btn-primary min-h-[44px]">
+                Pianifica i rifornimenti
+              </Link>
+              <Link
+                href={exploreHref(firstSport, { poi: ["drinking_water", "shop_supermarket", "bicycle_repair"] })}
+                className="ui-btn min-h-[44px]"
+              >
+                Acqua e officine sulla mappa
+              </Link>
+            </div>
           </div>
 
           <CardTitle>Gara o evento</CardTitle>
@@ -199,10 +207,18 @@ export default function V2SectionHome({ sectionId }: Props) {
         <>
           <CardTitle>Rifugi e bivacchi</CardTitle>
           <div className="ui-card p-4">
-            <p className="text-sm">Esplora la mappa per trovare dove dormire lungo il cammino.</p>
-            <Link href={exploreHref("hike", { poi: ["alpine_hut", "wilderness_hut"] })} className="ui-btn mt-3 min-h-[44px]">
-              Mostra rifugi e bivacchi
-            </Link>
+            <p className="text-sm">
+              Nella scheda Gita del pianificatore trovi i rifugi vicino a fine tappa con l&apos;apertura stagionale, l&apos;acqua
+              lungo il cammino e da dove scendere a valle in ogni tappa.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link href={plannerHref(firstSport, { section: sectionId, multiday: true })} className="ui-btn ui-btn-primary min-h-[44px]">
+                Pianifica la traversata
+              </Link>
+              <Link href={exploreHref("hike", { poi: ["alpine_hut", "wilderness_hut"] })} className="ui-btn min-h-[44px]">
+                Rifugi e bivacchi sulla mappa
+              </Link>
+            </div>
           </div>
         </>
       )}

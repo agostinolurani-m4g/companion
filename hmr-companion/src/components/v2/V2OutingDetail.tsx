@@ -10,6 +10,7 @@ import V2CertBadge from "@/components/v2/V2CertBadge";
 import V2PhotoCapture from "@/components/v2/V2PhotoCapture";
 import dynamic from "next/dynamic";
 const V2PhotoLightbox = dynamic(() => import("@/components/v2/V2PhotoLightbox"), { ssr: false, loading: () => null });
+const V2SupplyPlan = dynamic(() => import("@/components/v2/V2SupplyPlan"), { ssr: false, loading: () => null });
 import { photosToGeoJson } from "@/lib/photo-geo";
 import V2OutingReportForm from "@/components/v2/V2OutingReportForm";
 import V2ConditionsPanel from "@/components/v2/V2ConditionsPanel";
@@ -17,6 +18,8 @@ import V2PrecisionForecast from "@/components/v2/V2PrecisionForecast";
 import V2StageList from "@/components/v2/V2StageList";
 import { sampleElevationsForLine } from "@/lib/elevation";
 import { buildStages, type ProfilePoint } from "@/lib/multiday";
+import { buildEtaModel, zonedDateTime } from "@/lib/route-eta";
+import { tripPlanHref } from "@/lib/safety/trip-plan";
 import { OutingStatusBadge } from "@/components/v2/V2OutingList";
 import Icon from "@/components/v2/ui/Icon";
 import V2Navigation from "@/components/v2/nav/V2Navigation";
@@ -194,6 +197,34 @@ export default function V2OutingDetail({ outingId }: Props) {
     () => (profile.length >= 2 && route ? buildStages(profile, overnights, route.activity) : []),
     [profile, overnights, route],
   );
+  const overnightKms = useMemo(() => overnights.map((o) => o.km), [overnights]);
+  /** "Avvisa a casa": piano di uscita con partenza e rientro stimato dalla traccia. */
+  const tripHref = useMemo(() => {
+    if (!outing || outing.status !== "planned") return null;
+    const act = route?.activity ?? outing.activity;
+    let departAt: number | null = null;
+    let returnAt: number | null = null;
+    if (outing.outing_date) {
+      const time = outing.start_time || "07:00";
+      const dep = zonedDateTime(outing.outing_date, time).getTime();
+      if (Number.isFinite(dep)) departAt = dep;
+      if (profile.length >= 2) {
+        const finish = buildEtaModel(profile, act, {
+          startDate: outing.outing_date,
+          startTime: time,
+          overnightKms: overnights.map((o) => o.km),
+        }).finish.getTime();
+        if (Number.isFinite(finish)) returnAt = finish;
+      }
+    }
+    return tripPlanHref({
+      itinerary: outing.title || route?.name || "Gita",
+      sport: SPORTS[act]?.label,
+      routeId: route?.id ?? null,
+      departAt,
+      returnAt,
+    });
+  }, [outing, route, profile, overnights]);
   const photosGeo = useMemo<GeoJSON.FeatureCollection>(
     () => photosToGeoJson(outing?.photos ?? []),
     [outing?.photos],
@@ -257,10 +288,26 @@ export default function V2OutingDetail({ outingId }: Props) {
             </p>
           ) : null}
           {coords.length >= 2 ? (
-            <button type="button" className="ui-btn ui-btn-sm ui-btn-primary mt-2" onClick={() => setNavOpen(true)}>
-              <Icon name="navigate" size={15} />
-              Naviga
-            </button>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" className="ui-btn ui-btn-sm ui-btn-primary" onClick={() => setNavOpen(true)}>
+                <Icon name="navigate" size={15} />
+                Naviga
+              </button>
+              <Link
+                href={`/v2/gite/${encodeURIComponent(outing.id)}/roadbook`}
+                className="ui-btn ui-btn-sm"
+                title="Roadbook stampabile e offline, file per Garmin, Wahoo e Karoo"
+              >
+                <Icon name="download" size={15} />
+                Roadbook e GPS
+              </Link>
+              {tripHref ? (
+                <Link href={tripHref} className="ui-btn ui-btn-sm" title="Piano di uscita e check-in di rientro per chi resta a casa">
+                  <Icon name="shield" size={15} />
+                  Avvisa a casa
+                </Link>
+              ) : null}
+            </div>
           ) : null}
           {outing.participants.length ? (
             <p className="mt-1 text-[12px] text-[color:var(--hmr-muted)]">
@@ -407,6 +454,21 @@ export default function V2OutingDetail({ outingId }: Props) {
           <section>
             <h2 className="ui-eyebrow mb-2">Tappe · {stages.length} giorni</h2>
             <V2StageList stages={stages} startDate={outing.outing_date} />
+          </section>
+        ) : null}
+
+        {outing.status === "planned" && profile.length >= 2 ? (
+          <section>
+            <h2 className="ui-eyebrow mb-2">Rifornimenti e vie d&apos;uscita</h2>
+            <V2SupplyPlan
+              routeCoords={coords}
+              profile={profile}
+              activity={activity}
+              startDate={outing.outing_date}
+              startTime={outing.start_time}
+              overnightKms={overnightKms}
+              compact
+            />
           </section>
         ) : null}
 

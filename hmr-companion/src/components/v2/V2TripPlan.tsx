@@ -8,6 +8,7 @@ import {
   buildPlanMessage,
   formatWhenRome,
   parseLocalInput,
+  parseTripPrefill,
   smsHref,
   toLocalInput,
   whatsappHref,
@@ -77,6 +78,18 @@ export default function V2TripPlan({ contacts = [], userName, className }: Props
     } catch {
       /* offline: il piano da inviare dal dispositivo funziona comunque */
     }
+  }, []);
+
+  // Arrivo da una gita ("Avvisa a casa"): piano già compilato con percorso, partenza e rientro stimato.
+  useEffect(() => {
+    const pre = parseTripPrefill(window.location.search);
+    if (!pre) return;
+    setItinerary(pre.itinerary);
+    if (pre.sport) setSport(pre.sport);
+    if (pre.routeId) setRouteId(pre.routeId);
+    if (pre.departAt != null) setDepartLocal(toLocalInput(pre.departAt));
+    if (pre.returnAt != null) setReturnLocal(toLocalInput(pre.returnAt));
+    setTimeout(() => document.getElementById("piano-uscita")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
   }, []);
 
   useEffect(() => {
@@ -174,7 +187,7 @@ export default function V2TripPlan({ contacts = [], userName, className }: Props
 
   const now = Date.now();
   return (
-    <section className={className} aria-label="Piano di uscita">
+    <section id="piano-uscita" className={`scroll-mt-4 ${className ?? ""}`} aria-label="Piano di uscita">
       <h2 className="text-[16px] font-semibold text-[var(--hmr-text)]">Lascia detto dove vai</h2>
 
       {active ? (

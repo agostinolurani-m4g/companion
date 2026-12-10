@@ -6,11 +6,13 @@
  *  - regole separate da ";" nella forma `[giorni] <orari|off|closed>`
  *  - giorni: Mo..Su, intervalli (Mo-Fr, anche con giro Sa-Mo), liste (Mo,We,Fr), "PH" (festivi italiani)
  *  - orari: HH:MM-HH:MM, liste separate da virgola, "24:00" come fine, intervalli oltre mezzanotte (18:00-02:00)
- *  - "off" / "closed"
+ *  - "off" / "closed"; "open" = 00:00-24:00
+ *  - selettore senza orari (es. "Sa,Su", "May-Oct") = 00:00-24:00
+ *  - mesi e date: "May-Oct", "Jun,Jul", "Jun 15-Sep 20", "Nov-Mar" (con giro d'anno), prima dei giorni
  *  - le regole successive sovrascrivono le precedenti per i giorni che coincidono
  *
- * NON supportato (-> unknown): mesi/date/settimane, "SH", "+", "sunrise/sunset", commenti tra virgolette,
- * "||" (fallback), "open" generico, "easter" e simili.
+ * NON supportato (-> unknown): settimane, anni, "SH", "+", "sunrise/sunset", commenti tra virgolette,
+ * "||" (fallback), "easter" e simili.
  *
  * Fuso orario: Europe/Rome di default (via Intl, nessuna dipendenza).
  */
@@ -24,7 +26,12 @@ const UNKNOWN_UNSUPPORTED: OpenInfo = { state: "unknown", label: "Orari da verif
 
 type Interval = [number, number]; // minuti dall'inizio del giorno; fine può superare 1440 (oltre mezzanotte)
 
+/** Intervallo di date nell'anno, chiavi mese*100+giorno; start > end = giro d'anno. */
+type MonthRange = { start: number; end: number };
+
 type Rule = {
+  /** null = nessun filtro sui mesi. */
+  months: MonthRange[] | null;
   /** Giorni della settimana (0 = lunedì). */
   days: Set<number>;
   ph: boolean;
@@ -87,36 +94,86 @@ function parseTimes(s: string): Interval[] | null {
   return out;
 }
 
+const MONTH_CODES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_NAMES_IT = [
+  "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+  "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
+];
+const MON = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)";
+const MONTH_ITEM = `${MON}(?: \\d{1,2})?(?:-(?:${MON}(?: \\d{1,2})?|\\d{1,2}))?`;
+const HEAD_RE = new RegExp(`^(${MONTH_ITEM}(?:,${MONTH_ITEM})*)(?:\\s+(.+))?$`);
+const MONTH_ITEM_RE = new RegExp(`^(${MON})(?: (\\d{1,2}))?(?:-(?:(${MON})(?: (\\d{1,2}))?|(\\d{1,2})))?$`);
+const TAIL_RE = /(?:^|\s)((?:\d{1,2}:\d{2}-\d{1,2}:\d{2})(?:,\d{1,2}:\d{2}-\d{1,2}:\d{2})*|off|closed|open)$/;
+
+function parseMonths(sel: string): MonthRange[] | null {
+  const out: MonthRange[] = [];
+  for (const raw of sel.split(",")) {
+    const m = MONTH_ITEM_RE.exec(raw.trim());
+    if (!m) return null;
+    const m1 = MONTH_CODES.indexOf(m[1]!) + 1;
+    const d1 = m[2] ? Number(m[2]) : undefined;
+    let m2 = m1;
+    let d2: number | undefined;
+    if (m[3]) {
+      m2 = MONTH_CODES.indexOf(m[3]) + 1;
+      d2 = m[4] ? Number(m[4]) : undefined;
+    } else if (m[5]) {
+      d2 = Number(m[5]);
+    } else if (d1 !== undefined) {
+      d2 = d1; // singolo giorno
+    }
+    const sd = d1 ?? 1;
+    const ed = d2 ?? 31;
+    if (sd < 1 || sd > 31 || ed < 1 || ed > 31) return null;
+    out.push({ start: m1 * 100 + sd, end: m2 * 100 + ed });
+  }
+  return out;
+}
+
+function monthMatches(ranges: MonthRange[] | null, date: YMD): boolean {
+  if (!ranges) return true;
+  const key = date.m * 100 + date.d;
+  return ranges.some((r) => (r.start <= r.end ? key >= r.start && key <= r.end : key >= r.start || key <= r.end));
+}
+
 /** null = sintassi non supportata. */
 function parseRules(oh: string): Rule[] | null {
   const trimmed = oh.trim();
-  if (trimmed === "24/7") return [{ days: new Set(), ph: false, allDays: true, intervals: [[0, 1440]] }];
+  if (trimmed === "24/7") return [{ months: null, days: new Set(), ph: false, allDays: true, intervals: [[0, 1440]] }];
   if (/["[\]+<>@]|\|\||sunrise|sunset|dawn|dusk|easter|week|SH\b|\d{4}/i.test(trimmed)) return null;
   const rules: Rule[] = [];
   for (const part of trimmed.split(";")) {
     const p = part.trim();
     if (!p) continue;
-    let selector = "";
-    let rest = p;
-    const sp = /^([A-Za-z][A-Za-z,\-\s]*?)\s+(\d.*|off|closed)$/.exec(p);
-    if (sp) {
-      selector = sp[1]!.trim();
-      rest = sp[2]!.trim();
+    let head = p;
+    let intervals: Interval[] = [[0, 1440]]; // selettore senza orari = tutto il giorno
+    const tail = TAIL_RE.exec(p);
+    if (tail) {
+      head = p.slice(0, tail.index).trim();
+      const rest = tail[1]!;
+      if (rest === "off" || rest === "closed") intervals = [];
+      else if (rest === "open") intervals = [[0, 1440]];
+      else {
+        const t = parseTimes(rest);
+        if (!t) return null;
+        intervals = t;
+      }
     }
-    let intervals: Interval[];
-    if (rest === "off" || rest === "closed") intervals = [];
-    else {
-      const t = parseTimes(rest);
-      if (!t) return null;
-      intervals = t;
+    let months: MonthRange[] | null = null;
+    let daySel = head;
+    const hmatch = HEAD_RE.exec(head);
+    if (hmatch) {
+      months = parseMonths(hmatch[1]!);
+      if (!months) return null;
+      daySel = (hmatch[2] ?? "").trim();
     }
-    if (!selector) {
-      rules.push({ days: new Set(), ph: false, allDays: true, intervals });
+    if (!daySel) {
+      rules.push({ months, days: new Set(), ph: false, allDays: true, intervals });
       continue;
     }
-    const d = parseDays(selector);
+    const d = parseDays(daySel);
     if (!d) return null;
-    rules.push({ days: d.days, ph: d.ph, allDays: false, intervals });
+    rules.push({ months, days: d.days, ph: d.ph, allDays: false, intervals });
   }
   return rules.length ? rules : null;
 }
@@ -185,6 +242,7 @@ function intervalsFor(rules: Rule[], date: YMD): Interval[] {
   const ph = isItalianHoliday(date.y, date.m, date.d);
   let result: Interval[] = [];
   for (const r of rules) {
+    if (!monthMatches(r.months, date)) continue;
     if (r.allDays || r.days.has(wd) || (r.ph && ph)) result = r.intervals;
   }
   return result;
@@ -199,6 +257,24 @@ function hm(minutes: number): string {
 
 function dayWord(offset: number, date: YMD): string {
   return offset === 1 ? "domani" : DAY_NAMES_IT[weekdayOf(addDays(date, offset))]!;
+}
+
+/** Chiuso fuori stagione: cerca (entro un anno) il primo giorno con orari per dire quando riapre. */
+function seasonClosedLabel(rules: Rule[], date: YMD): string {
+  const base = "Chiuso in questo periodo";
+  for (let off = 9; off <= 400; off++) {
+    const day = addDays(date, off);
+    if (intervalsFor(rules, day).length === 0) continue;
+    const month = MONTH_NAMES_IT[day.m - 1]!;
+    return day.d === 1 ? `${base} · riapre a ${month}` : `${base} · riapre il ${day.d} ${month}`;
+  }
+  return base;
+}
+
+/** true se l'orario è interpretabile da evaluateOpening (non "unknown" per sintassi). */
+export function isSupportedOpeningHours(oh: string | null | undefined): boolean {
+  if (oh == null || !oh.trim()) return false;
+  return parseRules(oh) !== null;
 }
 
 // ------------------------------------------------------------------ API
@@ -243,6 +319,9 @@ export function evaluateOpening(
 
   const next = merged.find((iv) => iv[0] > now);
   const todayHasHours = merged.some((iv) => iv[1] > 0 && iv[0] < 1440);
+  if (!next && merged.length === 0 && rules.some((r) => r.months)) {
+    return { state: "closed", label: seasonClosedLabel(rules, date) };
+  }
   if (!next) return { state: "closed", label: todayHasHours ? "Chiuso" : "Chiuso oggi" };
   const nextDay = Math.floor(next[0] / 1440);
   const when = nextDay === 0 ? "" : `${dayWord(nextDay, date)} `;

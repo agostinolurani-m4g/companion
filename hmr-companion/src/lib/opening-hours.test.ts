@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateOpening, isItalianHoliday } from "./opening-hours";
+import { evaluateOpening, isItalianHoliday, isSupportedOpeningHours } from "./opening-hours";
 
 /** Data locale Europe/Rome -> Date (inverno UTC+1 / estate UTC+2 gestiti passando offset esplicito). */
 function rome(iso: string): Date {
@@ -176,7 +176,7 @@ describe("evaluateOpening: fuso orario", () => {
 describe("evaluateOpening: sintassi non supportata -> unknown", () => {
   const cases = [
     "Mo-Fr sunrise-sunset",
-    "Jun-Aug Mo-Fr 08:00-12:00",
+    "Jun-Aug Mo-Fr 08:00-12:00 sunset",
     'Mo-Fr 08:00-12:00 "su prenotazione"',
     "Mo-Fr 08:00-12:00 || \"telefonare\"",
     "Mo-Su 08:00+",
@@ -186,13 +186,155 @@ describe("evaluateOpening: sintassi non supportata -> unknown", () => {
     "Mo[1] 08:00-12:00",
     "2026 Dec 24 off",
     "pippo",
-    "Mo-Fr",
+    "Foo 08:00-12:00",
+    "Junk 08:00-12:00",
+    "Jun-Aug Mo-Fr 08:00-12:00 \"su richiesta\"",
+    "Mo-Su easter off",
     "25:00-26:00",
     "08:00-08:00",
+    '"Opening hours may depend on season/day/events"',
   ];
   for (const c of cases) {
     it(`"${c}"`, () => {
       expect(evaluateOpening(c, MON_10)).toEqual({ state: "unknown", label: "Orari da verificare" });
+      expect(isSupportedOpeningHours(c)).toBe(false);
     });
   }
+});
+
+// 2026: 4 lug = sabato, 5 lug = domenica, 1 lug = mercoledì, 3 ago = lunedì, 15 giu = lunedì
+describe("evaluateOpening: mesi e stagioni", () => {
+  it("solo mesi: May-Oct", () => {
+    expect(evaluateOpening("May-Oct", rome("2026-07-10T12:00"))).toEqual({ state: "open", label: "Aperto 24 ore" });
+    expect(evaluateOpening("May-Oct", rome("2026-10-31T23:00")).state).toBe("open");
+    expect(evaluateOpening("May-Oct", rome("2026-04-30T12:00")).state).toBe("closed");
+  });
+
+  it("fuori stagione: etichetta dedicata con riapertura", () => {
+    expect(evaluateOpening("May-Oct", rome("2026-12-07T12:00"))).toEqual({
+      state: "closed",
+      label: "Chiuso in questo periodo · riapre a maggio",
+    });
+    expect(evaluateOpening("Jun 15-Sep 20 08:00-18:00", rome("2026-12-07T12:00")).label).toBe(
+      "Chiuso in questo periodo · riapre il 15 giugno",
+    );
+  });
+
+  it("Jan-Dec; Tu off", () => {
+    expect(evaluateOpening("Jan-Dec; Tu off", rome("2026-12-08T10:00")).state).toBe("closed"); // martedì
+    expect(evaluateOpening("Jan-Dec; Tu off", rome("2026-12-09T10:00")).state).toBe("open");
+    expect(evaluateOpening("Jan-Dec; Tu off", rome("2026-12-13T10:00")).state).toBe("open");
+  });
+
+  it("Jun-Jul Sa,Su; Aug Mo-Su", () => {
+    const oh = "Jun-Jul Sa,Su; Aug Mo-Su";
+    expect(evaluateOpening(oh, rome("2026-07-04T15:00")).state).toBe("open"); // sabato
+    expect(evaluateOpening(oh, rome("2026-07-05T15:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-07-01T15:00")).state).toBe("closed"); // mercoledì
+    expect(evaluateOpening(oh, rome("2026-08-03T15:00")).state).toBe("open"); // lunedì in agosto
+    expect(evaluateOpening(oh, rome("2026-09-10T15:00"))).toEqual({
+      state: "closed",
+      label: "Chiuso in questo periodo · riapre il 5 giugno",
+    });
+  });
+
+  it("solo giorni senza orari: Sa,Su", () => {
+    expect(evaluateOpening("Sa,Su", rome("2026-12-12T03:00")).state).toBe("open");
+    expect(evaluateOpening("Sa,Su", rome("2026-12-13T23:30")).state).toBe("open");
+    expect(evaluateOpening("Sa,Su", rome("2026-12-09T12:00")).state).toBe("closed");
+  });
+
+  it("solo orari: 10:00-15:00 ogni giorno", () => {
+    expect(evaluateOpening("10:00-15:00", rome("2026-12-09T12:00")).label).toBe("Aperto · chiude alle 15:00");
+    expect(evaluateOpening("10:00-15:00", rome("2026-12-09T16:00")).state).toBe("closed");
+  });
+
+  it("date con mese e giorno", () => {
+    const oh = "Jun 15-Sep 20 08:00-18:00";
+    expect(evaluateOpening(oh, rome("2026-06-14T10:00")).state).toBe("closed");
+    expect(evaluateOpening(oh, rome("2026-06-15T10:00")).label).toBe("Aperto · chiude alle 18:00");
+    expect(evaluateOpening(oh, rome("2026-09-20T10:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-09-20T19:00")).state).toBe("closed");
+    expect(evaluateOpening(oh, rome("2026-09-21T10:00")).state).toBe("closed");
+  });
+
+  it("Jun 20-Sep 10 senza orari", () => {
+    const oh = "Jun 20-Sep 10";
+    expect(evaluateOpening(oh, rome("2026-06-19T12:00")).state).toBe("closed");
+    expect(evaluateOpening(oh, rome("2026-06-20T12:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-09-10T12:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-09-11T12:00")).state).toBe("closed");
+  });
+
+  it("Dec 01-Apr 30 Mo-Su 08:30-17:00 (giro d'anno)", () => {
+    const oh = "Dec 01-Apr 30 Mo-Su 08:30-17:00";
+    expect(evaluateOpening(oh, rome("2026-12-07T09:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-02-10T09:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-04-30T09:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-07-10T09:00")).state).toBe("closed");
+    expect(evaluateOpening(oh, rome("2026-12-07T08:00")).label).toBe("Chiuso · apre alle 8:30");
+  });
+
+  it("mesi con giro d'anno: Nov-Mar e Dec 20-Apr 15", () => {
+    expect(evaluateOpening("Nov-Mar", rome("2026-01-15T12:00")).state).toBe("open");
+    expect(evaluateOpening("Nov-Mar", rome("2026-12-07T12:00")).state).toBe("open");
+    expect(evaluateOpening("Nov-Mar", rome("2026-07-15T12:00")).label).toBe(
+      "Chiuso in questo periodo · riapre a novembre",
+    );
+    const oh = "Dec 20-Apr 15";
+    expect(evaluateOpening(oh, rome("2026-12-19T12:00")).state).toBe("closed");
+    expect(evaluateOpening(oh, rome("2026-12-20T12:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-04-15T12:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-04-16T12:00")).state).toBe("closed");
+  });
+
+  it("liste di mesi", () => {
+    expect(evaluateOpening("Jun,Jul,Aug 09:00-18:00", rome("2026-07-10T10:00")).state).toBe("open");
+    expect(evaluateOpening("Jun,Jul,Aug 09:00-18:00", rome("2026-09-10T10:00")).state).toBe("closed");
+    const oh = "Jun-Sep,Dec-Apr";
+    expect(evaluateOpening(oh, rome("2026-07-10T10:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-12-10T10:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-03-10T10:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-05-10T10:00")).state).toBe("closed");
+  });
+
+  it("regola con mese non coincidente non contribuisce; le successive sovrascrivono", () => {
+    const oh = "Jan-Dec 09:00-17:00; Jul 10:00-12:00";
+    expect(evaluateOpening(oh, rome("2026-12-07T14:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-07-15T14:00")).state).toBe("closed");
+    expect(evaluateOpening(oh, rome("2026-07-15T11:00")).label).toBe("Aperto · chiude alle 12:00");
+    const oh2 = "Jun-Sep 08:00-18:00; Aug off";
+    expect(evaluateOpening(oh2, rome("2026-07-15T10:00")).state).toBe("open");
+    expect(evaluateOpening(oh2, rome("2026-08-12T10:00")).state).toBe("closed");
+  });
+
+  it("mese + festivi", () => {
+    const oh = "Jun-Sep 08:00-18:00; Aug 15 off";
+    expect(evaluateOpening(oh, rome("2026-08-14T10:00")).state).toBe("open");
+    expect(evaluateOpening(oh, rome("2026-08-15T10:00")).state).toBe("closed");
+  });
+
+  it("closed da solo e open", () => {
+    expect(evaluateOpening("closed", MON_10).state).toBe("closed");
+    expect(evaluateOpening("Mo-Su open", MON_10).state).toBe("open");
+  });
+});
+
+describe("isSupportedOpeningHours", () => {
+  it("riconosce le sintassi supportate", () => {
+    for (const c of [
+      "24/7", "May-Oct", "Jan-Dec; Tu off", "Jun-Jul Sa,Su; Aug Mo-Su", "Sa,Su", "10:00-15:00", "closed",
+      "Jun 15-Sep 20 08:00-18:00", "Dec 01-Apr 30 Mo-Su 08:30-17:00", "Jun-Sep,Dec-Apr", "Mo-Fr 08:00-12:00; PH off",
+    ]) {
+      expect(isSupportedOpeningHours(c), c).toBe(true);
+    }
+  });
+  it("vuoto o non supportato", () => {
+    expect(isSupportedOpeningHours(null)).toBe(false);
+    expect(isSupportedOpeningHours(undefined)).toBe(false);
+    expect(isSupportedOpeningHours("  ")).toBe(false);
+    expect(isSupportedOpeningHours("Mo-Fr sunrise-sunset")).toBe(false);
+    expect(isSupportedOpeningHours("2024 Jun off")).toBe(false);
+    expect(isSupportedOpeningHours("Mo-Fr 08:00-12:00 || \"x\"")).toBe(false);
+  });
 });

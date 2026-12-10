@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Icon from "@/components/v2/ui/Icon";
 import V2StageList from "@/components/v2/V2StageList";
 import { buildStages, suggestOvernightKms, type ProfilePoint } from "@/lib/multiday";
-import { OUTING_STOP_KIND_META, OUTING_STOP_KINDS, outingDays, type OutingStopKind } from "@/lib/outings-types";
+import {
+  OUTING_STOP_KIND_META,
+  OUTING_STOP_KINDS,
+  outingDays,
+  stopKindFromOutdoorKind,
+  type OutingStopKind,
+} from "@/lib/outings-types";
+
+const V2SupplyPlan = dynamic(() => import("@/components/v2/V2SupplyPlan"), { ssr: false, loading: () => null });
 import type { UserRouteActivity } from "@/lib/sports";
 import type { OutingDraftApi } from "@/lib/use-outing-draft";
 
@@ -51,6 +60,15 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
           )
         : [],
     [hasProfile, profile, draft.stops, activity],
+  );
+
+  const supplyCoords = useMemo(
+    () => (hasProfile ? profile.map((p) => [p[0], p[1]] as [number, number]) : null),
+    [hasProfile, profile],
+  );
+  const overnightKms = useMemo(
+    () => draft.stops.filter((s) => s.role === "stop" && s.overnight && s.along_km != null).map((s) => s.along_km as number),
+    [draft.stops],
   );
 
   /** Aggiunge i pernotti che dividono la traccia in giorni di impegno simile. */
@@ -249,6 +267,30 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
           </div>
         ) : null}
       </section>
+
+      {hasProfile ? (
+        <section>
+          <h3 className="ui-eyebrow mb-2">Rifornimenti e vie d&apos;uscita</h3>
+          <V2SupplyPlan
+            routeCoords={supplyCoords}
+            profile={profile}
+            activity={activity}
+            startDate={draft.outing_date}
+            startTime={draft.start_time}
+            overnightKms={overnightKms}
+            onFocus={onFocusStop}
+            onAddStop={(c) =>
+              addStop({
+                kind: stopKindFromOutdoorKind(c.kind),
+                name: c.name ?? c.kindLabel,
+                lng: c.lng,
+                lat: c.lat,
+                overnight: false,
+              })
+            }
+          />
+        </section>
+      ) : null}
 
       <section className="space-y-2">
         <h3 className="ui-eyebrow">Compagni</h3>

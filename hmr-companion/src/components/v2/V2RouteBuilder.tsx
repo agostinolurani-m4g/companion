@@ -1753,6 +1753,16 @@ export default function V2RouteBuilder({ username }: Props) {
               {saveBusy ? "Salvo…" : "Salva traccia per tenere la gita"}
             </button>
           ) : null}
+          {routeId && outingId ? (
+            <Link href={`/v2/gite/${encodeURIComponent(outingId)}/roadbook`} className="ui-btn mt-2 w-full">
+              <Icon name="download" size={15} />
+              Roadbook stampabile e file per GPS
+            </Link>
+          ) : routeId && hasRoute ? (
+            <p className="mt-2 text-center text-[11.5px] text-[color:var(--hmr-faint)]">
+              Salva la gita per avere il roadbook stampabile e i file per Garmin, Wahoo e Karoo.
+            </p>
+          ) : null}
         </div>
       ) : null}
 
