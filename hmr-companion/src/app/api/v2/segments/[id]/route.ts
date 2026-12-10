@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireV2Beta } from "@/lib/auth";
+import { FEATURES } from "@/lib/features";
 import { getDb } from "@/lib/db";
 import { personLabel, serializeSegment } from "@/lib/segments/serialize";
 import {
@@ -30,6 +31,7 @@ const PERIODS: Record<string, number> = {
 
 /** Dettaglio: classifica tempi, Local Legend (90 gg), i miei passaggi. */
 export async function GET(req: Request, ctx: Ctx) {
+  if (!FEATURES.segments) return NextResponse.json({ error: "Non trovato" }, { status: 404 });
   const auth = await requireV2Beta();
   if (!auth) return NextResponse.json({ error: "Non autorizzato" }, { status: 403 });
   const { id } = await ctx.params;
@@ -84,6 +86,7 @@ export async function GET(req: Request, ctx: Ctx) {
 }
 
 export async function DELETE(_req: Request, ctx: Ctx) {
+  if (!FEATURES.segments) return NextResponse.json({ error: "Non trovato" }, { status: 404 });
   const auth = await requireV2Beta();
   if (!auth) return NextResponse.json({ error: "Non autorizzato" }, { status: 403 });
   const { id } = await ctx.params;

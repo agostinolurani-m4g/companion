@@ -17,7 +17,7 @@ const FILTERS: { id: FeedFilter; label: string }[] = [
 ];
 
 const EMPTY: Record<FeedFilter, string> = {
-  all: "Ancora niente da vedere. Quando tu, chi segui o i tuoi gruppi completate una gita con resoconto, aggiungete punti consigliati o record sui segmenti, li trovi qui.",
+  all: "Ancora niente da vedere. Quando tu, chi segui o i tuoi gruppi completate una gita con resoconto, aggiungete punti consigliati, li trovi qui.",
   following: "Nessuna novità da chi segui. Cerca altre persone dai gruppi o dai profili e seguile.",
   groups: "Nessuna novità dai tuoi gruppi. Crea un gruppo o unisciti a uno per vedere qui le uscite condivise.",
   me: "Non hai ancora pubblicato niente. Segna una gita come fatta e aggiungi un resoconto.",
@@ -179,7 +179,7 @@ function Suggestions() {
   );
 }
 
-/** Feed delle attività: gite fatte, punti consigliati e record sui segmenti di te, di chi segui e dei tuoi gruppi. */
+/** Feed delle attività: gite fatte, punti consigliati di te, di chi segui e dei tuoi gruppi. */
 export default function V2Feed() {
   const [filter, setFilter] = useState<FeedFilter>("all");
   const [sport, setSport] = useState("");

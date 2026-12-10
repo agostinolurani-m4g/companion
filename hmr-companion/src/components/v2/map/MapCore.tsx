@@ -129,6 +129,7 @@ export default function MapCore({
   terrain3d = false,
   mapSport,
   sportOverlays: sportOverlaysProp,
+  initialOverlays,
   onSportOverlaysChange,
   featuresGeoJson,
   pickOutdoorFeatures = false,
@@ -223,8 +224,10 @@ export default function MapCore({
     const out: Partial<Record<MapOverlayId, boolean>> = {};
     // Carta pulita di default: solo le piste per gli sport invernali; il resto si accende dai Livelli.
     for (const id of recommended) out[id] = id === "opensnow";
+    // Aperto da una sezione (?section=): accende i suoi livelli solo per questa sessione.
+    for (const id of initialOverlays ?? []) if (AVAILABLE_OVERLAY_IDS.has(id)) out[id] = true;
     setLocalOverlays(out);
-  }, [recommended]);
+  }, [recommended, initialOverlays]);
   const sportOverlays = sportOverlaysProp ?? localOverlays;
   const toggleOverlay = useCallback(
     (id: MapOverlayId) => {

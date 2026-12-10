@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { FEATURES } from "@/lib/features";
 import { isUserRouteActivity } from "@/lib/sports";
 import { hiddenUsers } from "@/lib/social-moderation";
 import { OUTING_VISIBLE_SQL, commentsBatch, kudosBatch, type CommentRow } from "./store";
@@ -198,7 +199,7 @@ function highlightItems(db: Database.Database, q: { atMax: number; n: number; sp
 }
 
 function segmentItems(db: Database.Database, q: { atMax: number; n: number; sport: string }, scope: Scope, deps: FeedDeps): FeedItem[] {
-  if (!scope.authors.length) return [];
+  if (!FEATURES.segments || !scope.authors.length) return [];
   // Solo passaggi consentiti alla community (mai Strava), su segmenti pubblici,
   // e solo il miglior tempo dell'autore su quel segmento (il suo record personale).
   const rows = db

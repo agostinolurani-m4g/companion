@@ -25,7 +25,7 @@ const CARDS: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "plus",
     title: "Aggiungi le tue gite",
-    text: "Carica una traccia GPX o collega Strava: statistiche, foto e segmenti si costruiscono da lì.",
+    text: "Carica una traccia GPX o collega Strava: statistiche e foto si costruiscono da lì.",
   },
 ];
 

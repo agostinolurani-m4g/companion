@@ -162,7 +162,7 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
               >
                 <Icon name={l.icon} size={22} strokeWidth={on ? 2 : 1.7} />
               </span>
-              {l.label}
+              {l.short ?? l.label}
             </Link>
           );
         })}

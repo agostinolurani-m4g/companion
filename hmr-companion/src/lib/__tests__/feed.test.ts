@@ -2,8 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type Database from "better-sqlite3";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb, resetDbConnection } from "@/lib/db";
+
+// I record sui segmenti sono dietro il flag: qui testiamo la funzione accesa.
+vi.mock("@/lib/features", () => ({ FEATURES: { segments: true } }));
 import { buildFeed } from "@/lib/feed/feed";
 import {
   autolink,

@@ -9,17 +9,20 @@ export type V2NavLink = {
   mobile: boolean;
   /** Funzione dimostrativa (simulazione): mostra il badge "Demo". */
   demo?: boolean;
+  /** Etichetta corta per la tab bar mobile (se la principale è troppo lunga). */
+  short?: string;
 };
 
 /** Navigazione v2 unificata (rail desktop + tab bar mobile). */
 export const V2_NAV_LINKS: readonly V2NavLink[] = [
-  { id: "plan", href: "/v2/plan", label: "Mappa", icon: "route", mobile: true },
+  { id: "plan", href: "/v2/plan", label: "Pianifica", icon: "route", mobile: true },
+  { id: "ski", href: "/v2/scialpinismo", label: "Scialpinismo", short: "Skialp", icon: "ski", mobile: true },
+  { id: "bike", href: "/v2/bike", label: "Bike", icon: "bike", mobile: true },
+  { id: "trek", href: "/v2/trekking", label: "Trekking", icon: "hike", mobile: true },
   { id: "explore", href: "/v2/plan?mode=explore", label: "Esplora", icon: "compass", mobile: false },
-  { id: "groups", href: "/v2/groups", label: "Gruppi", icon: "users", mobile: true },
-  { id: "feed", href: "/v2/feed", label: "Novità", icon: "layers", mobile: true },
-  { id: "safety", href: "/v2/sicurezza", label: "Sicurezza", icon: "shield", mobile: true },
-  { id: "live", href: "/v2/live", label: "Live", icon: "sparkles", mobile: false, demo: true },
-  { id: "segments", href: "/v2/segmenti", label: "Segmenti", icon: "trophy", mobile: false },
+  { id: "safety", href: "/v2/sicurezza", label: "Sicurezza", icon: "shield", mobile: false },
+  { id: "groups", href: "/v2/groups", label: "Gruppi", icon: "users", mobile: false },
+  { id: "feed", href: "/v2/feed", label: "Novità", icon: "layers", mobile: false },
   { id: "panorama", href: "/v2/panorama", label: "Panorama", icon: "panorama", mobile: false },
   { id: "photos", href: "/v2/foto", label: "Foto", icon: "camera", mobile: false },
 ] as const;
@@ -44,14 +47,14 @@ export function activeNavId(pathname: string, mode: string | null): string | nul
   if (pathname === "/v2/plan" || pathname.startsWith("/v2/plan/")) {
     return mode === "explore" ? "explore" : "plan";
   }
-  if (pathname.startsWith("/v2/esplora") || pathname.startsWith("/v2/scialpinismo/esplora")) return "explore";
-  if (pathname.startsWith("/v2/scialpinismo")) return "plan";
+  if (pathname.startsWith("/v2/esplora")) return "explore";
+  if (pathname.startsWith("/v2/scialpinismo")) return "ski";
+  if (pathname.startsWith("/v2/bike")) return "bike";
+  if (pathname.startsWith("/v2/trekking")) return "trek";
   if (pathname.startsWith("/v2/sicurezza")) return "safety";
   if (pathname.startsWith("/v2/groups")) return "groups";
   if (pathname.startsWith("/v2/feed")) return "feed";
-  if (pathname.startsWith("/v2/live")) return "live";
   if (pathname.startsWith("/v2/foto")) return "photos";
-  if (pathname.startsWith("/v2/segmenti")) return "segments";
   if (pathname.startsWith("/v2/panorama")) return "panorama";
   if (pathname.startsWith("/v2/u/") || pathname === "/v2/me") return "profile";
   if (pathname.startsWith("/v2/admin")) return "admin";

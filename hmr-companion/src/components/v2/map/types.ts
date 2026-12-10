@@ -88,6 +88,8 @@ export type V2PlanMapProps = {
   /** Sport attivo: stile topo e sovrapposizioni default. */
   mapSport?: UserRouteActivity;
   sportOverlays?: Partial<Record<MapOverlayId, boolean>>;
+  /** Livelli accesi all'apertura oltre al default (non salvati nelle preferenze). Array stabile. */
+  initialOverlays?: readonly MapOverlayId[];
   onSportOverlaysChange?: (next: Partial<Record<MapOverlayId, boolean>>) => void;
   featuresGeoJson?: GeoJSON.FeatureCollection | null;
   /** In pianifica: i POI outdoor non intercettano il click (tappe). */

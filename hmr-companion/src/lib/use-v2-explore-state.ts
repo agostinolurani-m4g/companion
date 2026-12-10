@@ -14,6 +14,7 @@ import {
   type ExploreScope,
 } from "@/lib/explore";
 import { fetchJson } from "@/lib/fetch-json";
+import { FEATURES } from "@/lib/features";
 import { buildRouteMarkersGeoJsonFromTracks, SKI_AVALANCHE_DEFAULT_OPACITY, SKI_SLOPE_DEFAULT_OPACITY } from "@/lib/ski-overlays";
 import type { FieldReportKind } from "@/lib/field-reports";
 import { routeEditorHref } from "@/lib/sports";
@@ -43,8 +44,13 @@ export type ExploreRouteSummary = {
 
 type GroupItem = { id: string; name: string };
 
-export function useV2ExploreState(enabled: boolean, username?: string) {
+export function useV2ExploreState(enabled: boolean, username?: string, initialPoiKinds: string[] = []) {
   const router = useRouter();
+  /** Tipi di punti (rifugi, acqua…) mostrati sulla mappa di Esplora; vuoto = nessuno. Preimpostati da `?poi=`. */
+  const [poiKinds, setPoiKinds] = useState<string[]>(() => initialPoiKinds);
+  const togglePoiKind = useCallback((kind: string) => {
+    setPoiKinds((prev) => (prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind]));
+  }, []);
   const [scope, setScope] = useState<ExploreScope>("public");
   const [activity, setActivity] = useState<UserRouteActivity | "all">("all");
   const [groups, setGroups] = useState<GroupItem[]>([]);
@@ -121,7 +127,9 @@ export function useV2ExploreState(enabled: boolean, username?: string) {
       const [rep, pho, seg, hl] = await Promise.all([
         fetchJson<{ geojson?: GeoJSON.FeatureCollection }>(`/api/v2/reports?bbox=${q}`),
         fetchJson<{ photos?: MapPhoto[] }>(`/api/v2/photos?bbox=${q}`),
-        fetchJson<{ segments?: SegmentDto[] }>(`/api/v2/segments?bbox=${q}`).catch(() => ({ segments: [] })),
+        FEATURES.segments
+          ? fetchJson<{ segments?: SegmentDto[] }>(`/api/v2/segments?bbox=${q}`).catch(() => ({ segments: [] as SegmentDto[] }))
+          : Promise.resolve({ segments: [] as SegmentDto[] }),
         fetchJson<{ highlights?: HighlightDto[] }>(`/api/v2/highlights?bbox=${q}`).catch(() => ({ highlights: [] })),
       ]);
       setSegmentsGeoJson(segmentsToGeoJson(seg.segments ?? []));
@@ -309,6 +317,8 @@ export function useV2ExploreState(enabled: boolean, username?: string) {
 
   return {
     router,
+    poiKinds,
+    togglePoiKind,
     scope,
     setScope,
     activity,
