@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { stageDayLabel } from "@/components/v2/V2StageList";
+import WeatherCharts, { HourlyTable } from "@/components/v2/charts/WeatherCharts";
+import { fromPrecisionHours } from "@/components/v2/charts/weather-data";
+import { InfoButton } from "@/components/v2/ui/InfoSheet";
 import { fetchJson } from "@/lib/fetch-json";
 import { addDaysIso, addMinutesToTime, buildStages, type OvernightMark, type ProfilePoint, type Stage } from "@/lib/multiday";
 import {
@@ -158,9 +161,184 @@ function PointRow({ point, w }: { point: PlanPointForecast; w: WindowSummary | n
   );
 }
 
+type StageCardProps = {
+  stage: Stage;
+  data: PlanForecast;
+  startTime: string | null;
+};
+
+/** Una tappa: riepilogo in una riga, grafici orari del punto scelto, dettagli numerici nel popup. */
+function StageCard({ stage: s, data, startTime }: StageCardProps) {
+  const day = addDaysIso(data.start_date, s.day - 1);
+  const light = data.daylight.find((d) => d.date === day);
+  const stagePoints = useMemo(
+    () => data.points.filter((p) => p.day === s.day && (p.kind !== "start" || s.day === 1)),
+    [data.points, s.day],
+  );
+  const [selId, setSelId] = useState<string | null>(null);
+  const sel = stagePoints.find((p) => p.id === selId) ?? stagePoints[0];
+
+  const windows = stagePoints.map((p) => ({ p, w: summarizeWindow(hoursInDay(p.hourly, day, DAY_FROM_H, DAY_TO_H)) }));
+  const camp = s.overnight ? data.points.find((p) => p.id === `end-${s.day}`) : undefined;
+  const night = camp ? summarizeNight(camp.hourly, day, addDaysIso(day, 1), s.overnight_exposed) : null;
+
+  const totalMin = Math.round(s.duration_min * PAUSE_FACTOR);
+  const arrival = startTime ? addMinutesToTime(startTime, totalMin) : null;
+  const sunsetLocal = light ? localTime(light.sunset) : null;
+  const lateArrival = arrival && sunsetLocal && sunsetLocal !== "—" ? arrival.dayOffset > 0 || arrival.time > sunsetLocal : false;
+  const latestStart = !startTime && light?.sunset ? new Date(new Date(light.sunset).getTime() - (totalMin + 60) * 60_000) : null;
+
+  let tMax: number | null = null;
+  let rhAtMax: number | null = null;
+  for (const { w } of windows) {
+    if (w?.temp_max_c != null && (tMax == null || w.temp_max_c > tMax)) {
+      tMax = w.temp_max_c;
+      rhAtMax = w.humidity_min_pct;
+    }
+  }
+  const water = tMax != null ? waterLitersPerHour(tMax, rhAtMax, s.max_ele_m) * (s.duration_min / 60) : null;
+
+  const selWindow = windows.find((x) => x.p.id === sel?.id)?.w ?? null;
+  const agreement = selWindow ? modelAgreement(selWindow.spread_t_c) : null;
+  const chartHours = sel ? fromPrecisionHours(hoursInDay(sel.hourly, day, 0, 24)) : [];
+  const spans =
+    startTime && arrival
+      ? [{ from: `${day}T${startTime}`, to: `${addDaysIso(day, arrival.dayOffset)}T${arrival.time}`, label: "In cammino" }]
+      : [];
+  const allHazards = [...windows.flatMap(({ w }) => w?.hazards ?? []), ...(night?.hazards ?? [])];
+  const worst = allHazards.length ? allHazards.reduce((a, b) => (b.level > a.level ? b : a)) : null;
+  const dayLabel = stageDayLabel(data.start_date, s.day);
+
+  return (
+    <section className="rounded-lg border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-elev)]/40 px-2.5 py-2">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">{dayLabel}</p>
+          <p className="text-[11.5px] tabular-nums text-[color:var(--hmr-muted)]">
+            {s.length_km.toFixed(1)} km · +{s.gain_m} m · {formatDuration(s.duration_min)}
+            {light?.sunrise && light.sunset ? ` · luce ${localTime(light.sunrise)}–${sunsetLocal}` : ""}
+          </p>
+        </div>
+        <InfoButton
+          label="Dati in tabella"
+          icon="ruler"
+          title={`Meteo di precisione · ${dayLabel}`}
+          subtitle="Valori alla quota di ogni punto, ore 6–20 e notte"
+          wide
+        >
+          <div className="space-y-4">
+            {windows.map(({ p, w }) => (
+              <div key={p.id}>
+                <PointRow point={p} w={w} />
+                <div className="mt-1">
+                  <HourlyTable hours={fromPrecisionHours(hoursInDay(p.hourly, day, DAY_FROM_H, DAY_TO_H))} />
+                </div>
+              </div>
+            ))}
+            {night ? (
+              <div className="rounded-md bg-[color:var(--hmr-bg)]/50 px-2 py-1.5 text-[12px]">
+                <p className="font-semibold">
+                  Notte{s.overnight_name ? ` a ${s.overnight_name}` : ""}: minima <b>{Math.round(night.t_low_c as number)} °C</b>
+                  {night.wind_chill_min_c != null && night.wind_chill_min_c < (night.t_low_c as number) - 1
+                    ? ` · percepita ${Math.round(night.wind_chill_min_c)} °C`
+                    : ""}
+                </p>
+                <p className="text-[color:var(--hmr-muted)]">
+                  Umidità fino a {night.humidity_max_pct != null ? `${Math.round(night.humidity_max_pct)} %` : "—"}
+                  {night.humidity_max_pct != null && night.humidity_max_pct >= 90 ? " (condensa: proteggi piumino e sacco)" : ""}
+                  {night.gust_max_kmh != null ? ` · raffiche ${Math.round(night.gust_max_kmh)} km/h` : ""} · sacco a pelo con comfort ≤{" "}
+                  <b>{night.bag_comfort_c} °C</b>
+                  {s.overnight_exposed ? " (notte esposta al vento)" : ""}
+                </p>
+                <Hazards hazards={night.hazards} />
+              </div>
+            ) : null}
+            {water != null ? (
+              <p className="text-[12px] text-[color:var(--hmr-muted)]">
+                Acqua stimata per la tappa: circa {Math.max(0.5, Math.round(water * 2) / 2).toLocaleString("it")} l a persona.
+              </p>
+            ) : null}
+          </div>
+        </InfoButton>
+      </div>
+
+      {arrival ? (
+        <p className={`mt-0.5 text-[11.5px] ${lateArrival ? "font-semibold text-[color:var(--hmr-danger)]" : "text-[color:var(--hmr-muted)]"}`}>
+          Arrivo stimato {arrival.time}
+          {arrival.dayOffset > 0 ? " del giorno dopo" : ""}
+          {lateArrival ? " · dopo il tramonto: parti prima o porta la frontale" : " (soste incluse)"}
+        </p>
+      ) : latestStart && !Number.isNaN(latestStart.getTime()) ? (
+        <p className="mt-0.5 text-[11.5px] text-[color:var(--hmr-muted)]">
+          Per un&apos;ora di luce di margine parti entro le{" "}
+          <b>{latestStart.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}</b>.
+        </p>
+      ) : null}
+
+      {stagePoints.length > 1 ? (
+        <div role="group" aria-label="Punto della tappa" className="mt-1.5 flex flex-wrap gap-1">
+          {stagePoints.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={p.id === sel?.id}
+              onClick={() => setSelId(p.id)}
+              className="ui-chip !min-h-8 !px-2.5 !text-[11.5px]"
+            >
+              {p.label}
+              {p.model_elevation_m != null ? ` · ${p.model_elevation_m} m` : ""}
+            </button>
+          ))}
+        </div>
+      ) : sel ? (
+        <p className="mt-1 text-[11.5px] font-medium">
+          {sel.label}
+          {sel.model_elevation_m != null ? <span className="font-normal text-[color:var(--hmr-muted)]"> · {sel.model_elevation_m} m</span> : null}
+        </p>
+      ) : null}
+
+      {agreement && selWindow ? (
+        <p
+          className={`mt-1 text-[10.5px] font-medium ${agreement === "high" ? "text-[color:var(--hmr-safe)]" : agreement === "medium" ? "text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-danger)]"}`}
+        >
+          {MODEL_AGREEMENT_LABELS[agreement]} (±{((selWindow.spread_t_c ?? 0) / 2).toFixed(1)} °C, {selWindow.models_n} modelli)
+        </p>
+      ) : null}
+
+      <div className="mt-1.5">
+        <WeatherCharts
+          key={sel?.id}
+          hours={chartHours}
+          spans={spans}
+          context={`${sel?.label ?? "punto"}, ${dayLabel}`}
+          altitudes={[
+            ...(sel?.ele != null ? [{ ele: sel.ele, label: sel.label }] : []),
+            ...(s.max_ele_m != null ? [{ ele: s.max_ele_m, label: "Quota max" }] : []),
+          ]}
+        />
+      </div>
+
+      {worst ? (
+        <p className={`mt-1.5 rounded-md border px-2 py-1 text-[11px] ${HAZARD_TONE[worst.level]}`}>
+          <b>{worst.label}</b>
+          {allHazards.length > 1 ? ` e altri ${allHazards.length - 1} avvisi (vedi dati in tabella)` : ` · ${worst.detail}`}
+        </p>
+      ) : null}
+      {night ? (
+        <p className="mt-1 text-[11.5px] text-[color:var(--hmr-muted)]">
+          Notte{s.overnight_name ? ` a ${s.overnight_name}` : ""}: minima <b>{Math.round(night.t_low_c as number)} °C</b> · sacco comfort ≤{" "}
+          <b>{night.bag_comfort_c} °C</b>
+        </p>
+      ) : s.overnight ? (
+        <p className="mt-1 text-[11.5px] text-[color:var(--hmr-faint)]">Notte fuori dall&apos;orizzonte delle previsioni.</p>
+      ) : null}
+    </section>
+  );
+}
+
 /**
- * Meteo di precisione per tappa: temperatura e umidità alla quota reale di partenza,
- * punto più alto e pernotti, con confronto tra modelli, stress termico, luce e acqua.
+ * Meteo di precisione per tappa: grafici orari (temperatura, pioggia, neve, vento, zero termico, nubi)
+ * alla quota reale di partenza, punto più alto e pernotti; numeri e note nel popup.
  */
 export default function V2PrecisionForecast({ activity, date, startTime = null, profile, overnights }: Props) {
   const [data, setData] = useState<PlanForecast | null>(null);
@@ -218,7 +396,6 @@ export default function V2PrecisionForecast({ activity, date, startTime = null, 
   if (!data) return null;
   if (data.status === "out_of_range") return <p className="text-xs text-[color:var(--hmr-muted)]">{data.message}</p>;
 
-  const byId = new Map(data.points.map((p) => [p.id, p]));
   const shifted = date != null && date !== data.start_date;
   const models = data.points[0]?.models ?? [];
 
@@ -231,95 +408,21 @@ export default function V2PrecisionForecast({ activity, date, startTime = null, 
       ) : null}
       {data.message ? <p className="text-[11px] text-[color:var(--hmr-warn)]">{data.message}</p> : null}
 
-      {stages.map((s) => {
-        const day = addDaysIso(data.start_date, s.day - 1);
-        const light = data.daylight.find((d) => d.date === day);
-        const stagePoints = data.points.filter((p) => p.day === s.day && (p.kind !== "start" || s.day === 1));
-        const windows = stagePoints.map((p) => ({ p, w: summarizeWindow(hoursInDay(p.hourly, day, DAY_FROM_H, DAY_TO_H)) }));
-        const camp = s.overnight ? byId.get(`end-${s.day}`) : undefined;
-        const night = camp ? summarizeNight(camp.hourly, day, addDaysIso(day, 1), s.overnight_exposed) : null;
+      {stages.map((s) => (
+        <StageCard key={s.day} stage={s} data={data} startTime={startTime} />
+      ))}
 
-        const totalMin = Math.round(s.duration_min * PAUSE_FACTOR);
-        const arrival = startTime ? addMinutesToTime(startTime, totalMin) : null;
-        const sunsetLocal = light ? localTime(light.sunset) : null;
-        const lateArrival = arrival && sunsetLocal && sunsetLocal !== "—" ? arrival.dayOffset > 0 || arrival.time > sunsetLocal : false;
-        const latestStart =
-          !startTime && light?.sunset ? new Date(new Date(light.sunset).getTime() - (totalMin + 60) * 60_000) : null;
-
-        let tMax: number | null = null;
-        let rhAtMax: number | null = null;
-        for (const { w } of windows) {
-          if (w?.temp_max_c != null && (tMax == null || w.temp_max_c > tMax)) {
-            tMax = w.temp_max_c;
-            rhAtMax = w.humidity_min_pct;
-          }
-        }
-        const water = tMax != null ? waterLitersPerHour(tMax, rhAtMax, s.max_ele_m) * (s.duration_min / 60) : null;
-
-        return (
-          <section key={s.day} className="rounded-lg border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-elev)]/40 px-2.5 py-2">
-            <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">
-              {stageDayLabel(data.start_date, s.day)}
-            </p>
-            <p className="text-[11.5px] tabular-nums text-[color:var(--hmr-muted)]">
-              {s.length_km.toFixed(1)} km · +{s.gain_m} m · {formatDuration(s.duration_min)} in movimento
-              {light?.sunrise && light.sunset ? ` · luce ${localTime(light.sunrise)}–${sunsetLocal}` : ""}
-            </p>
-            {arrival ? (
-              <p className={`text-[11.5px] ${lateArrival ? "font-semibold text-[color:var(--hmr-danger)]" : "text-[color:var(--hmr-muted)]"}`}>
-                Arrivo stimato {arrival.time}
-                {arrival.dayOffset > 0 ? " del giorno dopo" : ""} (soste incluse)
-                {lateArrival ? " · dopo il tramonto: frontale e margine ridotto, valuta di partire prima" : ""}
-              </p>
-            ) : latestStart && !Number.isNaN(latestStart.getTime()) ? (
-              <p className="text-[11.5px] text-[color:var(--hmr-muted)]">
-                Per arrivare con un&apos;ora di luce di margine parti entro le{" "}
-                <b>{latestStart.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}</b>.
-              </p>
-            ) : null}
-
-            <div className="mt-1">
-              {windows.map(({ p, w }) => (
-                <PointRow key={p.id} point={p} w={w} />
-              ))}
-            </div>
-
-            {night ? (
-              <div className="mt-1 rounded-md bg-[color:var(--hmr-bg)]/50 px-2 py-1.5">
-                <p className="text-[12px] font-semibold">
-                  Notte{s.overnight_name ? ` a ${s.overnight_name}` : ""}: minima <b>{Math.round(night.t_low_c as number)} °C</b>
-                  {night.wind_chill_min_c != null && night.wind_chill_min_c < (night.t_low_c as number) - 1
-                    ? ` · percepita ${Math.round(night.wind_chill_min_c)} °C`
-                    : ""}
-                </p>
-                <p className="text-[11.5px] text-[color:var(--hmr-muted)]">
-                  Umidità fino a {night.humidity_max_pct != null ? `${Math.round(night.humidity_max_pct)} %` : "—"}
-                  {night.humidity_max_pct != null && night.humidity_max_pct >= 90 ? " (condensa: proteggi piumino e sacco)" : ""}
-                  {night.gust_max_kmh != null ? ` · raffiche ${Math.round(night.gust_max_kmh)} km/h` : ""}
-                  {" "}· sacco a pelo con comfort ≤ <b>{night.bag_comfort_c} °C</b>
-                  {s.overnight_exposed ? " (notte esposta al vento)" : ""}
-                </p>
-                <Hazards hazards={night.hazards} />
-              </div>
-            ) : s.overnight ? (
-              <p className="mt-1 text-[11.5px] text-[color:var(--hmr-faint)]">Notte fuori dall&apos;orizzonte delle previsioni.</p>
-            ) : null}
-
-            {water != null ? (
-              <p className="mt-1 text-[11px] text-[color:var(--hmr-faint)]">
-                Acqua stimata per la tappa: circa {Math.max(0.5, Math.round(water * 2) / 2).toLocaleString("it")} l a persona.
-              </p>
-            ) : null}
-          </section>
-        );
-      })}
-
-      <p className="text-[10px] text-[color:var(--hmr-faint)]">
-        Open-Meteo, valori riportati alla quota del punto · ore {DAY_FROM_H}–{DAY_TO_H} per il giorno, 20–8 per la notte
-        {models.length ? ` · modelli a confronto: ${models.map((m) => m.label).join(", ")}` : ""}. Percepita con le raffiche (wind
-        chill JAG/TI), bulbo umido Stull. Stime da modello, non misure: in quota il vento reale su creste e colli può essere molto
-        più forte.
-      </p>
+      <div className="flex items-center justify-between gap-2 text-[10px] text-[color:var(--hmr-faint)]">
+        <span>Open-Meteo · stime da modello, non misure</span>
+        <InfoButton label="Fonti e limiti" icon="info" title="Fonti e limiti del meteo">
+          <p className="text-[12.5px] leading-snug text-[color:var(--hmr-muted)]">
+            Open-Meteo, valori riportati alla quota del punto · ore {DAY_FROM_H}–{DAY_TO_H} per il giorno, 20–8 per la notte
+            {models.length ? ` · modelli a confronto: ${models.map((m) => m.label).join(", ")}` : ""}. Percepita con le raffiche (wind
+            chill JAG/TI), bulbo umido Stull. Stime da modello, non misure: in quota il vento reale su creste e colli può essere molto
+            più forte.
+          </p>
+        </InfoButton>
+      </div>
     </div>
   );
 }

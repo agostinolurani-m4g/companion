@@ -8,6 +8,7 @@ import V2RouteAccess from "@/components/v2/V2RouteAccess";
 import V2SnowStations from "@/components/v2/V2SnowStations";
 import V2AvalancheIncidents from "@/components/v2/V2AvalancheIncidents";
 import V2Webcams from "@/components/v2/V2Webcams";
+import { InfoButton } from "@/components/v2/ui/InfoSheet";
 import V2MountainWeather from "@/components/v2/V2MountainWeather";
 
 type Props = {
@@ -102,31 +103,18 @@ export default function V2SkiRouteBanner({
             </div>
           ) : null}
           {text ? (
-            <p className="mt-1.5 line-clamp-3 whitespace-pre-line text-[11px] text-[color:var(--hmr-muted)]" title={text.text}>
+            <p className="mt-1.5 line-clamp-2 whitespace-pre-line text-[11px] text-[color:var(--hmr-muted)]" title={text.text}>
               {text.text}
               {text.lang && text.lang !== "it" ? <span className="ml-1 uppercase">({text.lang})</span> : null}
             </p>
           ) : null}
           {avalancheNote?.text ? (
             <p
-              className={`mt-1 text-[10px] ${avalancheNote.status === "match" ? "text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-muted)]"}`}
+              title={avalancheNote.text}
+              className={`mt-1 line-clamp-1 text-[10px] ${avalancheNote.status === "match" ? "text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-muted)]"}`}
             >
               {avalancheNote.text}
             </p>
-          ) : null}
-          {c2cRouteId ? <V2RouteAccess c2cRouteId={c2cRouteId} /> : null}
-          {c2cRouteId || start ? (
-            // Sezioni dati (meteo, uscite, neve, webcam, incidenti): scorrono qui dentro per non coprire la mappa.
-            <div className="max-h-[45vh] overflow-y-auto overscroll-contain">
-              {start ? <V2MountainWeather lat={start.lat} lng={start.lng} /> : null}
-              {c2cRouteId ? <V2RouteOutings c2cRouteId={c2cRouteId} /> : null}
-              {start ? <V2SnowStations lat={start.lat} lng={start.lng} refElevationM={start.ele ?? null} /> : null}
-              {start ? <V2Webcams lat={start.lat} lng={start.lng} /> : null}
-              {start ? <V2AvalancheIncidents lat={start.lat} lng={start.lng} radiusKm={8} /> : null}
-            </div>
-          ) : null}
-          {generated ? (
-            <p className="mt-0.5 text-[10px] italic text-[color:var(--hmr-muted)]">Testo generato automaticamente dai dati del percorso.</p>
           ) : null}
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {source ? (
@@ -135,15 +123,53 @@ export default function V2SkiRouteBanner({
                 {license ? ` · ${license}` : null}
               </span>
             ) : null}
-            {sourceUrl ? (
-              <a
-                href={sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[10px] text-[color:var(--hmr-accent-2)] underline"
+            {c2cRouteId || start || text || avalancheNote?.text || sourceUrl ? (
+              <InfoButton
+                label="Dettagli"
+                title={name}
+                subtitle={source ? `${SOURCE_LABELS[source] ?? source}${license ? ` · ${license}` : ""}` : undefined}
+                className="ui-chip !min-h-8 !px-2.5 !text-[11px]"
+                wide
               >
-                Fonte
-              </a>
+                <div className="space-y-3">
+                  {text ? (
+                    <div>
+                      <p className="whitespace-pre-line text-[13px]">
+                        {text.text}
+                        {text.lang && text.lang !== "it" ? <span className="ml-1 uppercase">({text.lang})</span> : null}
+                      </p>
+                      {generated ? (
+                        <p className="mt-0.5 text-[11px] italic text-[color:var(--hmr-muted)]">Testo generato automaticamente dai dati del percorso.</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {avalancheNote?.text ? (
+                    <p className={`text-[12.5px] ${avalancheNote.status === "match" ? "font-medium text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-muted)]"}`}>
+                      {avalancheNote.text}
+                    </p>
+                  ) : null}
+                  {source || sourceUrl ? (
+                    <p className="text-[12px] text-[color:var(--hmr-muted)]">
+                      Fonte: {source ? (SOURCE_LABELS[source] ?? source) : "—"}
+                      {license ? ` · licenza ${license}` : ""}
+                      {sourceUrl ? (
+                        <>
+                          {" · "}
+                          <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="text-[color:var(--hmr-accent-2)] underline">
+                            apri la fonte
+                          </a>
+                        </>
+                      ) : null}
+                    </p>
+                  ) : null}
+                  {c2cRouteId ? <V2RouteAccess c2cRouteId={c2cRouteId} /> : null}
+                  {start ? <V2MountainWeather lat={start.lat} lng={start.lng} /> : null}
+                  {c2cRouteId ? <V2RouteOutings c2cRouteId={c2cRouteId} /> : null}
+                  {start ? <V2SnowStations lat={start.lat} lng={start.lng} refElevationM={start.ele ?? null} /> : null}
+                  {start ? <V2Webcams lat={start.lat} lng={start.lng} /> : null}
+                  {start ? <V2AvalancheIncidents lat={start.lat} lng={start.lng} radiusKm={8} /> : null}
+                </div>
+              </InfoButton>
             ) : null}
             <span className="inline-flex items-center gap-2 text-[10px] text-[color:var(--hmr-muted)]">
               <span className="inline-flex items-center gap-1">
