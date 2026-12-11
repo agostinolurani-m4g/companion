@@ -6,6 +6,7 @@ import { fetchSwissObservations } from "@/lib/snow-stations/providers/meteoswiss
 import { fetchTrentinoObservations } from "@/lib/snow-stations/providers/meteotrentino";
 import { fetchSlfObservations } from "@/lib/snow-stations/providers/slf";
 import type { SnowObservation } from "@/lib/snow-stations/providers/shared";
+import { installDailySink } from "@/lib/snow-stations/daily";
 import { migrateSnowStations, stationsNear, upsertSnowObservations } from "@/lib/snow-stations/store";
 import {
   SNOW_PROVIDERS,
@@ -43,6 +44,7 @@ export async function nearestStations(
   const db = getDb();
   if (!migrated) {
     migrateSnowStations(db);
+    installDailySink(db); // ogni serie scaricata alimenta anche lo storico giornaliero
     migrated = true;
   }
   const now = Date.now();

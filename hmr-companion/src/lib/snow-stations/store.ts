@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { haversineKm, type SnowProviderId, type SnowStationDto } from "@/lib/snow-stations/types";
+import { migrateSnowDaily } from "@/lib/snow-stations/daily";
 import { stationId, type SnowObservation, type StationMeta } from "@/lib/snow-stations/providers/shared";
 
 /**
@@ -35,6 +36,8 @@ export function migrateSnowStations(db: Database.Database): void {
       PRIMARY KEY (station_id, observed_at)
     );
   `);
+  // storico giornaliero a lungo termine (mai cancellato): le letture sopra si potano a 7 giorni
+  migrateSnowDaily(db);
 }
 
 const HISTORY_MS = 7 * 86_400_000;

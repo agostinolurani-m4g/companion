@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import V2StationHistory from "@/components/v2/V2StationHistory";
+import { InfoButton } from "@/components/v2/ui/InfoSheet";
 import {
   fmtAge,
   fmtCm,
@@ -54,6 +56,17 @@ function StationItem({ s, refElevationM }: { s: SnowStationDto; refElevationM: n
           <Metric label="T" value={fmtTemp(s.ta_c)} />
         </div>
       )}
+      <div className="mt-1">
+        <InfoButton
+          label="Storico e previsione"
+          title={s.name}
+          subtitle={`${s.provider === "slf" ? "SLF IMIS" : s.provider} · storico di stagione, pericolo valanghe e previsione sperimentale`}
+          wide
+          className="ui-chip !min-h-9 !text-[11px]"
+        >
+          <V2StationHistory stationId={s.id} />
+        </InfoButton>
+      </div>
       {s.observed_at != null ? (
         <p
           className={`mt-0.5 text-[10px] ${stale ? "font-medium text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-faint)]"}`}
