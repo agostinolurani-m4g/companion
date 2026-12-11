@@ -1,5 +1,8 @@
 import { lineLengthKm } from "@/lib/osrm-route";
 import type { RouteColoredSegment } from "@/lib/ors-route-tech";
+import { SLOPE_COLOR_CLASSES } from "@/lib/slope/classes";
+import { classifySamples, findSteepSections, type SectionOptions, type SlopeSample, type SteepSection } from "@/lib/slope/track-slope";
+import type { TerrainPoint } from "@/lib/ski-terrain";
 
 /** Distanza massima tra due tappe cliccate (km). */
 export const SKI_MAX_WAYPOINT_GAP_KM = 1;
@@ -94,7 +97,7 @@ export function gradesAlongProfile(
   return out;
 }
 
-/** Tratti con pendenza eccessiva (aggregati su campioni consecutivi). */
+/** @deprecated Pendenza lungo la traccia, non del terreno: usare `steepSectionsOfPoints`. */
 export function findSteepSegments(
   distanceKm: number[],
   elevationM: number[],
@@ -174,7 +177,7 @@ const STEEP_COLORS = {
   alert: "#dc2626",
 } as const;
 
-/** Segmenti mappa: colore base + evidenza tratti ripidi. */
+/** @deprecated Colora per pendenza lungo la traccia: usare `buildSlopeColoredSegments`. */
 export function buildTrackColoredSegments(
   coords: [number, number][],
   distanceKm: number[],
@@ -224,4 +227,52 @@ export function buildTrackColoredSegments(
     });
   }
   return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Pendenza del TERRENO (linea di caduta) dai punti di analisi          */
+/* ------------------------------------------------------------------ */
+
+/** Punti di analisi del terreno come campioni di pendenza (per tratti e colori). */
+export function pointsToSamples(points: TerrainPoint[]): SlopeSample[] {
+  return points.map((p) => ({
+    km: p.km,
+    lng: p.lng,
+    lat: p.lat,
+    ele: p.ele,
+    slope: p.slopeLine ?? p.slope,
+    slopeMax: p.slope,
+    aspectDeg: p.aspectDeg ?? null,
+    maxLng: p.maxAt?.lng ?? p.lng,
+    maxLat: p.maxAt?.lat ?? p.lat,
+  }));
+}
+
+/** Tratti ≥ 30° (min 12 m, buchi < 10 m uniti) con pendenza del terreno in gradi. */
+export function steepSectionsOfPoints(points: TerrainPoint[], opts?: SectionOptions): SteepSection[] {
+  return findSteepSections(pointsToSamples(points), opts);
+}
+
+/**
+ * Traccia colorata per classe di pendenza del terreno (30/35/40/45°); sotto i 30° colore base.
+ * Le classi passano il filtro di lunghezza minima: niente scintillio da rumore del DEM.
+ */
+export function buildSlopeColoredSegments(points: TerrainPoint[], baseColor: string): RouteColoredSegment[] {
+  if (points.length < 2) return [];
+  const cls = classifySamples(pointsToSamples(points));
+  const colorOf = (k: number) => (k === 0 ? baseColor : SLOPE_COLOR_CLASSES[k].color);
+  const out: RouteColoredSegment[] = [];
+  let a = 0;
+  for (let i = 1; i <= points.length; i++) {
+    if (i < points.length && cls[i] === cls[a]) continue;
+    // il segmento arriva al punto successivo: linea continua
+    const end = Math.min(points.length - 1, i);
+    out.push({
+      coordinates: points.slice(a, end + 1).map((p) => [p.lng, p.lat] as [number, number]),
+      color: colorOf(cls[a]),
+      surface: "unknown",
+    });
+    a = i;
+  }
+  return out.filter((s) => s.coordinates.length >= 2);
 }

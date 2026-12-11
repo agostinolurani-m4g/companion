@@ -18,16 +18,17 @@
  */
 
 import type { Aspect } from "@/lib/avalanche-caaml";
+import { SLOPE_COLOR_CLASSES } from "@/lib/slope/classes";
+import { analyzeSlopeAlongTrack, aspectOf, type AnalyzeOptions, type SlopeField } from "@/lib/slope/track-slope";
 
 export type Sampler = (lng: number, lat: number) => number | null;
 
-export const SLOPE_CLASSES = [
-  { max: 25, label: "< 25°", color: "#94a3b8" },
-  { max: 30, label: "25–30°", color: "#facc15" },
-  { max: 35, label: "30–35°", color: "#fb923c" },
-  { max: 40, label: "35–40°", color: "#ef4444" },
-  { max: 90, label: "> 40°", color: "#a21caf" },
-] as const;
+/** Classi di pendenza (stesse soglie e colori dell'overlay mappa: 30/35/40/45°). */
+export const SLOPE_CLASSES = SLOPE_COLOR_CLASSES.map((c, i, all) => ({
+  max: i + 1 < all.length ? all[i + 1].min : 90,
+  label: c.label,
+  color: c.color,
+}));
 
 export const ASPECT_ORDER: Aspect[] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 export const ASPECT_IT: Record<Aspect, string> = { N: "N", NE: "NE", E: "E", SE: "SE", S: "S", SW: "SO", W: "O", NW: "NO" };
@@ -37,9 +38,15 @@ export type TerrainPoint = {
   lat: number;
   km: number;
   ele: number | null;
-  /** Pendenza massima del versante nell'intorno (gradi). */
+  /** Pendenza del TERRENO (linea di caduta, gradi): massimo nel corridoio laterale. */
   slope: number | null;
   aspect: Aspect | null;
+  /** Pendenza del terreno esattamente sulla linea disegnata (gradi). */
+  slopeLine?: number | null;
+  /** Esposizione in gradi (azimut di discesa). */
+  aspectDeg?: number | null;
+  /** Punto del massimo nel corridoio. */
+  maxAt?: { lng: number; lat: number } | null;
   /** Area del pendio ≥ 30° collegato al punto (m²), solo dove il versante è ripido. */
   steepArea?: number | null;
   /** Forma del terreno nel punto. */
@@ -268,6 +275,72 @@ export function analyzeTrack(sample: Sampler, coords: [number, number][], step =
       above: aboveTerrainAt(sample, p.lng, p.lat, { slopeAt }),
     };
   });
+}
+
+/** Passo delle analisi di contesto (area, forma, terreno a monte): costose, bastano 30 m. */
+export const CONTEXT_STEP_M = 30;
+
+/**
+ * Analisi ad alta risoluzione: pendenza del terreno (gradiente del DEM, non della traccia) ogni
+ * ~5 m con massimo nel corridoio laterale; area/forma/monte ogni 30 m e riportate sui campioni vicini.
+ */
+export function analyzeTrackHires(
+  field: SlopeField,
+  coords: [number, number][],
+  opts: AnalyzeOptions & { contextStepM?: number } = {},
+): TerrainPoint[] {
+  const samples = analyzeSlopeAlongTrack(field, coords, opts);
+  if (!samples.length) return [];
+  const stepM = samples.length > 1 ? (samples[1].km - samples[0].km) * 1000 : 5;
+  const k = Math.max(1, Math.round((opts.contextStepM ?? CONTEXT_STEP_M) / stepM));
+  const sample: Sampler = (x, y) => field.elevAt(x, y);
+  const slopeAt = cachedSlopeFn((x, y) => field.slopeAspectAt(x, y)?.slope ?? null);
+  const nCtx = Math.ceil((samples.length - 1) / k) + 1;
+  const ctx = new Array<{ steepArea: number | null; shape: TerrainShape | null; above: AboveTerrain | null }>(nCtx);
+  for (let c = 0; c < nCtx; c++) {
+    const i = Math.min(samples.length - 1, c * k);
+    const p = samples[i];
+    let local: number | null = null;
+    for (let j = Math.max(0, i - k); j <= Math.min(samples.length - 1, i + k); j++) {
+      const v = samples[j].slopeMax;
+      if (v != null && (local == null || v > local)) local = v;
+    }
+    const steep = local != null && local >= RELEASE_SLOPE - 2;
+    ctx[c] = {
+      steepArea: steep ? steepAreaAt(slopeAt, p.lng, p.lat) : null,
+      shape: shapeAt(sample, p.lng, p.lat),
+      above: aboveTerrainAt(sample, p.lng, p.lat, { slopeAt }),
+    };
+  }
+  return samples.map((p, i) => {
+    const c = ctx[Math.min(nCtx - 1, Math.round(i / k))];
+    return {
+      lng: p.lng,
+      lat: p.lat,
+      km: p.km,
+      ele: p.ele,
+      slope: p.slopeMax,
+      slopeLine: p.slope,
+      aspect: p.aspectDeg == null ? null : aspectOf(p.aspectDeg),
+      aspectDeg: p.aspectDeg,
+      maxAt: p.slopeMax == null ? null : { lng: p.maxLng, lat: p.maxLat },
+      steepArea: c.steepArea,
+      shape: c.shape,
+      above: c.above,
+    };
+  });
+}
+
+/** Pendenza con cache su griglia di ~1 m (i calcoli di contesto rileggono gli stessi punti). */
+function cachedSlopeFn(fn: (lng: number, lat: number) => number | null) {
+  const cache = new Map<string, number | null>();
+  return (lng: number, lat: number): number | null => {
+    const key = `${lng.toFixed(5)},${lat.toFixed(5)}`;
+    if (cache.has(key)) return cache.get(key)!;
+    const v = fn(lng, lat);
+    cache.set(key, v);
+    return v;
+  };
 }
 
 export type TerrainSummary = {
