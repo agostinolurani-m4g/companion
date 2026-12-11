@@ -7,6 +7,8 @@ import { formatDuration } from "@/lib/route-time";
 import type { UserRouteActivity } from "@/lib/sports";
 import type { PlannedStop, SupplyCandidate, SupplyCategory, SupplyGap } from "@/lib/supply-types";
 import { useSupplyPlan } from "@/lib/use-supply-plan";
+import { filterSupplyStops, pickInlineStops, SUPPLY_INLINE_MAX } from "@/lib/supply-select";
+import { InfoButton } from "@/components/v2/ui/InfoSheet";
 
 type Props = {
   routeCoords: [number, number][] | null;
@@ -34,7 +36,7 @@ const FILTERS: { id: SupplyCategory; label: string }[] = [
 ];
 
 const COMPACT_ROWS = 8;
-const MAX_ROWS = 60;
+const PAGE_SIZE = 50;
 
 const km1 = (n: number) => (Math.round(n * 10) / 10).toString().replace(".", ",");
 const kmRound = (n: number) => Math.round(n).toString();
@@ -189,7 +191,8 @@ export default function V2SupplyPlan({
 }: Props) {
   const [pace, setPace] = useState<(typeof PACES)[number]["id"]>("mid");
   const [cats, setCats] = useState<Set<SupplyCategory>>(() => new Set<SupplyCategory>(["water", "food"]));
-  const [showAll, setShowAll] = useState(false);
+  const [query, setQuery] = useState("");
+  const [pageCount, setPageCount] = useState(1);
   /** Mostra anche i punti che richiedono una deviazione (di base solo quelli sul percorso). */
   const [detours, setDetours] = useState(false);
   const paceFactor = PACES.find((p) => p.id === pace)?.factor ?? 1;
@@ -207,8 +210,12 @@ export default function V2SupplyPlan({
   const inCats = useMemo(() => (plan ? plan.stops.filter((s) => cats.has(s.candidate.category)) : []), [plan, cats]);
   const detourCount = useMemo(() => inCats.filter((s) => !s.onRoute).length, [inCats]);
   const filtered = useMemo(() => (detours ? inCats : inCats.filter((s) => s.onRoute)), [inCats, detours]);
-  const limit = compact ? COMPACT_ROWS : showAll ? Infinity : MAX_ROWS;
-  const visible = filtered.slice(0, limit);
+  /** In linea solo il sottoinsieme utile (per fascia/categoria); tutto il resto sta nel popup. */
+  const visible = useMemo(
+    () => (plan ? pickInlineStops(filtered, plan.gaps, { max: compact ? COMPACT_ROWS : SUPPLY_INLINE_MAX }) : []),
+    [plan, filtered, compact],
+  );
+  const searched = useMemo(() => filterSupplyStops(filtered, { cats, detours: true, query }), [filtered, cats, query]);
   const multiDay = !!plan && plan.stops.some((s) => s.day > 1);
 
   const toggleCat = (c: SupplyCategory) =>
@@ -308,16 +315,16 @@ export default function V2SupplyPlan({
         ) : null}
         {visible.length ? (
           <ul>
-            {visible.map((s, i) => {
-              const newDay = multiDay && (i === 0 || visible[i - 1].day !== s.day);
+            {visible.map((st, i) => {
+              const newDay = multiDay && (i === 0 || visible[i - 1].day !== st.day);
               return (
-                <Fragment key={`${s.candidate.category}-${s.candidate.id}`}>
+                <Fragment key={`${st.candidate.category}-${st.candidate.id}`}>
                   {newDay ? (
                     <li className="ui-eyebrow mb-0.5 mt-2 list-none" aria-hidden>
-                      Giorno {s.day}
+                      Giorno {st.day}
                     </li>
                   ) : null}
-                  <StopRow s={s} multiDay={multiDay} onFocus={onFocus} onAddStop={onAddStop} />
+                  <StopRow s={st} multiDay={multiDay} onFocus={onFocus} onAddStop={onAddStop} />
                 </Fragment>
               );
             })}
@@ -329,10 +336,75 @@ export default function V2SupplyPlan({
               : "Nessun punto trovato con questi filtri lungo la traccia."}
           </p>
         )}
-        {!compact && filtered.length > MAX_ROWS ? (
-          <button type="button" className="ui-btn ui-btn-sm mt-2 !min-h-[40px]" onClick={() => setShowAll((v) => !v)}>
-            {showAll ? "Mostra meno" : `Mostra tutti (${filtered.length})`}
-          </button>
+        {filtered.length > visible.length ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="text-[11.5px] text-[color:var(--hmr-muted)]">
+              Ne mostro {visible.length} su {filtered.length}: i più utili ogni ~10 km.
+            </span>
+            <InfoButton
+              label={`Vedi tutti (${filtered.length})`}
+              title="Tutti i punti lungo il percorso"
+              subtitle={`${filtered.length} punti con i filtri attuali`}
+              icon="search"
+              wide
+            >
+              <div className="space-y-2">
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setPageCount(1);
+                  }}
+                  placeholder="Cerca per nome o tipo"
+                  className="ui-input w-full"
+                  aria-label="Cerca punti"
+                />
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtra">
+                  {FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      aria-pressed={cats.has(f.id)}
+                      onClick={() => {
+                        toggleCat(f.id);
+                        setPageCount(1);
+                      }}
+                      className={`ui-chip !min-h-[40px] !text-[12px] ${cats.has(f.id) ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                  {detourCount > 0 ? (
+                    <button
+                      type="button"
+                      aria-pressed={detours}
+                      onClick={() => {
+                        setDetours((v) => !v);
+                        setPageCount(1);
+                      }}
+                      className={`ui-chip !min-h-[40px] !text-[12px] ${detours ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
+                    >
+                      Con deviazione ({detourCount})
+                    </button>
+                  ) : null}
+                </div>
+                <p className="text-[11.5px] text-[color:var(--hmr-muted)]">
+                  {searched.length} risultati{searched.length > pageCount * PAGE_SIZE ? `, ne mostro ${pageCount * PAGE_SIZE}` : ""}
+                </p>
+                <ul>
+                  {searched.slice(0, pageCount * PAGE_SIZE).map((st) => (
+                    <StopRow key={`${st.candidate.category}-${st.candidate.id}`} s={st} multiDay={multiDay} onFocus={onFocus} onAddStop={onAddStop} />
+                  ))}
+                </ul>
+                {searched.length > pageCount * PAGE_SIZE ? (
+                  <button type="button" className="ui-btn ui-btn-sm !min-h-[40px]" onClick={() => setPageCount((n) => n + 1)}>
+                    Mostra altri {PAGE_SIZE}
+                  </button>
+                ) : null}
+              </div>
+            </InfoButton>
+          </div>
         ) : null}
       </section>
 

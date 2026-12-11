@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import V2PlanMap from "@/components/v2/V2PlanMap";
+import { InfoButton } from "@/components/v2/ui/InfoSheet";
 import V2KudosBar from "@/components/v2/V2KudosBar";
 import V2ReportButton from "@/components/v2/V2ReportButton";
 import V2CertBadge from "@/components/v2/V2CertBadge";
@@ -53,6 +54,8 @@ type RouteInfo = {
 type Props = { outingId: string };
 
 /** Tutte le linee del GeoJSON (Feature, FeatureCollection salita/discesa…) concatenate. */
+const PLAN_INLINE_STOPS = 5;
+
 function lineCoords(g: unknown): [number, number][] {
   const out: [number, number][] = [];
   const visit = (v: unknown) => {
@@ -135,6 +138,8 @@ export default function V2OutingDetail({ outingId }: Props) {
   const [route, setRoute] = useState<RouteInfo | null>(null);
   const [canEdit, setCanEdit] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  /** Vista 3D: opt-in (pesante), spenta di base. */
+  const [view3d, setView3d] = useState(false);
   const [canAddPhotos, setCanAddPhotos] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
@@ -418,7 +423,7 @@ export default function V2OutingDetail({ outingId }: Props) {
           <h2 className="ui-eyebrow mb-2">Piano</h2>
           {outing.stops.length ? (
             <ol className="space-y-1">
-              {outing.stops.map((s, i) => {
+              {outing.stops.slice(0, PLAN_INLINE_STOPS).map((s, i) => {
                 const meta = OUTING_STOP_KIND_META[s.kind];
                 const label = s.role === "start" ? "Partenza" : s.role === "end" ? "Arrivo" : meta.label;
                 return (
@@ -445,8 +450,37 @@ export default function V2OutingDetail({ outingId }: Props) {
           ) : (
             <p className="text-[12.5px] text-[color:var(--hmr-muted)]">Nessuna sosta pianificata.</p>
           )}
+          {outing.stops.length > PLAN_INLINE_STOPS ? (
+            <div className="mt-1">
+              <InfoButton label={`Tutte le ${outing.stops.length} soste`} title="Piano della gita" icon="route">
+                <ol className="space-y-1.5">
+                  {outing.stops.map((s, i) => {
+                    const meta = OUTING_STOP_KIND_META[s.kind];
+                    const label = s.role === "start" ? "Partenza" : s.role === "end" ? "Arrivo" : meta.label;
+                    return (
+                      <li key={i} className="flex gap-3">
+                        <span className="w-11 shrink-0 text-right text-[12px] font-bold tabular-nums text-[color:var(--hmr-accent)]">
+                          {s.role === "start" ? "0" : s.along_km != null ? s.along_km.toFixed(1) : "—"} km
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] font-semibold">{s.name || label}</span>
+                          <span className="block text-[11.5px] text-[color:var(--hmr-faint)]">
+                            {s.overnight ? "Notte · " : ""}
+                            {s.name ? label : ""}
+                            {s.note ? `${s.name ? " · " : ""}${s.note}` : ""}
+                          </span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </InfoButton>
+            </div>
+          ) : null}
           {outing.notes ? (
-            <p className="mt-2 whitespace-pre-line rounded-lg bg-[color:var(--hmr-elev)] p-2.5 text-[12.5px]">{outing.notes}</p>
+            <InfoButton label="Note" title="Note della gita" icon="info" className="ui-chip mt-2 !text-[12px]">
+              <p className="whitespace-pre-line text-[13px]">{outing.notes}</p>
+            </InfoButton>
           ) : null}
         </section>
 
@@ -457,38 +491,39 @@ export default function V2OutingDetail({ outingId }: Props) {
           </section>
         ) : null}
 
-        {outing.status === "planned" && profile.length >= 2 ? (
+        {outing.status === "planned" && (profile.length >= 2 || first) ? (
           <section>
-            <h2 className="ui-eyebrow mb-2">Rifornimenti e vie d&apos;uscita</h2>
-            <V2SupplyPlan
-              routeCoords={coords}
-              profile={profile}
-              activity={activity}
-              startDate={outing.outing_date}
-              startTime={outing.start_time}
-              overnightKms={overnightKms}
-              compact
-            />
-          </section>
-        ) : null}
-
-        {outing.status === "planned" && first ? (
-          <section>
-            <h2 className="ui-eyebrow mb-2">Condizioni previste</h2>
-            <V2ConditionsPanel lat={first[1]} lng={first[0]} activity={activity} compact />
-          </section>
-        ) : null}
-
-        {outing.status === "planned" && profile.length >= 2 ? (
-          <section>
-            <h2 className="ui-eyebrow mb-2">Meteo di precisione per tappa</h2>
-            <V2PrecisionForecast
-              activity={activity}
-              date={outing.outing_date}
-              startTime={outing.start_time}
-              profile={profile}
-              overnights={overnights}
-            />
+            <h2 className="ui-eyebrow mb-2">Dettagli</h2>
+            <div className="flex flex-wrap gap-1.5">
+              {profile.length >= 2 ? (
+                <InfoButton label="Rifornimenti e vie d'uscita" title="Rifornimenti e vie d'uscita" icon="route" wide>
+                  <V2SupplyPlan
+                    routeCoords={coords}
+                    profile={profile}
+                    activity={activity}
+                    startDate={outing.outing_date}
+                    startTime={outing.start_time}
+                    overnightKms={overnightKms}
+                  />
+                </InfoButton>
+              ) : null}
+              {first ? (
+                <InfoButton label="Condizioni previste" title="Condizioni previste" icon="snow">
+                  <V2ConditionsPanel lat={first[1]} lng={first[0]} activity={activity} compact />
+                </InfoButton>
+              ) : null}
+              {profile.length >= 2 ? (
+                <InfoButton label="Meteo per tappa" title="Meteo di precisione per tappa" icon="clock" wide>
+                  <V2PrecisionForecast
+                    activity={activity}
+                    date={outing.outing_date}
+                    startTime={outing.start_time}
+                    profile={profile}
+                    overnights={overnights}
+                  />
+                </InfoButton>
+              ) : null}
+            </div>
           </section>
         ) : null}
 
@@ -507,7 +542,20 @@ export default function V2OutingDetail({ outingId }: Props) {
           photosGeoJson={photosGeo}
           onPhotoSelect={(ids, index) => setLightbox({ ids, index })}
           mapSport={activity}
+          terrain3d={view3d}
+          allow3d={false}
         />
+        {coords.length >= 2 ? (
+          <button
+            type="button"
+            onClick={() => setView3d((v) => !v)}
+            aria-pressed={view3d}
+            className={`ui-chip absolute left-2 top-2 z-10 !min-h-[40px] !text-[12px] ${view3d ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
+            title="Vista 3D del terreno (più pesante)"
+          >
+            Vista 3D
+          </button>
+        ) : null}
       </div>
 
       {navOpen && coords.length >= 2 ? (

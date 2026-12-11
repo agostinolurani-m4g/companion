@@ -4,8 +4,9 @@ import { AVALANCHE_LEGEND } from "@/lib/ski-overlays";
 export const EMPTY_FC: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 export { OPEN_DEM_SOURCE_ID } from "@/lib/map/topo-style";
-export const TERRAIN_3D_PITCH = 55;
-export const TERRAIN_EXAGGERATION = 1.35;
+export const TERRAIN_3D_PITCH = 50;
+/** <= 1.3: meno rilievo da rifinire e meno tile ad alto zoom da caricare. */
+export const TERRAIN_EXAGGERATION = 1.25;
 
 export const AVALANCHE_FILL_COLOR: maplibregl.ExpressionSpecification = [
   "case",

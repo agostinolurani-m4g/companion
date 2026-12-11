@@ -63,6 +63,8 @@ export type V2PlanMapProps = {
   avalancheGeoJson?: GeoJSON.FeatureCollection | null;
   avalancheVisible?: boolean;
   avalancheOpacity?: number;
+  /** Livello "Osservazioni neve e valanghe" (stazioni ufficiali + incidenti). */
+  observationsVisible?: boolean;
   showWaypoints?: boolean;
   exploreGeoJson?: GeoJSON.FeatureCollection | null;
   /** Foto geolocalizzate (properties: photoId, url, caption, owner): miniature stile Komoot. */
@@ -81,6 +83,8 @@ export type V2PlanMapProps = {
   onReportSelect?: (reportId: string) => void;
   routeMarkersGeoJson?: GeoJSON.FeatureCollection | null;
   terrain3d?: boolean;
+  /** false: nasconde il toggle 3D (planner scialpinismo: 2D, il 3D e' troppo pesante). Default true. */
+  allow3d?: boolean;
   /** "Cosa c'è qui": azioni di pianificazione sul punto premuto (solo planner). */
   onPointAction?: (action: import("./whats-here/WhatsHere").PointAction, p: { lng: number; lat: number }) => void;
   /** Istanza MapLibre pronta (null allo smontaggio): per componenti che guidano la camera (navigazione). */

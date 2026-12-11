@@ -1,6 +1,6 @@
 import type { Map as MaplibreMap } from "maplibre-gl";
 import { TERRAIN_3D_PITCH, TERRAIN_EXAGGERATION } from "./constants";
-import { applySky, DEM_ATTRIBUTION, DEM_MAXZOOM, DEM_TILE_SIZE, OPEN_DEM_TILES } from "@/lib/map/topo-style";
+import { applySky, DEM_ATTRIBUTION, DEM_TILE_SIZE, OPEN_DEM_TILES } from "@/lib/map/topo-style";
 
 /**
  * Sorgente DEM dedicata al terreno 3D: stesse tile Mapterhorn di ombreggiatura, neve e alberi
@@ -9,6 +9,17 @@ import { applySky, DEM_ATTRIBUTION, DEM_MAXZOOM, DEM_TILE_SIZE, OPEN_DEM_TILES }
  * caricamento e la mappa "3D" rimaneva piatta.
  */
 export const TERRAIN_DEM_SOURCE_ID = "open-terrain-dem-3d";
+
+/**
+ * Leggerezza: la mesh 3D usa tile fino a z11 (la sorgente di ombreggiatura/neve resta a z12).
+ * Oltre z11 MapLibre fa overzoom delle tile esistenti: meno richieste e meno memoria, la
+ * differenza di dettaglio sulla mesh non si nota con esagerazione <= 1.3.
+ */
+const TERRAIN_MESH_MAXZOOM = 11;
+/** Con il 3D acceso limitiamo i pixel renderizzati (schermi retina = 4x fragment shader). */
+const TERRAIN_MAX_PIXEL_RATIO = 1.5;
+const basePixelRatio = new WeakMap<MaplibreMap, number>();
+const skyApplied = new WeakMap<MaplibreMap, boolean>();
 
 type ElevationInternals = { _elevationFreeze?: boolean; _finalizeElevation?: () => void };
 const elevationBound = new WeakSet<MaplibreMap>();
@@ -49,7 +60,7 @@ function ensureTerrainSource(map: MaplibreMap): void {
     tiles: [OPEN_DEM_TILES],
     tileSize: DEM_TILE_SIZE,
     encoding: "terrarium",
-    maxzoom: DEM_MAXZOOM,
+    maxzoom: TERRAIN_MESH_MAXZOOM,
     attribution: DEM_ATTRIBUTION,
   });
 }
@@ -61,13 +72,27 @@ export function applyTerrain3d(map: MaplibreMap, enabled: boolean, animate: bool
     if (map.getTerrain()?.source !== TERRAIN_DEM_SOURCE_ID) {
       map.setTerrain({ source: TERRAIN_DEM_SOURCE_ID, exaggeration: TERRAIN_EXAGGERATION });
     }
-    applySky(map, dark);
+    // Il cielo si riapplica solo se cambia il tema (setSky ridisegna).
+    if (skyApplied.get(map) !== dark || !map.getSky()) {
+      applySky(map, dark);
+      skyApplied.set(map, dark);
+    }
+    if (!basePixelRatio.has(map)) {
+      const base = map.getPixelRatio();
+      basePixelRatio.set(map, base);
+      if (base > TERRAIN_MAX_PIXEL_RATIO) map.setPixelRatio(TERRAIN_MAX_PIXEL_RATIO);
+    }
     if (map.getPitch() < 20) {
       // freezeElevation: a fine animazione MapLibre ricalcola centro e zoom sul terreno vero.
       map.easeTo({ pitch: TERRAIN_3D_PITCH, duration: animate ? 800 : 0, freezeElevation: true });
     }
   } else {
     map.setTerrain(null);
+    const base = basePixelRatio.get(map);
+    if (base !== undefined) {
+      basePixelRatio.delete(map);
+      if (map.getPixelRatio() !== base) map.setPixelRatio(base);
+    }
     if (map.getPitch() > 0) map.easeTo({ pitch: 0, duration: animate ? 500 : 0 });
   }
 }
