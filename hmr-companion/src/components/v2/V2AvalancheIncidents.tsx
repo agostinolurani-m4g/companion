@@ -116,6 +116,10 @@ export default function V2AvalancheIncidents({ lat, lng, radiusKm = 10, bbox }: 
 
   const s = data.summary;
   const attributions = [...new Set(data.incidents.map((i) => i.attribution))];
+  // archivio a lungo termine: stagione in corso (dal 1 ottobre) rispetto al totale storico
+  const now = new Date();
+  const seasonStart = `${now.getMonth() >= 9 ? now.getFullYear() : now.getFullYear() - 1}-10-01`;
+  const thisSeason = data.incidents.filter((i) => i.date >= seasonStart).length;
 
   return (
     <div className="mt-2 rounded-lg border border-[color:var(--hmr-border)]">
@@ -130,7 +134,7 @@ export default function V2AvalancheIncidents({ lat, lng, radiusKm = 10, bbox }: 
             Incidenti valanghe nei dintorni · {data.total}
           </span>
           <span className="flex flex-wrap items-center gap-1.5 text-[10px] text-[color:var(--hmr-muted)]">
-            {s.caught} travolti · {s.killed} morti
+            {thisSeason} in questa stagione · {s.caught} travolti · {s.killed} morti
             {s.killed > 0 ? <span className="font-medium text-[color:var(--hmr-danger)]">⚠ anche mortali</span> : null}
           </span>
         </span>

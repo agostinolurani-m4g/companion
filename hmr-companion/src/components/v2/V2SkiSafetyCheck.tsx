@@ -25,6 +25,7 @@ import {
   type TerrainInput,
 } from "@/lib/ski-safety";
 import { sunTimes } from "@/lib/sun";
+import { InfoSheet } from "@/components/v2/ui/InfoSheet";
 import type { AvalancheIncidentDto } from "@/lib/avalanche-incidents/types";
 import type { FieldReportDto } from "@/lib/field-reports";
 import type { SnowStationDto } from "@/lib/snow-stations/types";
@@ -288,7 +289,7 @@ export default function V2SkiSafetyCheck({
   }, [hasTrack, point, reports, incidents, stations, forecast, trackKey, weatherKey, date, all, terrain, terrainStatus, lengthKm, elevGainM, elevLossM, startTime]);
 
   const loading = hasTrack && (terrainStatus === "loading" || point.key !== trackKey);
-  const [showInfo, setShowInfo] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
 
   if (!hasTrack || !result) {
@@ -304,12 +305,15 @@ export default function V2SkiSafetyCheck({
   }
 
   const style = VERDICT_STYLE[result.verdict];
-  const important = result.reasons.filter((r) => r.severity !== "info");
+  const SEV_ORDER = { avoid: 0, expert: 1, caution: 2, info: 3 } as const;
+  const important = result.reasons.filter((r) => r.severity !== "info").sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
   const infos = result.reasons.filter((r) => r.severity === "info");
   const m = result.metrics;
   const stretches = m ? [...m.stretches].sort((a, b) => Number(b.flagged) - Number(a.flagged) || b.maxSlope - a.maxSlope) : [];
+  const topIssues = important.slice(0, 3);
+  const hiddenIssues = important.length - topIssues.length;
 
-  const pickStretch = (s: SteepStretch, i: number) => {
+  const pickStretch = (s: SteepStretch, i: number, closeSheet = false) => {
     const off = s.leg === "descent" ? ascentLenKm : 0;
     if (selected === i) {
       setSelected(null);
@@ -319,9 +323,52 @@ export default function V2SkiSafetyCheck({
     setSelected(i);
     onHighlightRange?.({ lo: off + s.kmStart, hi: off + s.kmEnd });
     onFocusPoint?.(s.mid.lng, s.mid.lat);
+    // Dal popup si chiude, così il tratto scelto si vede sulla mappa.
+    if (closeSheet) setDetailsOpen(false);
   };
 
   const fmtDay = new Date(`${date}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
+  const detailCount = important.length + infos.length + result.missing.length + stretches.length + (result.bulletin ? 1 : 0);
+
+  const stretchList = (list: SteepStretch[], inSheet: boolean) => (
+    <ul className="space-y-1.5">
+      {list.map((s) => {
+        const i = stretches.indexOf(s);
+        return (
+          <li key={`${s.leg}-${s.kmStart}`}>
+            <button
+              type="button"
+              onClick={() => pickStretch(s, i, inSheet)}
+              aria-pressed={selected === i}
+              className={`flex min-h-11 w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[12.5px] ${
+                selected === i ? "border-[color:var(--hmr-accent)] bg-[color:var(--hmr-accent-dim)]" : "border-[color:var(--hmr-border)]"
+              }`}
+            >
+              <span
+                aria-hidden
+                className="grid h-7 min-w-7 shrink-0 place-items-center rounded-md px-1 text-[12px] font-bold text-white"
+                style={{ background: s.slopeClass === 40 ? "#a21caf" : s.slopeClass === 35 ? "#dc2626" : "#ea580c" }}
+              >
+                {s.maxSlope}°
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">
+                  {s.legLabel} km {s.kmStart.toFixed(2)}–{s.kmEnd.toFixed(2)}
+                  {s.aspects.length ? ` · ${s.aspects.join("-")}` : ""}
+                  {s.eleMin != null && s.eleMax != null ? ` · ${s.eleMin}–${s.eleMax} m` : ""}
+                </span>
+                <span className="block text-[11.5px] text-[color:var(--hmr-muted)]">
+                  {s.flagged ? "Zona critica del bollettino" : s.critical ? "Esposizione/quota del bollettino" : "Fuori dalle zone critiche"}
+                  {s.threatenedFromAbove ? " · pendio ripido a monte" : ""}
+                  {s.danger != null ? ` · pericolo ${s.danger}` : ""}
+                </span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
     <section className="space-y-3 rounded-lg border border-[color:var(--hmr-border)] p-3 text-[13px]" aria-label="Controllo sicurezza">
@@ -347,7 +394,7 @@ export default function V2SkiSafetyCheck({
           </span>
           {loading && result.verdict === "incomplete" ? "Controllo in corso…" : result.label}
         </p>
-        <p className="mt-1 text-[12.5px] leading-snug text-white/90">
+        <p className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-white/90">
           {result.hint}
           {result.partialFloor ? ` Con i dati disponibili: ${partialText(result.partialFloor)}.` : ""}
         </p>
@@ -358,112 +405,47 @@ export default function V2SkiSafetyCheck({
         </p>
       </div>
 
-      {result.missing.length ? (
-        <div className="rounded-lg border border-[color:var(--hmr-warn)]/50 bg-[color:var(--hmr-warn)]/10 p-2.5 text-[12.5px]">
-          <p className="font-semibold">Dati mancanti</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[color:var(--hmr-muted)]">
-            {result.missing.map((x) => (
-              <li key={x}>{x}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {important.length ? (
-        <ul className="space-y-2" aria-label="Motivi dell'esito">
-          {important.map((r, i) => (
+      {topIssues.length ? (
+        <ul className="space-y-2" aria-label="Principali motivi dell'esito">
+          {topIssues.map((r, i) => (
             <li key={`${r.code}-${i}`} className="flex gap-2 leading-snug">
               <span className="mt-0.5 inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-[color:var(--hmr-border)] px-1.5 text-[10.5px] font-bold uppercase tracking-wide">
                 <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: SEV_DOT[r.severity] }} />
                 {SEV_LABEL[r.severity]}
               </span>
-              <span className="min-w-0 flex-1">{r.text}</span>
+              <span className="line-clamp-2 min-w-0 flex-1">{r.text}</span>
             </li>
           ))}
         </ul>
       ) : null}
 
-      {m ? (
+      {result.missing.length ? (
+        <p className="text-[12px] text-[color:var(--hmr-warn)]">
+          {result.missing.length} {result.missing.length === 1 ? "dato mancante" : "dati mancanti"}: l&apos;esito è parziale.
+        </p>
+      ) : null}
+
+      {m && stretches.length ? (
         <div>
-          <p className="text-[12px] font-bold uppercase tracking-wide text-[color:var(--hmr-muted)]">Terreno</p>
-          <dl className="mt-1 grid grid-cols-3 gap-2 text-center">
-            {[
-              ["> 30°", m.km30],
-              ["> 35°", m.km35],
-              ["> 40°", m.km40],
-            ].map(([label, km]) => (
-              <div key={label as string} className="rounded-lg bg-[color:var(--hmr-elev)] px-1 py-2">
-                <dt className="text-[11.5px] text-[color:var(--hmr-muted)]">{label}</dt>
-                <dd className="text-[15px] font-bold tabular-nums">{(km as number).toFixed(2)} km</dd>
-              </div>
-            ))}
-          </dl>
-          {stretches.length ? (
-            <ul className="mt-2 space-y-1.5">
-              {stretches.slice(0, 10).map((s, i) => (
-                <li key={`${s.leg}-${s.kmStart}`}>
-                  <button
-                    type="button"
-                    onClick={() => pickStretch(s, i)}
-                    aria-pressed={selected === i}
-                    className={`flex min-h-11 w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[12.5px] ${
-                      selected === i ? "border-[color:var(--hmr-accent)] bg-[color:var(--hmr-accent-dim)]" : "border-[color:var(--hmr-border)]"
-                    }`}
-                  >
-                    <span
-                      aria-hidden
-                      className="grid h-7 min-w-7 shrink-0 place-items-center rounded-md px-1 text-[12px] font-bold text-white"
-                      style={{ background: s.slopeClass === 40 ? "#a21caf" : s.slopeClass === 35 ? "#dc2626" : "#ea580c" }}
-                    >
-                      {s.maxSlope}°
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium">
-                        {s.legLabel} km {s.kmStart.toFixed(2)}–{s.kmEnd.toFixed(2)}
-                        {s.aspects.length ? ` · ${s.aspects.join("-")}` : ""}
-                        {s.eleMin != null && s.eleMax != null ? ` · ${s.eleMin}–${s.eleMax} m` : ""}
-                      </span>
-                      <span className="block text-[11.5px] text-[color:var(--hmr-muted)]">
-                        {s.flagged ? "Zona critica del bollettino" : s.critical ? "Esposizione/quota del bollettino" : "Fuori dalle zone critiche"}
-                        {s.threatenedFromAbove ? " · pendio ripido a monte" : ""}
-                        {s.danger != null ? ` · pericolo ${s.danger}` : ""}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-[12.5px] text-[color:var(--hmr-muted)]">Nessun tratto con versante ≥ 30° lungo la traccia.</p>
-          )}
-          {stretches.length > 10 ? <p className="mt-1 text-[11.5px] text-[color:var(--hmr-faint)]">Mostrati i 10 tratti più rilevanti su {stretches.length}.</p> : null}
+          <p className="text-[12px] font-bold uppercase tracking-wide text-[color:var(--hmr-muted)]">
+            Terreno · {m.km30.toFixed(1)} km oltre 30°
+          </p>
+          <div className="mt-1">{stretchList(stretches.slice(0, 3), false)}</div>
+          {stretches.length > 3 ? <p className="mt-1 text-[11.5px] text-[color:var(--hmr-faint)]">Altri {stretches.length - 3} tratti nei dettagli.</p> : null}
         </div>
       ) : null}
 
-      {result.bulletin ? <OfficialBulletin b={result.bulletin} /> : null}
-
-      {infos.length ? (
-        <div>
-          <button
-            type="button"
-            onClick={() => setShowInfo((v) => !v)}
-            aria-expanded={showInfo}
-            className="min-h-11 w-full rounded-lg border border-[color:var(--hmr-border)] px-3 text-left text-[13px] font-medium"
-          >
-            {showInfo ? "Nascondi" : "Mostra"} i dati considerati ({infos.length})
-          </button>
-          {showInfo ? (
-            <ul className="mt-2 space-y-1.5 text-[12.5px] text-[color:var(--hmr-muted)]">
-              {infos.map((r, i) => (
-                <li key={`${r.code}-${i}`} className="leading-snug">
-                  {r.text}
-                </li>
-              ))}
-              {result.verdict !== "incomplete" && m ? <li>Durata stimata di sola marcia: {formatDuration(estimateDurationMin("ski", lengthKm, elevGainM, elevLossM))}.</li> : null}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
+      <button
+        type="button"
+        onClick={() => setDetailsOpen(true)}
+        aria-haspopup="dialog"
+        className="min-h-11 w-full rounded-lg border border-[color:var(--hmr-border)] px-3 text-left text-[13px] font-medium"
+      >
+        Tutti i dettagli{hiddenIssues > 0 ? ` (altri ${hiddenIssues} motivi)` : ""}
+        <span className="block text-[11.5px] font-normal text-[color:var(--hmr-muted)]">
+          Controlli, pendii, bollettino ufficiale e dati considerati{detailCount ? ` · ${detailCount} voci` : ""}
+        </span>
+      </button>
 
       <p className="text-[11.5px] leading-snug text-[color:var(--hmr-muted)]" role="note">
         {SKI_SAFETY_DISCLAIMER}{" "}
@@ -471,6 +453,86 @@ export default function V2SkiSafetyCheck({
           Checklist e soccorso
         </Link>
       </p>
+
+      <InfoSheet open={detailsOpen} onClose={() => setDetailsOpen(false)} title="Controllo sicurezza · dettagli" subtitle={`${style.glyph} ${result.label} · ${fmtDay}`} wide>
+        <div className="space-y-3 text-[13px]">
+          {result.missing.length ? (
+            <div className="rounded-lg border border-[color:var(--hmr-warn)]/50 bg-[color:var(--hmr-warn)]/10 p-2.5 text-[12.5px]">
+              <p className="font-semibold">Dati mancanti</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[color:var(--hmr-muted)]">
+                {result.missing.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {important.length ? (
+            <ul className="space-y-2" aria-label="Motivi dell'esito">
+              {important.map((r, i) => (
+                <li key={`${r.code}-${i}`} className="flex gap-2 leading-snug">
+                  <span className="mt-0.5 inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-[color:var(--hmr-border)] px-1.5 text-[10.5px] font-bold uppercase tracking-wide">
+                    <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: SEV_DOT[r.severity] }} />
+                    {SEV_LABEL[r.severity]}
+                  </span>
+                  <span className="min-w-0 flex-1">{r.text}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {m ? (
+            <div>
+              <p className="text-[12px] font-bold uppercase tracking-wide text-[color:var(--hmr-muted)]">Terreno</p>
+              <dl className="mt-1 grid grid-cols-3 gap-2 text-center">
+                {[
+                  ["> 30°", m.km30],
+                  ["> 35°", m.km35],
+                  ["> 40°", m.km40],
+                ].map(([label, km]) => (
+                  <div key={label as string} className="rounded-lg bg-[color:var(--hmr-elev)] px-1 py-2">
+                    <dt className="text-[11.5px] text-[color:var(--hmr-muted)]">{label}</dt>
+                    <dd className="text-[15px] font-bold tabular-nums">{(km as number).toFixed(2)} km</dd>
+                  </div>
+                ))}
+              </dl>
+              {stretches.length ? (
+                <div className="mt-2">
+                  <p className="mb-1 text-[11.5px] text-[color:var(--hmr-muted)]">Tocca un tratto per vederlo sulla mappa.</p>
+                  {stretchList(stretches.slice(0, 10), true)}
+                </div>
+              ) : (
+                <p className="mt-2 text-[12.5px] text-[color:var(--hmr-muted)]">Nessun tratto con versante ≥ 30° lungo la traccia.</p>
+              )}
+              {stretches.length > 10 ? <p className="mt-1 text-[11.5px] text-[color:var(--hmr-faint)]">Mostrati i 10 tratti più rilevanti su {stretches.length}.</p> : null}
+            </div>
+          ) : null}
+
+          {result.bulletin ? <OfficialBulletin b={result.bulletin} /> : null}
+
+          {infos.length ? (
+            <div>
+              <p className="text-[12px] font-bold uppercase tracking-wide text-[color:var(--hmr-muted)]">Dati considerati ({infos.length})</p>
+              <ul className="mt-1 space-y-1.5 text-[12.5px] text-[color:var(--hmr-muted)]">
+                {infos.map((r, i) => (
+                  <li key={`${r.code}-${i}`} className="leading-snug">
+                    {r.text}
+                  </li>
+                ))}
+                {result.verdict !== "incomplete" && m ? <li>Durata stimata di sola marcia: {formatDuration(estimateDurationMin("ski", lengthKm, elevGainM, elevLossM))}.</li> : null}
+              </ul>
+            </div>
+          ) : null}
+
+          <p className="text-[11.5px] leading-snug text-[color:var(--hmr-muted)]" role="note">
+            {SKI_SAFETY_DISCLAIMER}{" "}
+            <Link href="/v2/sicurezza" className="underline">
+              Checklist e soccorso
+            </Link>
+          </p>
+        </div>
+      </InfoSheet>
+
     </section>
   );
 }
@@ -511,6 +573,14 @@ function OfficialBulletin({ b }: { b: RegionBulletin }) {
               {" · "}
               <a href={attr.licenseUrl ?? "#"} target="_blank" rel="noopener noreferrer" className="underline">
                 {attr.license}
+              </a>
+            </>
+          ) : null}
+          {attr.sourceUrl ? (
+            <>
+              {" · "}
+              <a href={attr.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                open data
               </a>
             </>
           ) : null}

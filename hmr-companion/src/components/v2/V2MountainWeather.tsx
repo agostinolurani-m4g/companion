@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { InfoSheet } from "@/components/v2/ui/InfoSheet";
 import type { MeteoAlarmWarningDto, MountainWeatherPayload } from "@/lib/mountain-weather/types";
 
 type Props = { lat: number; lng: number };
@@ -71,12 +72,13 @@ export default function V2MountainWeather({ lat, lng }: Props) {
   const b = data.bulletins[0];
   const top = data.warnings[0];
 
+  const nWarn = data.warnings.length;
   return (
     <div className="mt-2 rounded-lg border border-[color:var(--hmr-border)]">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
         className="flex min-h-11 w-full items-center justify-between gap-2 px-2.5 py-2 text-left"
       >
         <span className="min-w-0">
@@ -85,15 +87,22 @@ export default function V2MountainWeather({ lat, lng }: Props) {
           </span>
           <span className="block truncate text-[10px] text-[color:var(--hmr-muted)]">
             {b?.issued_at != null ? `emesso ${fmtDateTime(b.issued_at)}` : "testo ufficiale"}
-            {top ? ` · ${data.warnings.length} ${data.warnings.length === 1 ? "allerta" : "allerte"} (${top.title})` : ""}
           </span>
         </span>
-        <span aria-hidden className="shrink-0 text-xs text-[color:var(--hmr-muted)]">
-          {open ? "▴" : "▾"}
-        </span>
+        {top ? (
+          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${LEVEL_CLS[top.color]}`}>
+            {nWarn} {nWarn === 1 ? "allerta" : "allerte"}
+          </span>
+        ) : null}
+        <span className="shrink-0 text-[11px] font-medium text-[color:var(--hmr-accent)]">Leggi</span>
       </button>
-      {open ? (
-        <div className="max-h-[50vh] overflow-y-auto px-2.5 pb-2">
+      <InfoSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={`Bollettino meteo montagna${b ? ` · ${b.area_name}` : ""}`}
+        subtitle={b?.issued_at != null ? `Emesso ${fmtDateTime(b.issued_at)}` : "Testo ufficiale"}
+      >
+        <div>
           {data.warnings.length ? (
             <ul aria-label="Allerte meteo">
               {data.warnings.map((w, i) => (
@@ -105,11 +114,11 @@ export default function V2MountainWeather({ lat, lng }: Props) {
             <section key={bb.provider.id} className="mt-1.5" lang={bb.language}>
               {bb.sections.map((s, i) => (
                 <div key={i} className="border-t border-[color:var(--hmr-border)] py-1.5 first:border-t-0">
-                  <p className="text-[11px] font-semibold text-[color:var(--hmr-text)]">{s.title}</p>
-                  <p className="mt-0.5 whitespace-pre-line text-[11px] text-[color:var(--hmr-text)]">{s.text}</p>
+                  <p className="text-[12px] font-semibold text-[color:var(--hmr-text)]">{s.title}</p>
+                  <p className="mt-0.5 whitespace-pre-line text-[12px] text-[color:var(--hmr-text)]">{s.text}</p>
                 </div>
               ))}
-              <p className="mt-1 text-[9px] text-[color:var(--hmr-faint)]">
+              <p className="mt-1 text-[10px] text-[color:var(--hmr-faint)]">
                 Fonte:{" "}
                 <a href={bb.url} target="_blank" rel="noopener noreferrer" className="underline">
                   {bb.attribution}
@@ -119,7 +128,7 @@ export default function V2MountainWeather({ lat, lng }: Props) {
             </section>
           ))}
           {data.warnings_source ? (
-            <p className="mt-1 text-[9px] text-[color:var(--hmr-faint)]">
+            <p className="mt-1 text-[10px] text-[color:var(--hmr-faint)]">
               Allerte:{" "}
               <a href={data.warnings_source.url} target="_blank" rel="noopener noreferrer" className="underline">
                 {data.warnings_source.attribution}
@@ -128,7 +137,7 @@ export default function V2MountainWeather({ lat, lng }: Props) {
             </p>
           ) : null}
         </div>
-      ) : null}
+      </InfoSheet>
     </div>
   );
 }

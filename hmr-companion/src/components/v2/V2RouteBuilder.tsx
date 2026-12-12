@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { FEATURES } from "@/lib/features";
 import { useRouter, useSearchParams } from "next/navigation";
 import V2OutingList, { outingHref } from "@/components/v2/V2OutingList";
 import dynamic from "next/dynamic";
@@ -55,11 +56,19 @@ import type { RoutePreference } from "@/lib/openrouteservice-route";
 import type { TrackSurfaceKind } from "@/lib/surface-osm";
 import { useConfirm } from "@/components/v2/ui/ConfirmDialog";
 import { absoluteUrl, shareFeedback, shareOrCopy } from "@/lib/share";
-import { isUserRouteActivity, outingNewHref, outingPlanHref, routeEditorHref, SPORTS } from "@/lib/sports";
+import { outingNewHref, outingPlanHref, routeEditorHref, SPORTS } from "@/lib/sports";
 import V2SportChips from "@/components/v2/V2SportChips";
 import { useFieldReportsOnMap } from "@/lib/use-field-reports-map";
 import { useOutdoorFeaturesOnMap } from "@/lib/use-outdoor-features-map";
 import type { OutdoorGroup } from "@/lib/outdoor/groups";
+import {
+  filterFeaturesByKinds,
+  parsePlanSection,
+  parsePoiKinds,
+  poiKindGroups,
+  resolvePlanActivity,
+  sectionOverlays,
+} from "@/lib/plan-url-params";
 import type { V2MapPlacePick, V2OutdoorFeaturePick } from "@/components/v2/map/types";
 import { featuresAlongRoute } from "@/lib/outdoor/along";
 import { planFeatureCollection } from "@/lib/outdoor/plan-relevance";
@@ -93,6 +102,10 @@ type Props = {
 
 type MapAction =
   | { kind: "new_point"; lng: number; lat: number; label?: string }
+  /** Scheda Gita: il tocco propone solo soste, la traccia non si tocca. */
+  | { kind: "outing_point"; lng: number; lat: number; label?: string }
+  /** Traccia importata senza tappe: sostituirla richiede una conferma esplicita. */
+  | { kind: "replace_track"; lng: number; lat: number; label?: string }
   | { kind: "waypoint"; index: number; lng: number; lat: number }
   | { kind: "poi"; poi: V2SearchPoi };
 
@@ -213,11 +226,12 @@ export default function V2RouteBuilder({ username }: Props) {
   const isExplore = searchParams.get("mode") === "explore";
   const outingId = searchParams.get("outing");
   const wantsOutingTab = searchParams.get("tab") === "outing" || !!outingId;
-  const explore = useV2ExploreState(isExplore, username);
+  // Aperto da una sezione (Bike/Trekking): sport di ripiego e livelli mappa adatti (non salvati nelle preferenze).
+  const section = parsePlanSection(searchParams.get("section"));
+  const sectionOverlayIds = section ? sectionOverlays(section) : undefined;
+  const explore = useV2ExploreState(isExplore, username, parsePoiKinds(searchParams.get("poi")));
 
-  const [activity, setActivity] = useState<UserRouteActivity>(() =>
-    activityParam && isUserRouteActivity(activityParam) ? activityParam : "hike",
-  );
+  const [activity, setActivity] = useState<UserRouteActivity>(() => resolvePlanActivity(activityParam, section));
   const [waypoints, setWaypoints] = useState<V2Waypoint[]>([]);
   const [routeCoords, setRouteCoords] = useState<[number, number][] | null>(null);
   const [routeTech, setRouteTech] = useState<RouteTech | null>(null);
@@ -244,12 +258,19 @@ export default function V2RouteBuilder({ username }: Props) {
   const [selectedPlace, setSelectedPlace] = useState<V2MapPlacePick | null>(null);
   const placeTarget = useMemo(() => (selectedPlace ? targetFromMapPlace(selectedPlace) : null), [selectedPlace]);
   // I gruppi selezionati non filtrano più i dati: evidenziano i loro pallini sulla mappa.
+  // In Esplora i punti si caricano solo se ne è stato scelto qualche tipo (filtri "Punti utili" o ?poi=).
+  const explorePoiGroups = useMemo(() => poiKindGroups(explore.poiKinds), [explore.poiKinds]);
+  const explorePoisOn = isExplore && explore.poiKinds.length > 0;
   const { featuresGeoJson: outdoorRawGeoJson, busy: outdoorBusy } = useOutdoorFeaturesOnMap(
     mapViewport,
     mapZoom,
-    activity,
-    null,
-    !isExplore,
+    isExplore ? undefined : activity,
+    isExplore ? explorePoiGroups : null,
+    !isExplore || explorePoisOn,
+  );
+  const explorePoiGeoJson = useMemo(
+    () => (explorePoisOn ? filterFeaturesByKinds(outdoorRawGeoJson, explore.poiKinds) : null),
+    [explorePoisOn, outdoorRawGeoJson, explore.poiKinds],
   );
   const [routing, setRouting] = useState(false);
   const [poiBusy, setPoiBusy] = useState(false);
@@ -279,6 +300,8 @@ export default function V2RouteBuilder({ username }: Props) {
   const [tab, setTab] = useState<PlanTab>(wantsOutingTab ? "outing" : "route");
   /** Traccia caricata senza tappe (GPX importato): non va ricalcolata né cancellata. */
   const importedTrackRef = useRef(false);
+  /** Aggiornato a ogni render (vedi outingMode): serve a onMapInteraction, dichiarato prima. */
+  const outingModeRef = useRef(false);
   const [importedTrack, setImportedTrack] = useState(false);
   const [preference, setPreference] = useState<RoutePreference>("recommended");
   /** Solo bici da strada: prende le ciclabili asfaltate quando non allungano troppo. */
@@ -603,6 +626,16 @@ export default function V2RouteBuilder({ username }: Props) {
       setSelectedPlace(null);
       setSelectedFeature(null);
       const count = waypointsRef.current.length;
+      // Scheda Gita: ogni tocco apre solo le azioni della gita, mai tappe/traccia.
+      if (outingModeRef.current) {
+        setMapAction({ kind: "outing_point", lng: pt.lng, lat: pt.lat, label: pt.label });
+        return;
+      }
+      // Traccia importata: il primo tocco non deve sostituirla di nascosto.
+      if (count === 0 && importedTrackRef.current) {
+        setMapAction({ kind: "replace_track", lng: pt.lng, lat: pt.lat, label: pt.label });
+        return;
+      }
       // Primo punto = partenza, secondo = arrivo: un solo tocco, niente popup intermedio.
       if (count === 0) {
         commitWaypoints((wps) => [...wps, pt]);
@@ -1133,6 +1166,9 @@ export default function V2RouteBuilder({ username }: Props) {
   );
   /** Scheda Gita aperta su una traccia salvata: i luoghi scelti diventano soste, la traccia non cambia. */
   const outingMode = tab === "outing" && !!routeId && !isExplore;
+  useEffect(() => {
+    outingModeRef.current = outingMode;
+  }, [outingMode]);
   const saveOuting = async () => {
     if (!routeId) return;
     try {
@@ -1167,10 +1203,11 @@ export default function V2RouteBuilder({ username }: Props) {
     return c ? { lng: c.lng, lat: c.lat } : null;
   }, [hoverKm, hasProfile, profileCoords]);
 
-  const pendingPoint = mapAction?.kind === "new_point" ? { lng: mapAction.lng, lat: mapAction.lat } : null;
+  const pendingPoint =
+    mapAction?.kind === "new_point" || mapAction?.kind === "outing_point" || mapAction?.kind === "replace_track" ? { lng: mapAction.lng, lat: mapAction.lat } : null;
 
   const insertPreview = useMemo(() => {
-    if (!mapAction || mapAction.kind === "waypoint") return null;
+    if (!mapAction || mapAction.kind === "waypoint" || mapAction.kind === "outing_point" || mapAction.kind === "replace_track") return null;
     const lng = mapAction.kind === "poi" ? mapAction.poi.lng : mapAction.lng;
     const lat = mapAction.kind === "poi" ? mapAction.poi.lat : mapAction.lat;
     if (waypoints.length < 2) return null;
@@ -1179,7 +1216,10 @@ export default function V2RouteBuilder({ username }: Props) {
   }, [mapAction, waypoints, routeCoords]);
 
   const actionCenter =
-    mapAction?.kind === "new_point" || mapAction?.kind === "waypoint"
+    mapAction?.kind === "new_point" ||
+    mapAction?.kind === "outing_point" ||
+    mapAction?.kind === "replace_track" ||
+    mapAction?.kind === "waypoint"
       ? { lng: mapAction.lng, lat: mapAction.lat }
       : mapAction?.kind === "poi"
         ? { lng: mapAction.poi.lng, lat: mapAction.poi.lat }
@@ -1332,7 +1372,7 @@ export default function V2RouteBuilder({ username }: Props) {
           <Icon name="navigate" size={15} />
           Naviga
         </button>
-        {routeId ? (
+        {routeId && FEATURES.segments ? (
           <Link href={`/v2/segmenti/nuovo?route=${encodeURIComponent(routeId)}`} className="ui-btn ui-btn-sm" title="Crea un segmento con classifica da un tratto">
             <Icon name="trophy" size={15} />
             Segmento
@@ -1432,7 +1472,7 @@ export default function V2RouteBuilder({ username }: Props) {
           )}
           {importedTrack && hasRoute ? (
             <p className="mt-2 text-[12px] text-[color:var(--hmr-muted)]">
-              Traccia importata da GPX: resta com&apos;è. Se aggiungi due tappe sulla mappa viene sostituita da un percorso calcolato.
+              Traccia importata: resta com&apos;è. Per sostituirla con un percorso calcolato tocca la mappa e conferma.
             </p>
           ) : null}
 
@@ -1736,6 +1776,16 @@ export default function V2RouteBuilder({ username }: Props) {
               {saveBusy ? "Salvo…" : "Salva traccia per tenere la gita"}
             </button>
           ) : null}
+          {routeId && outingId ? (
+            <Link href={`/v2/gite/${encodeURIComponent(outingId)}/roadbook`} className="ui-btn mt-2 w-full">
+              <Icon name="download" size={15} />
+              Roadbook stampabile e file per GPS
+            </Link>
+          ) : routeId && hasRoute ? (
+            <p className="mt-2 text-center text-[11.5px] text-[color:var(--hmr-faint)]">
+              Salva la gita per avere il roadbook stampabile e i file per Garmin, Wahoo e Karoo.
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -1939,7 +1989,8 @@ export default function V2RouteBuilder({ username }: Props) {
           busy={routing || poiBusy || (isExplore && explore.busy)}
           mapSport={mapActivity}
           reportsGeoJson={isExplore ? (explore.reportsVisible ? explore.reportsGeoJson : null) : reportsGeoJson}
-          featuresGeoJson={isExplore ? null : featuresGeoJson}
+          featuresGeoJson={isExplore ? explorePoiGeoJson : featuresGeoJson}
+          initialOverlays={isExplore ? undefined : sectionOverlayIds}
           pickOutdoorFeatures
           pickMapLabels={!isExplore || !explore.reportMode}
           untroddenGeoJson={isExplore ? null : untroddenGeo}
@@ -1947,11 +1998,11 @@ export default function V2RouteBuilder({ username }: Props) {
           routeMarkersGeoJson={isExplore ? explore.routeMarkersGeoJson : undefined}
           photosGeoJson={isExplore ? (explore.photosVisible ? explore.photosGeoJson : null) : alongPhotosGeoJson}
           onPhotoSelect={(ids, index) => setLightbox({ ids, index })}
-          segmentsGeoJson={isExplore && explore.segmentsVisible ? explore.segmentsGeoJson : null}
+          segmentsGeoJson={isExplore && FEATURES.segments && explore.segmentsVisible ? explore.segmentsGeoJson : null}
           highlightsGeoJson={isExplore ? (explore.highlightsVisible ? explore.highlightsGeoJson : null) : alongHighlightsGeoJson}
           onHighlightSelect={isExplore ? explore.setSelectedHighlightId : setPlanHighlightId}
           onPointAction={isExplore ? undefined : onPointAction}
-          onSegmentSelect={isExplore ? (id) => router.push(`/v2/segmenti/${encodeURIComponent(id)}`) : undefined}
+          onSegmentSelect={isExplore && FEATURES.segments ? (id) => router.push(`/v2/segmenti/${encodeURIComponent(id)}`) : undefined}
           onRouteSelect={isExplore ? explore.setSelectedRouteId : undefined}
           showWaypoints={!isExplore}
           outingStopsGeoJson={outingMode ? outingDraft.stopsGeoJson : null}
@@ -2102,6 +2153,84 @@ export default function V2RouteBuilder({ username }: Props) {
                 </>
               ) : null}
 
+              {mapAction.kind === "outing_point" ? (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[13.5px] font-bold">{mapAction.label ?? "Punto della gita"}</p>
+                      <p className="truncate text-[11.5px] text-[color:var(--hmr-muted)]">
+                        {mapAction.lat.toFixed(5)}, {mapAction.lng.toFixed(5)} · la traccia non cambia
+                      </p>
+                    </div>
+                    <button type="button" onClick={dismissAction} className="ui-icon-btn !h-11 !w-11 lg:!h-8 lg:!w-8 shrink-0" aria-label="Annulla">
+                      <Icon name="x" size={17} />
+                    </button>
+                  </div>
+                  <div className="mt-2.5 grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        outingDraft.addStop({ kind: "other", name: mapAction.label ?? "", lng: mapAction.lng, lat: mapAction.lat });
+                        dismissAction();
+                      }}
+                      className="ui-btn ui-btn-sm ui-btn-primary"
+                    >
+                      <Icon name="plus" size={15} />
+                      Sosta
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        outingDraft.addStop({ kind: "bivouac", name: mapAction.label ?? "", lng: mapAction.lng, lat: mapAction.lat, overnight: true });
+                        dismissAction();
+                      }}
+                      className="ui-btn ui-btn-sm"
+                    >
+                      <Icon name="moon" size={15} />
+                      Pernotto
+                    </button>
+                    <button
+                      type="button"
+                      disabled={poiBusy}
+                      onClick={() => void searchPoisNearby(mapAction.lng, mapAction.lat)}
+                      className="ui-btn ui-btn-sm"
+                    >
+                      <Icon name="search" size={15} />
+                      Vicino
+                    </button>
+                  </div>
+                </>
+              ) : null}
+
+              {mapAction.kind === "replace_track" ? (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[13.5px] font-bold">Ridisegnare il percorso?</p>
+                    <button type="button" onClick={dismissAction} className="ui-icon-btn !h-11 !w-11 lg:!h-8 lg:!w-8 shrink-0" aria-label="Annulla">
+                      <Icon name="x" size={17} />
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[12px] text-[color:var(--hmr-muted)]">
+                    Questo percorso è una traccia importata. Se parti da qui, quando aggiungi l&apos;arrivo viene sostituita da un percorso calcolato.
+                  </p>
+                  <div className="mt-2.5 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={dismissAction} className="ui-btn ui-btn-sm">
+                      Tieni la traccia
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        commitWaypoints((wps) => [...wps, { lng: mapAction.lng, lat: mapAction.lat, label: mapAction.label }]);
+                        dismissAction();
+                      }}
+                      className="ui-btn ui-btn-sm ui-btn-primary"
+                    >
+                      Ridisegna da qui
+                    </button>
+                  </div>
+                </>
+              ) : null}
+
               {mapAction.kind === "waypoint" ? (
                 <>
                   <div className="flex items-center justify-between gap-2">
@@ -2143,7 +2272,7 @@ export default function V2RouteBuilder({ username }: Props) {
             sport={mapActivity}
             onClose={() => setSelectedPlace(null)}
             onInsertInRoute={
-              !isExplore && waypoints.length >= 2
+              !isExplore && !outingMode && waypoints.length >= 2
                 ? () => {
                     insertInRoute(selectedPlace.lng, selectedPlace.lat, selectedPlace.name);
                     setSelectedPlace(null);
@@ -2151,7 +2280,7 @@ export default function V2RouteBuilder({ username }: Props) {
                 : undefined
             }
             onSetDestination={
-              !isExplore
+              !isExplore && !outingMode
                 ? () => {
                     setNewDestination(selectedPlace.lng, selectedPlace.lat, selectedPlace.name);
                     setSelectedPlace(null);
@@ -2181,8 +2310,9 @@ export default function V2RouteBuilder({ username }: Props) {
             target={poiTarget}
             sport={mapActivity}
             onClose={dismissAction}
-            onInsertInRoute={() => insertInRoute(mapAction.poi.lng, mapAction.poi.lat, mapAction.poi.name ?? mapAction.poi.sub_kind)}
-            onSetDestination={() => setNewDestination(mapAction.poi.lng, mapAction.poi.lat, mapAction.poi.name ?? mapAction.poi.sub_kind)}
+            // In modalità gita la traccia non si tocca: solo "Aggiungi alla gita".
+            onInsertInRoute={outingMode ? undefined : () => insertInRoute(mapAction.poi.lng, mapAction.poi.lat, mapAction.poi.name ?? mapAction.poi.sub_kind)}
+            onSetDestination={outingMode ? undefined : () => setNewDestination(mapAction.poi.lng, mapAction.poi.lat, mapAction.poi.name ?? mapAction.poi.sub_kind)}
             onAddToOuting={
               outingMode
                 ? () => {
@@ -2213,6 +2343,7 @@ export default function V2RouteBuilder({ username }: Props) {
                 }}
               />
               <div className="ui-glass mt-1.5 grid grid-cols-2 gap-2 rounded-lg p-2">
+                {!outingMode ? (
                 <button
                   type="button"
                   className="ui-btn ui-btn-primary ui-btn-sm"
@@ -2224,6 +2355,8 @@ export default function V2RouteBuilder({ username }: Props) {
                   <Icon name="flag" size={15} />
                   {waypoints.length === 0 ? "Parti da qui" : "Arrivo qui"}
                 </button>
+                ) : null}
+                {!outingMode ? (
                 <button
                   type="button"
                   className="ui-btn ui-btn-sm"
@@ -2236,6 +2369,7 @@ export default function V2RouteBuilder({ username }: Props) {
                   <Icon name="plus" size={15} />
                   Aggiungi come tappa
                 </button>
+                ) : null}
                 {outingMode ? (
                   <button
                     type="button"

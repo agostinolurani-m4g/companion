@@ -416,10 +416,21 @@ describe("bulletinAttribution", () => {
       expect(bulletinAttribution(id, "X", "https://x").license).toBe("CC BY 4.0");
     }
   });
-  it("AINEVA senza licenza esplicita, con nota", async () => {
+  it("AINEVA CC BY 4.0: distributore, ente regionale e pagina open data", async () => {
+    const { bulletinAttribution, AINEVA_OPEN_DATA_URL } = await import("@/lib/ski-safety");
+    for (const id of ["IT-21-01", "IT-23-02", "IT-25-LOM", "IT-34-03", "IT-36-04", "IT-57-05"]) {
+      const a = bulletinAttribution(id, "AINEVA Lombardia", null);
+      expect(a.license).toBe("CC BY 4.0");
+      expect(a.text).toContain("AINEVA");
+      expect(a.text).toContain("amministrazione regionale");
+      expect(a.sourceUrl).toBe(AINEVA_OPEN_DATA_URL);
+      expect(a.note).toContain("sinottica");
+    }
+  });
+  it("altri servizi: licenza da verificare", async () => {
     const { bulletinAttribution } = await import("@/lib/ski-safety");
-    const a = bulletinAttribution("IT-25-LOM", "AINEVA", null);
+    const a = bulletinAttribution("FR-01", "Météo-France", null);
     expect(a.license).toBeNull();
-    expect(a.note).toContain("senza modifiche");
+    expect(a.sourceUrl).toBeNull();
   });
 });

@@ -25,6 +25,7 @@ import { migrateC2cOutings } from "./c2c-outings/store";
 import { migrateC2cWaypoints } from "./outdoor/c2c-waypoints-store";
 import { migrateSnowStations } from "./snow-stations/store";
 import { migrateAvalancheIncidents } from "./avalanche-incidents/store";
+import { migrateAvalancheArchive } from "./avalanche-archive";
 import { migrateFeed } from "./feed/store";
 import { activityFilterSql } from "./sport-affinity";
 
@@ -412,6 +413,7 @@ function initSchema(db: Database.Database): void {
   migrateC2cWaypoints(db);
   migrateSnowStations(db);
   migrateAvalancheIncidents(db);
+  migrateAvalancheArchive(db);
   // --- feed sociale: kudos + commenti ---
   migrateFeed(db);
   // --- fine feed ---

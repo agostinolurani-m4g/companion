@@ -30,17 +30,27 @@ export function estimateDurationMin(
   gainM: number,
   lossM: number,
 ): number {
+  return Math.round(estimateDurationMinExact(activity, km, gainM, lossM));
+}
+
+/** Come `estimateDurationMin` ma senza arrotondare: per sommare tanti pezzi corti senza accumulare errore. */
+export function estimateDurationMinExact(
+  activity: UserRouteActivity,
+  km: number,
+  gainM: number,
+  lossM: number,
+): number {
   if (!(km > 0)) return 0;
   const m = MODELS[activity];
   const g = Math.max(0, gainM);
   const l = Math.max(0, lossM);
   if (m.kind === "bike") {
-    return Math.round((km / m.flatKmh + g / m.upMh) * 60);
+    return (km / m.flatKmh + g / m.upMh) * 60;
   }
   const horiz = km / m.flatKmh;
   const vert = g / m.upMh + l / m.downMh;
   const h = Math.max(horiz, vert) + Math.min(horiz, vert) / 2;
-  return Math.round(h * 60);
+  return h * 60;
 }
 
 /** "3 h 25" · "45 min" */

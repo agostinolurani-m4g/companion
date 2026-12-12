@@ -172,3 +172,44 @@ export function whatsappHref(body: string, phone?: string): string {
   const base = phone ? `https://wa.me/${phone.replace(/\D/g, "")}` : "https://wa.me/";
   return `${base}?text=${encodeURIComponent(body)}`;
 }
+
+/** Dati per precompilare il piano di uscita da una gita (link verso /v2/sicurezza). */
+export type TripPrefill = {
+  itinerary: string;
+  sport?: string;
+  routeId?: string | null;
+  departAt?: number | null;
+  returnAt?: number | null;
+};
+
+/** Link alla pagina Sicurezza con il piano già compilato. */
+export function tripPlanHref(p: TripPrefill): string {
+  const q = new URLSearchParams();
+  q.set("piano", "1");
+  q.set("itinerary", p.itinerary.slice(0, LIMITS.itinerary));
+  if (p.sport) q.set("sport", p.sport.slice(0, LIMITS.sport));
+  if (p.routeId) q.set("route", p.routeId);
+  if (p.departAt != null && Number.isFinite(p.departAt)) q.set("depart", String(Math.round(p.departAt)));
+  if (p.returnAt != null && Number.isFinite(p.returnAt)) q.set("return", String(Math.round(p.returnAt)));
+  return `/v2/sicurezza?${q.toString()}#piano-uscita`;
+}
+
+/** Legge il precompilato dalla query string; null se il link non è un piano. */
+export function parseTripPrefill(search: string): TripPrefill | null {
+  const q = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  if (q.get("piano") !== "1") return null;
+  const itinerary = (q.get("itinerary") ?? "").trim().slice(0, LIMITS.itinerary);
+  if (!itinerary) return null;
+  const num = (k: string): number | null => {
+    const v = q.get(k);
+    if (!v || !/^\d{10,14}$/.test(v)) return null;
+    return Number(v);
+  };
+  return {
+    itinerary,
+    sport: (q.get("sport") ?? "").trim().slice(0, LIMITS.sport) || undefined,
+    routeId: q.get("route") || null,
+    departAt: num("depart"),
+    returnAt: num("return"),
+  };
+}

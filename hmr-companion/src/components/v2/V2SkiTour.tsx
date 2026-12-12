@@ -14,6 +14,9 @@ import { outingNewHref, outingPlanHref } from "@/lib/sports";
 import V2PrecisionForecast from "@/components/v2/V2PrecisionForecast";
 import V2SportChips from "@/components/v2/V2SportChips";
 import V2SkiRouteBanner from "@/components/v2/V2SkiRouteBanner";
+import { InfoButton } from "@/components/v2/ui/InfoSheet";
+import { HsLegend } from "@/components/v2/V2StationHistory";
+import { seedWaypointsFromTrack } from "@/lib/ski-seed";
 import ElevationChart from "@/components/ElevationChart";
 import type { UserRouteVisibility } from "@/lib/db";
 import { DEFAULT_MAP_VIEW_CENTER } from "@/lib/map-defaults";
@@ -38,17 +41,16 @@ import {
   type SkiTrackMode,
 } from "@/lib/ski-overlays";
 import {
-  buildTrackColoredSegments,
+  buildSlopeColoredSegments,
   buildTrackFromWaypoints,
-  elevationProfileAlongCoords,
-  findSteepSegments,
   SKI_DENSIFY_STEP_M,
-  SKI_GRADE_ALERT_PCT,
-  SKI_GRADE_WARN_PCT,
   SKI_MAX_WAYPOINT_GAP_KM,
-  type SteepSegment,
+  steepSectionsOfPoints,
   validateWaypointGap,
 } from "@/lib/ski-track";
+import { ASPECT_IT, type TerrainPoint } from "@/lib/ski-terrain";
+import type { SteepSection } from "@/lib/slope/track-slope";
+import { SLOPE_COLOR_CLASSES, slopeClassIndex } from "@/lib/slope/classes";
 
 type Props = {
   isAdmin?: boolean;
@@ -82,18 +84,11 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
   const [elevLossM, setElevLossM] = useState(0);
   const [profileCoords, setProfileCoords] = useState<StoredCoord[]>([]);
   const [hoverKm, setHoverKm] = useState<number | null>(null);
-  const [ascentSteep, setAscentSteep] = useState<SteepSegment[]>([]);
   const [riskSegments, setRiskSegments] = useState<RouteColoredSegment[] | null>(null);
-  const [descentSteep, setDescentSteep] = useState<SteepSegment[]>([]);
-  const [ascentElevAligned, setAscentElevAligned] = useState<{
-    distanceKm: number[];
-    elevationM: (number | null)[];
-  } | null>(null);
-  const [descentElevAligned, setDescentElevAligned] = useState<{
-    distanceKm: number[];
-    elevationM: (number | null)[];
-  } | null>(null);
   const [terrainInput, setTerrainInput] = useState<TerrainInput | null>(null);
+  // Tratti ripidi del TERRENO (linea di massima pendenza dal DEM), non la pendenza lungo la traccia.
+  const ascentSteep = useMemo<SteepSection[]>(() => (terrainInput ? steepSectionsOfPoints(terrainInput.ascent) : []), [terrainInput]);
+  const descentSteep = useMemo<SteepSection[]>(() => (terrainInput ? steepSectionsOfPoints(terrainInput.descent) : []), [terrainInput]);
   const [terrainStatus, setTerrainStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [hlRange, setHlRange] = useState<{ lo: number; hi: number } | null>(null);
   const handleTerrain = useCallback((t: TerrainInput | null, st: "idle" | "loading" | "ready" | "error") => {
@@ -114,9 +109,13 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
     facts: RouteFacts | null;
   } | null>(null);
   const descentAnchoredRef = useRef(false);
+  /** Tocco sulla mappa in pianificazione gita: sosta o pernotto, mai tappe della traccia. */
+  const [outingPoint, setOutingPoint] = useState<{ lng: number; lat: number } | null>(null);
 
   const [slopeVisible, setSlopeVisible] = useState(true);
-  const [avalancheVisible, setAvalancheVisible] = useState(false);
+  const [avalancheVisible, setAvalancheVisible] = useState(true);
+  // Stazioni nivometriche ufficiali e valanghe osservate: accese di default nello scialpinismo.
+  const [observationsVisible, setObservationsVisible] = useState(true);
   const [avalancheGeoJson, setAvalancheGeoJson] = useState<GeoJSON.FeatureCollection | null>(null);
   const [avalancheMeta, setAvalancheMeta] = useState<{
     publicationTime: string | null;
@@ -175,7 +174,6 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
     if (ascentWaypoints.length < 2) {
       if (ascentWaypoints.length === 0) return;
       setAscentCoords(null);
-      setAscentSteep([]);
       return;
     }
     setAscentCoords(buildTrackFromWaypoints(ascentWaypoints));
@@ -197,7 +195,6 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
     if (descentWaypoints.length < 2) {
       if (descentWaypoints.length === 0) return;
       setDescentCoords(null);
-      setDescentSteep([]);
       return;
     }
     setDescentCoords(buildTrackFromWaypoints(descentWaypoints));
@@ -229,64 +226,6 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
   }, [ascentCoords, descentCoords]);
 
   useEffect(() => {
-    if (!ascentCoords || ascentCoords.length < 2) {
-      setAscentSteep([]);
-      setAscentElevAligned(null);
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      const maxPts = Math.min(ascentCoords.length, 500);
-      const { distanceKm, elevationM, sampled } = await sampleElevationsForLine(
-        ascentCoords,
-        maxPts,
-      );
-      if (cancelled) return;
-      const aligned = elevationProfileAlongCoords(
-        ascentCoords,
-        sampled as [number, number][],
-        distanceKm,
-        elevationM,
-      );
-      const elevNums = aligned.elevationM.map((e) => e ?? NaN);
-      setAscentElevAligned(aligned);
-      setAscentSteep(findSteepSegments(aligned.distanceKm, elevNums));
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [ascentCoords]);
-
-  useEffect(() => {
-    if (!descentCoords || descentCoords.length < 2) {
-      setDescentSteep([]);
-      setDescentElevAligned(null);
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      const maxPts = Math.min(descentCoords.length, 500);
-      const { distanceKm, elevationM, sampled } = await sampleElevationsForLine(
-        descentCoords,
-        maxPts,
-      );
-      if (cancelled) return;
-      const aligned = elevationProfileAlongCoords(
-        descentCoords,
-        sampled as [number, number][],
-        distanceKm,
-        elevationM,
-      );
-      const elevNums = aligned.elevationM.map((e) => e ?? NaN);
-      setDescentElevAligned(aligned);
-      setDescentSteep(findSteepSegments(aligned.distanceKm, elevNums));
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [descentCoords]);
-
-  useEffect(() => {
     if (!combinedCoords || combinedCoords.length < 2) {
       setProfileCoords([]);
       setElevGainM(0);
@@ -315,48 +254,18 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
     };
   }, [combinedCoords]);
 
+  // Traccia colorata per classe di pendenza del terreno (30/35/40/45°) appena l'analisi DEM è pronta.
   const routeColoredSegments = useMemo((): RouteColoredSegment[] | null => {
     const segments: RouteColoredSegment[] = [];
-    if (ascentCoords && ascentCoords.length >= 2) {
-      if (ascentElevAligned) {
-        const elev = ascentElevAligned.elevationM.map((e) => e ?? NaN);
-        segments.push(
-          ...buildTrackColoredSegments(
-            ascentCoords,
-            ascentElevAligned.distanceKm,
-            elev,
-            SKI_TRACK_COLORS.ascent,
-          ),
-        );
-      } else {
-        segments.push({
-          coordinates: ascentCoords,
-          color: SKI_TRACK_COLORS.ascent,
-          surface: "unknown",
-        });
-      }
-    }
-    if (descentCoords && descentCoords.length >= 2) {
-      if (descentElevAligned) {
-        const elev = descentElevAligned.elevationM.map((e) => e ?? NaN);
-        segments.push(
-          ...buildTrackColoredSegments(
-            descentCoords,
-            descentElevAligned.distanceKm,
-            elev,
-            SKI_TRACK_COLORS.descent,
-          ),
-        );
-      } else {
-        segments.push({
-          coordinates: descentCoords,
-          color: SKI_TRACK_COLORS.descent,
-          surface: "unknown",
-        });
-      }
-    }
+    const leg = (coords: [number, number][] | null, pts: TerrainPoint[] | undefined, color: string) => {
+      if (!coords || coords.length < 2) return;
+      if (pts && pts.length > 1) segments.push(...buildSlopeColoredSegments(pts, color));
+      else segments.push({ coordinates: coords, color, surface: "unknown" });
+    };
+    leg(ascentCoords, terrainInput?.ascent, SKI_TRACK_COLORS.ascent);
+    leg(descentCoords, terrainInput?.descent, SKI_TRACK_COLORS.descent);
     return segments.length > 0 ? segments : null;
-  }, [ascentCoords, descentCoords, ascentElevAligned, descentElevAligned]);
+  }, [ascentCoords, descentCoords, terrainInput]);
 
   const routeMarkersGeoJson = useMemo(() => {
     return buildRouteMarkersGeoJsonFromTracks(ascentCoords, descentCoords, {
@@ -471,44 +380,53 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
   const onMapInteraction = useCallback(
     (target: V2MapClickTarget) => {
       if (target.kind !== "map") return;
+      // Pianificazione gita: il tocco propone una sosta, la traccia non si modifica.
+      if (outingPlanning) {
+        setOutingPoint({ lng: target.lng, lat: target.lat });
+        return;
+      }
       const wp: V2Waypoint = { lng: target.lng, lat: target.lat };
+      const tooFar = (gap: ReturnType<typeof validateWaypointGap>) => {
+        if (gap.ok) return false;
+        setErr(
+          `Tappa troppo distante (${Math.round(gap.distanceKm * 1000)} m). Massimo ${gap.maxGapKm * 1000} m — aggiungi un punto intermedio.`,
+        );
+        return true;
+      };
       if (trackMode === "ascent") {
-        const prev = ascentWaypoints[ascentWaypoints.length - 1] ?? null;
-        const gap = validateWaypointGap(prev, wp);
-        if (!gap.ok) {
-          setErr(
-            `Tappa troppo distante (${Math.round(gap.distanceKm * 1000)} m). Massimo ${gap.maxGapKm * 1000} m — aggiungi un punto intermedio.`,
-          );
-          return;
-        }
+        // Traccia caricata senza tappe: si parte dalla traccia stessa, cosi' un nuovo punto la estende.
+        const base: V2Waypoint[] =
+          ascentWaypoints.length === 0 && ascentCoords && ascentCoords.length >= 2
+            ? seedWaypointsFromTrack(ascentCoords)
+            : ascentWaypoints;
+        const prev = base[base.length - 1] ?? null;
+        if (tooFar(validateWaypointGap(prev, wp))) return;
         setErr(null);
-        setAscentWaypoints((wps) => [...wps, wp]);
+        setAscentWaypoints([...base, wp]);
         return;
       }
 
       const lastAscent = ascentWaypoints[ascentWaypoints.length - 1] ?? null;
-      const descentList =
-        descentWaypoints.length === 0 && lastAscent ? [lastAscent] : descentWaypoints;
+      const loadedDescent = descentWaypoints.length === 0 && descentCoords && descentCoords.length >= 2;
+      const descentList: V2Waypoint[] = loadedDescent
+        ? seedWaypointsFromTrack(descentCoords)
+        : descentWaypoints.length === 0 && lastAscent
+          ? [lastAscent]
+          : descentWaypoints;
       const prev = descentList[descentList.length - 1] ?? lastAscent;
-      const gap = validateWaypointGap(prev, wp);
-      if (!gap.ok) {
-        setErr(
-          `Tappa troppo distante (${Math.round(gap.distanceKm * 1000)} m). Massimo ${gap.maxGapKm * 1000} m — aggiungi un punto intermedio.`,
-        );
-        return;
-      }
+      if (tooFar(validateWaypointGap(prev, wp))) return;
       setErr(null);
-      if (lastAscent) descentAnchoredRef.current = true;
+      if (lastAscent && !loadedDescent) descentAnchoredRef.current = true;
       setDescentWaypoints([...descentList, wp]);
     },
-    [trackMode, ascentWaypoints, descentWaypoints],
+    [outingPlanning, trackMode, ascentWaypoints, descentWaypoints, ascentCoords, descentCoords],
   );
 
   const selectTrackMode = (mode: SkiTrackMode) => {
     setTrackMode(mode);
     if (mode !== "descent") return;
     const lastAscent = ascentWaypoints[ascentWaypoints.length - 1];
-    if (!lastAscent || descentWaypoints.length > 0) return;
+    if (!lastAscent || descentWaypoints.length > 0 || (descentCoords && descentCoords.length >= 2)) return;
     descentAnchoredRef.current = true;
     setDescentWaypoints([lastAscent]);
   };
@@ -540,6 +458,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
 
   const closeOutingPlanner = () => {
     setOutingPlanning(false);
+    setOutingPoint(null);
     if (routeId) router.replace(`/v2/scialpinismo?route=${encodeURIComponent(routeId)}`);
   };
 
@@ -563,8 +482,6 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
     setElevGainM(0);
     setElevLossM(0);
     setProfileCoords([]);
-    setAscentSteep([]);
-    setDescentSteep([]);
     setErr(null);
   };
 
@@ -618,77 +535,37 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
               onChange={(a) => router.push(`/v2/plan?activity=${encodeURIComponent(a)}`)}
               className="mt-2"
             />
-            <p className="mt-2 text-xs text-[color:var(--hmr-muted)]">
-              Traccia libera punto a punto, salita e discesa separate: max {SKI_MAX_WAYPOINT_GAP_KM * 1000} m tra tappe,
-              campionamento ogni {SKI_DENSIFY_STEP_M} m con analisi pendenza.
-            </p>
-            <Link
-              href="/v2/scialpinismo/esplora"
-              className="mt-2 mr-2 inline-block rounded-lg border border-[color:var(--hmr-border)] px-2.5 py-1 text-xs text-[color:var(--hmr-muted)]"
-            >
-              Esplora mappa
-            </Link>
-            <Link
-              href={outingNewHref("ski")}
-              className="mt-2 inline-block rounded-lg border border-[color:var(--hmr-accent)]/50 px-2.5 py-1 text-xs text-[color:var(--hmr-accent)]"
-            >
-              + Aggiungi gita (GPX)
-            </Link>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <InfoButton label="Come si usa" title="Come tracciare la gita" icon="info">
+                <div className="space-y-2 text-[13px] leading-snug">
+                  <p>
+                    Clicca sulla mappa per aggiungere tappe, punto a punto: salita e discesa sono tracce separate (max{" "}
+                    {SKI_MAX_WAYPOINT_GAP_KM * 1000} m tra due punti).
+                  </p>
+                  <p>La discesa parte automaticamente dall&apos;ultimo punto di salita.</p>
+                  <p>
+                    La traccia non segue i sentieri: le tappe sono unite in linea retta (un punto ogni {SKI_DENSIFY_STEP_M} m). La pendenza è
+                    quella del terreno nella direzione di massima pendenza (linea di caduta), calcolata dal DEM ogni 5 m lungo la traccia e
+                    nei 10 m ai lati: un traverso su un pendio di 38° risulta 38° anche se la traccia sale piano. Colori: giallo da 30°,
+                    arancio da 35°, rosso da 40°, viola da 45°.
+                  </p>
+                  <p>Su una traccia caricata, un nuovo punto la estende senza cancellarla. In pianificazione gita il tocco aggiunge una sosta.</p>
+                </div>
+              </InfoButton>
+              <Link
+                href="/v2/scialpinismo/esplora"
+                className="ui-chip !text-[12px]"
+              >
+                Esplora mappa
+              </Link>
+              <Link
+                href={outingNewHref("ski")}
+                className="ui-chip !text-[12px] !border-[color:var(--hmr-accent)]/50 !text-[color:var(--hmr-accent)]"
+              >
+                + Gita (GPX)
+              </Link>
+            </div>
           </div>
-
-          <section className="rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)] p-2.5">
-            <p className="text-[10px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
-              Layer mappa
-            </p>
-            <label className="mt-2 flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={slopeVisible}
-                onChange={(e) => setSlopeVisible(e.target.checked)}
-              />
-              Pendenza (OpenSlopeMap)
-            </label>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {SLOPE_LEGEND.filter((item) => item.color !== "transparent").map((item) => (
-                <span key={item.label} className="inline-flex items-center gap-1 text-[10px]">
-                  <span
-                    className="inline-block h-2.5 w-2.5 rounded-sm border border-black/20"
-                    style={{ background: item.color }}
-                  />
-                  {item.label}
-                </span>
-              ))}
-            </div>
-
-            <label className="mt-3 flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={avalancheVisible}
-                onChange={(e) => setAvalancheVisible(e.target.checked)}
-              />
-              Bollettino valanghe (EAWS)
-            </label>
-            {avalancheMeta ? (
-              <p className="mt-1 text-[10px] text-[color:var(--hmr-muted)]">
-                {avalancheMeta.available && avalancheMeta.publicationTime
-                  ? `Bollettino del ${new Date(avalancheMeta.publicationTime).toLocaleString("it-IT")}${
-                      avalancheMeta.validUntil ? ` · valido fino a ${new Date(avalancheMeta.validUntil).toLocaleString("it-IT")}` : ""
-                    }`
-                  : (avalancheMeta.message ?? "Fonte AINEVA / avalanche.report")}
-              </p>
-            ) : null}
-            <div className="mt-2 flex flex-col gap-0.5">
-              {AVALANCHE_LEGEND.map((item) => (
-                <span key={item.level} className="inline-flex items-center gap-1.5 text-[10px]">
-                  <span
-                    className="inline-block h-2.5 w-5 rounded-sm border border-black/20"
-                    style={{ background: item.color }}
-                  />
-                  {item.label}
-                </span>
-              ))}
-            </div>
-          </section>
 
           <div className="flex gap-1">
             {(["ascent", "descent"] as SkiTrackMode[]).map((mode) => (
@@ -711,28 +588,6 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
               </button>
             ))}
           </div>
-          <p className="text-[10px] text-[color:var(--hmr-muted)]">
-            Clicca sulla mappa per aggiungere tappe (max {SKI_MAX_WAYPOINT_GAP_KM * 1000} m tra
-            due punti). La discesa parte automaticamente dall&apos;ultimo punto di salita. Tratti
-            con pendenza &gt;{SKI_GRADE_WARN_PCT}% sono evidenziati in arancio (&gt;
-            {SKI_GRADE_ALERT_PCT}% in rosso).
-          </p>
-
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded-lg bg-[color:var(--hmr-elev)] p-2">
-              <div className="text-[9px] uppercase text-[color:var(--hmr-faint)]">Salita</div>
-              <div className="font-medium" style={{ color: SKI_TRACK_COLORS.ascent }}>
-                {ascentWaypoints.length} tappe
-              </div>
-            </div>
-            <div className="rounded-lg bg-[color:var(--hmr-elev)] p-2">
-              <div className="text-[9px] uppercase text-[color:var(--hmr-faint)]">Discesa</div>
-              <div className="font-medium" style={{ color: SKI_TRACK_COLORS.descent }}>
-                {descentWaypoints.length} tappe
-              </div>
-            </div>
-          </div>
-
           <div className="grid grid-cols-4 gap-2 text-center text-xs">
             <div className="rounded-lg bg-[color:var(--hmr-elev)] p-2">
               <div className="text-[9px] uppercase text-[color:var(--hmr-faint)]">Km</div>
@@ -774,29 +629,124 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
             </button>
           </div>
 
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Livelli mappa">
+            <button
+              type="button"
+              aria-pressed={slopeVisible}
+              onClick={() => setSlopeVisible((v) => !v)}
+              className={`ui-chip !text-[12px] ${slopeVisible ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
+            >
+              Pendenza
+            </button>
+            <button
+              type="button"
+              aria-pressed={avalancheVisible}
+              onClick={() => setAvalancheVisible((v) => !v)}
+              className={`ui-chip !text-[12px] ${avalancheVisible ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
+            >
+              Valanghe
+            </button>
+            <button
+              type="button"
+              aria-pressed={observationsVisible}
+              onClick={() => setObservationsVisible((v) => !v)}
+              className={`ui-chip !text-[12px] ${observationsVisible ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
+            >
+              Neve e valanghe osservate
+            </button>
+            <InfoButton label="Legenda" title="Legenda dei livelli" icon="info">
+              <div className="space-y-4">
+                <section>
+                  <h3 className="ui-eyebrow mb-1.5">Pendenza del terreno (DEM Mapterhorn)</h3>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+                    {SLOPE_LEGEND.filter((item) => item.color !== "transparent").map((item) => (
+                      <span key={item.label} className="inline-flex items-center gap-1.5 text-[12px]">
+                        <span className="inline-block h-3 w-3 rounded-sm border border-black/20" style={{ background: item.color }} />
+                        {item.label}
+                      </span>
+                    ))}
+                  </div>
+                </section>
+                <section>
+                  <h3 className="ui-eyebrow mb-1.5">Altezza neve misurata (stazioni ufficiali)</h3>
+                  <HsLegend />
+                  <p className="mt-1.5 text-[12px] text-[color:var(--hmr-muted)]">
+                    Cerchi: stazioni nivometriche (altezza neve e neve fresca 24 h). Triangoli: valanghe osservate, più chiari se vecchie.
+                    Tocca un simbolo per storico, bollettini dei giorni scorsi e previsione.
+                  </p>
+                </section>
+                <section>
+                  <h3 className="ui-eyebrow mb-1.5">Bollettino valanghe (EAWS)</h3>
+                  {avalancheMeta ? (
+                    <p className="mb-2 text-[12px] text-[color:var(--hmr-muted)]">
+                      {avalancheMeta.available && avalancheMeta.publicationTime
+                        ? `Bollettino del ${new Date(avalancheMeta.publicationTime).toLocaleString("it-IT")}${
+                            avalancheMeta.validUntil ? ` · valido fino a ${new Date(avalancheMeta.validUntil).toLocaleString("it-IT")}` : ""
+                          }`
+                        : (avalancheMeta.message ?? "Fonte AINEVA / avalanche.report")}
+                    </p>
+                  ) : null}
+                  <div className="flex flex-col gap-1">
+                    {AVALANCHE_LEGEND.map((item) => (
+                      <span key={item.level} className="inline-flex items-center gap-2 text-[12px]">
+                        <span className="inline-block h-3 w-6 rounded-sm border border-black/20" style={{ background: item.color }} />
+                        {item.label}
+                      </span>
+                    ))}
+                  </div>
+                </section>
+              </div>
+            </InfoButton>
+          </div>
+
           {(ascentSteep.length > 0 || descentSteep.length > 0) && (
-            <section className="rounded-lg border border-[color:var(--hmr-warn)]/40 bg-[color:var(--hmr-warn)]/10 p-2.5 text-xs">
-              <p className="font-medium text-[color:var(--hmr-warn)]">Tratti ripidi</p>
-              {ascentSteep.length > 0 ? (
-                <ul className="mt-1 space-y-0.5 text-[color:var(--hmr-muted)]">
-                  {ascentSteep.map((s, i) => (
-                    <li key={`a-${i}`}>
-                      Salita km {s.kmStart.toFixed(2)}–{s.kmEnd.toFixed(2)}: pendenza max{" "}
-                      {s.gradePctMax.toFixed(0)}% ({s.severity === "alert" ? "critica" : "attenzione"})
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {descentSteep.length > 0 ? (
-                <ul className="mt-1 space-y-0.5 text-[color:var(--hmr-muted)]">
-                  {descentSteep.map((s, i) => (
-                    <li key={`d-${i}`}>
-                      Discesa km {s.kmStart.toFixed(2)}–{s.kmEnd.toFixed(2)}: pendenza max{" "}
-                      {s.gradePctMax.toFixed(0)}% ({s.severity === "alert" ? "critica" : "attenzione"})
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+            <section className="flex items-center gap-2 rounded-lg border border-[color:var(--hmr-warn)]/40 bg-[color:var(--hmr-warn)]/10 p-2.5 text-xs">
+              <p className="min-w-0 flex-1">
+                <span className="font-medium text-[color:var(--hmr-warn)]">Tratti ripidi</span>{" "}
+                <span className="text-[color:var(--hmr-muted)]">
+                  {ascentSteep.length + descentSteep.length} sopra 30° · max{" "}
+                  {Math.round(Math.max(...ascentSteep.map((x) => x.maxSlope), ...descentSteep.map((x) => x.maxSlope)))}°
+                </span>
+              </p>
+              <InfoButton
+                label="Elenco"
+                title="Tratti ripidi del terreno"
+                subtitle="Pendenza nella direzione di massima pendenza (DEM), non lungo la traccia. Tocca un tratto per vederlo."
+              >
+                {(
+                  [
+                    ["Salita", ascentSteep],
+                    ["Discesa", descentSteep],
+                  ] as const
+                ).map(([leg, list]) =>
+                  list.length ? (
+                    <section key={leg} className="mb-3">
+                      <h3 className="ui-eyebrow mb-1.5">{leg}</h3>
+                      <ul className="space-y-1">
+                        {list.map((x, i) => (
+                          <li key={i}>
+                            <button
+                              type="button"
+                              className="flex w-full items-center gap-2 rounded-lg border border-[color:var(--hmr-border)]/60 px-2 py-1.5 text-left"
+                              onClick={() => setFlyTo({ lng: x.maxPoint.lng, lat: x.maxPoint.lat, zoom: 16, key: Date.now() })}
+                            >
+                              <span
+                                className="inline-block h-3 w-3 shrink-0 rounded-sm"
+                                style={{ background: SLOPE_COLOR_CLASSES[slopeClassIndex(x.maxSlope)].color }}
+                              />
+                              <span className="min-w-0 flex-1 text-[12.5px]">
+                                km {x.kmStart.toFixed(2)}–{x.kmEnd.toFixed(2)} · {Math.round(x.lengthM)} m
+                                {x.aspect ? ` · esp. ${ASPECT_IT[x.aspect]}` : ""}
+                              </span>
+                              <span className="shrink-0 text-[12.5px] font-semibold tabular-nums">{Math.round(x.maxSlope)}°</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ) : null,
+                )}
+              </InfoButton>
             </section>
           )}
 
@@ -911,10 +861,50 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
               avalancheGeoJson={avalancheGeoJson}
               avalancheVisible={avalancheVisible}
               avalancheOpacity={SKI_AVALANCHE_DEFAULT_OPACITY}
-              terrain3d
+              observationsVisible={observationsVisible}
+              allow3d={false}
               mapSport="ski"
               outingStopsGeoJson={outingPlanning ? outingDraft.stopsGeoJson : null}
             />
+            {outingPlanning && outingPoint ? (
+              <div className="absolute inset-x-2 bottom-2 flex justify-center">
+                <div className="ui-glass v2-anim-in pointer-events-auto w-full max-w-[380px] rounded-lg p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[13.5px] font-bold">Punto della gita</p>
+                      <p className="truncate text-[11.5px] text-[color:var(--hmr-muted)]">
+                        {outingPoint.lat.toFixed(5)}, {outingPoint.lng.toFixed(5)} · la traccia non cambia
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => setOutingPoint(null)} className="ui-icon-btn !h-9 !w-9 shrink-0" aria-label="Annulla">
+                      ×
+                    </button>
+                  </div>
+                  <div className="mt-2.5 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      className="ui-btn ui-btn-sm ui-btn-primary"
+                      onClick={() => {
+                        outingDraft.addStop({ kind: "other", name: "", lng: outingPoint.lng, lat: outingPoint.lat });
+                        setOutingPoint(null);
+                      }}
+                    >
+                      Sosta
+                    </button>
+                    <button
+                      type="button"
+                      className="ui-btn ui-btn-sm"
+                      onClick={() => {
+                        outingDraft.addStop({ kind: "bivouac", name: "", lng: outingPoint.lng, lat: outingPoint.lat, overnight: true });
+                        setOutingPoint(null);
+                      }}
+                    >
+                      Pernotto
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
             {showTrackBanner ? (
               <V2SkiRouteBanner
                 name={name || "Percorso scialpinismo"}

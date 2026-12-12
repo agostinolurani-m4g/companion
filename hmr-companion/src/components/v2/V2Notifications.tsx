@@ -111,7 +111,7 @@ export function V2NotificationsList({ onNavigate }: { onNavigate?: () => void })
   if (!items.length) {
     return (
       <p className="p-3 text-xs text-[color:var(--hmr-muted)]">
-        Nessuna notifica. Qui trovi complimenti, commenti, menzioni, nuovi record e corone sui segmenti.
+        Nessuna notifica. Qui trovi complimenti, commenti, menzioni e aggiornamenti sulle tue uscite.
       </p>
     );
   }

@@ -10,6 +10,7 @@ import Skeleton from "@/components/v2/ui/Skeleton";
 import V2ReportButton from "@/components/v2/V2ReportButton";
 import V2CertBadge, { V2VerifiedTitles } from "@/components/v2/V2CertBadge";
 import { timeAgoIt } from "@/lib/feed/pure";
+import { FEATURES } from "@/lib/features";
 import { V2NotificationsList } from "@/components/v2/V2Notifications";
 
 type Props = {
@@ -488,22 +489,24 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
                   ))}
                 </select>
               </label>
-              <label className="grid gap-1 text-xs">
-                Classifiche dei segmenti (facoltativo)
-                <select
-                  value={form.gender}
-                  onChange={(e) => setForm((f) => ({ ...f, gender: e.target.value as typeof f.gender }))}
-                  className="rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm"
-                >
-                  <option value="">Non dichiarato</option>
-                  <option value="f">Donne</option>
-                  <option value="m">Uomini</option>
-                  <option value="x">Non binario</option>
-                </select>
-                <span className="text-[10.5px] text-[color:var(--hmr-faint)]">
-                  Serve solo a filtrare le classifiche dei segmenti; non compare sul profilo.
-                </span>
-              </label>
+              {FEATURES.segments ? (
+                <label className="grid gap-1 text-xs">
+                  Classifiche dei segmenti (facoltativo)
+                  <select
+                    value={form.gender}
+                    onChange={(e) => setForm((f) => ({ ...f, gender: e.target.value as typeof f.gender }))}
+                    className="rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm"
+                  >
+                    <option value="">Non dichiarato</option>
+                    <option value="f">Donne</option>
+                    <option value="m">Uomini</option>
+                    <option value="x">Non binario</option>
+                  </select>
+                  <span className="text-[10.5px] text-[color:var(--hmr-faint)]">
+                    Serve solo a filtrare le classifiche dei segmenti; non compare sul profilo.
+                  </span>
+                </label>
+              ) : null}
               <button
                 type="button"
                 disabled={saving}

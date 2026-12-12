@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import V2PhotoCapture from "@/components/v2/V2PhotoCapture";
 import { V2ReportCreateSheet } from "@/components/v2/V2ReportSheet";
 import { useConfirm } from "@/components/v2/ui/ConfirmDialog";
+import { FEATURES } from "@/lib/features";
 import type { FieldReportKind } from "@/lib/field-reports";
 import { activityLabel, isUserRouteActivity, isWinterSport, PLANNER_ACTIVITIES } from "@/lib/sports";
 
@@ -423,12 +424,14 @@ export default function V2ConnectedAccounts() {
                   >
                     {a.community_consent ? "Togli dalla heatmap community" : "Aggiungi alla heatmap community"}
                   </button>
-                  <a
-                    href={`/v2/segmenti/nuovo?activity=${encodeURIComponent(a.id)}`}
-                    className="rounded-full border border-[color:var(--hmr-border)] px-2.5 py-1 text-[11px]"
-                  >
-                    Crea segmento
-                  </a>
+                  {FEATURES.segments ? (
+                    <a
+                      href={`/v2/segmenti/nuovo?activity=${encodeURIComponent(a.id)}`}
+                      className="rounded-full border border-[color:var(--hmr-border)] px-2.5 py-1 text-[11px]"
+                    >
+                      Crea segmento
+                    </a>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => void markDone(a, "done")}

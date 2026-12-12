@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireV2Beta } from "@/lib/auth";
+import { FEATURES } from "@/lib/features";
 import { getDb } from "@/lib/db";
 import { lineLengthM } from "@/lib/segments/match";
 import { serializeSegment } from "@/lib/segments/serialize";
@@ -18,6 +19,7 @@ const SPORTS = new Set<string>(USER_ROUTE_ACTIVITIES);
 
 /** GET ?bbox=south,west,north,east[&sport=] → segmenti visibili nell'area; senza bbox → i miei. */
 export async function GET(req: Request) {
+  if (!FEATURES.segments) return NextResponse.json({ error: "Non trovato" }, { status: 404 });
   const auth = await requireV2Beta();
   if (!auth) return NextResponse.json({ error: "Non autorizzato" }, { status: 403 });
   const url = new URL(req.url);
@@ -62,6 +64,7 @@ function validCoords(raw: unknown): GeoJSON.Position[] | null {
 
 /** Crea un segmento e cerca subito i passaggi su tutte le attività note. */
 export async function POST(req: Request) {
+  if (!FEATURES.segments) return NextResponse.json({ error: "Non trovato" }, { status: 404 });
   const auth = await requireV2Beta();
   if (!auth) return NextResponse.json({ error: "Non autorizzato" }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as PostBody;

@@ -170,8 +170,23 @@ export function deriveNewSnow(series: SeriesPoint[], hours: number): number | nu
   return hn < 1 ? 0 : Math.round(hn);
 }
 
+/**
+ * Hook opzionale: riceve la serie completa di ogni stazione scaricata (prima che venga ridotta all'ultima lettura).
+ * Serve ad alimentare lo storico giornaliero (`snow_station_daily`) senza cambiare i provider.
+ */
+export const seriesSink: { current: ((provider: SnowProviderId, code: string, series: SeriesPoint[]) => void) | null } = {
+  current: null,
+};
+
 /** Dalla serie all'ultima lettura (richiede almeno un HS valido); la temperatura vale se entro 2 h. */
 export function summarizeSeries(provider: SnowProviderId, code: string, series: SeriesPoint[]): SnowObservation | null {
+  if (seriesSink.current && series.length) {
+    try {
+      seriesSink.current(provider, code, series);
+    } catch {
+      /* lo storico non deve mai rompere la lettura */
+    }
+  }
   const withHs = series.filter((p) => p.hs != null).sort((a, b) => a.t - b.t);
   if (!withHs.length) return null;
   const last = withHs[withHs.length - 1];

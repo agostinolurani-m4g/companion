@@ -34,7 +34,7 @@ function ThemedRoot({ children }: { children: React.ReactNode }) {
     const color = theme === "light" ? "#e7e4de" : "#131619";
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", color));
   }, [theme]);
-  return <div className={`v2-theme ${theme === "light" ? "v2-light" : ""} flex h-[100dvh] min-h-0`}>{children}</div>;
+  return <div className={`v2-theme ${theme === "light" ? "v2-light" : ""} flex h-[100dvh] min-h-0 print:block print:h-auto`}>{children}</div>;
 }
 
 type Props = {
@@ -116,15 +116,19 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
   useEffect(() => {
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
     router.prefetch("/v2/sos");
+    router.prefetch("/v2/aiuto");
     const idle = (window as unknown as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
-    const warm = () => void import("@/components/v2/V2SosLive").catch(() => {});
+    const warm = () => {
+      void import("@/components/v2/V2SosLive").catch(() => {});
+      void import("@/components/v2/V2HelpNearby").catch(() => {});
+    };
     if (idle) idle(warm);
     else setTimeout(warm, 3000);
   }, [router]);
 
   return (
     <>
-      <aside className="z-30 hidden w-[76px] shrink-0 flex-col items-center border-r border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] py-3 lg:flex">
+      <aside className="z-30 hidden w-[76px] shrink-0 flex-col items-center print:!hidden border-r border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] py-3 lg:flex">
         <Link href="/v2/plan" className="mb-4" aria-label="HMR · home">
           <BrandMark />
         </Link>
@@ -140,7 +144,7 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
       </aside>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-50 flex border-t border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 flex print:hidden border-t border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] lg:hidden"
         style={{ paddingBottom: "var(--safe-bottom)", height: "calc(var(--v2-tabbar) + var(--safe-bottom))" }}
         aria-label="Navigazione principale"
       >
@@ -162,7 +166,7 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
               >
                 <Icon name={l.icon} size={22} strokeWidth={on ? 2 : 1.7} />
               </span>
-              {l.label}
+              {l.short ?? l.label}
             </Link>
           );
         })}
@@ -206,13 +210,13 @@ export default function V2Shell({ children, username, isAdmin = false }: Props) 
         <Suspense fallback={<aside className="hidden w-[76px] shrink-0 lg:block" />}>
           <ShellNav username={username} isAdmin={isAdmin} />
         </Suspense>
-        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col pb-[calc(var(--v2-tabbar)+var(--safe-bottom))] lg:pb-0">
-          <div className="empty:hidden shrink-0 px-2 pt-2 lg:px-3">
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col print:block print:pb-0 pb-[calc(var(--v2-tabbar)+var(--safe-bottom))] lg:pb-0">
+          <div className="empty:hidden shrink-0 print:hidden px-2 pt-2 lg:px-3">
             <V2CheckinBanner />
           </div>
           {children}
         </main>
-        {username ? <V2Onboarding /> : null}
+        {username ? <div className="print:hidden"><V2Onboarding /></div> : null}
       </ThemedRoot>
     </V2ThemeProvider>
   );

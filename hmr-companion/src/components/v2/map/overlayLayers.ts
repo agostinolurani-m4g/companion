@@ -6,7 +6,8 @@ import {
   overlayLayerId,
   overlaySourceId,
 } from "@/lib/map/overlay-urls";
-import { SLOPE_TILES_URL } from "@/lib/ski-overlays";
+import { SLOPE_ATTRIBUTION, SLOPE_TILES_URL } from "@/lib/ski-overlays";
+import { ensureSlopeProtocol, SLOPE_MAX_ZOOM, SLOPE_MIN_ZOOM, SLOPE_TILE_SIZE } from "@/lib/map/slope-protocol";
 import { pickStyleFont } from "@/lib/map/topo-style";
 import {
   AVALANCHE_FILL_COLOR,
@@ -57,6 +58,27 @@ function addRasterOverlay(
     id: layerId,
     type: "raster",
     source: sourceId,
+    paint: { "raster-opacity": opacity, "raster-fade-duration": 200 },
+    layout: { visibility: visible ? "visible" : "none" },
+  });
+}
+
+/** Pendenza del terreno calcolata nel browser dal DEM Mapterhorn (protocollo hmr-slope). */
+function addSlopeOverlay(map: MaplibreMap, visible: boolean, opacity: number) {
+  if (!SLOPE_TILES_URL || map.getSource("ski-slope")) return;
+  ensureSlopeProtocol();
+  map.addSource("ski-slope", {
+    type: "raster",
+    tiles: [SLOPE_TILES_URL],
+    tileSize: SLOPE_TILE_SIZE,
+    minzoom: SLOPE_MIN_ZOOM,
+    maxzoom: SLOPE_MAX_ZOOM,
+    attribution: SLOPE_ATTRIBUTION,
+  });
+  map.addLayer({
+    id: "ski-slope",
+    type: "raster",
+    source: "ski-slope",
     paint: { "raster-opacity": opacity, "raster-fade-duration": 200 },
     layout: { visibility: visible ? "visible" : "none" },
   });
@@ -125,7 +147,7 @@ export function addOverlaySourcesAndLayers(map: MaplibreMap, opts: OverlayLayerO
   const font = pickStyleFont(map);
   ensureArrowImage(map);
 
-  addRasterOverlay(map, "ski-slope", "ski-slope", SLOPE_TILES_URL, opts.slopeVisible, opts.slopeOpacity);
+  addSlopeOverlay(map, opts.slopeVisible, opts.slopeOpacity);
   addSportRasterOverlays(map, opts);
 
   map.addSource("ski-avalanche", { type: "geojson", data: EMPTY_FC });

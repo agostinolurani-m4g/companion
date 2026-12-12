@@ -1124,3 +1124,29 @@ body {
     font-size: 15px;
   }
 }
+
+/* Roadbook: stampa A4 compatta, nero su bianco */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .roadbook-root,
+  .roadbook-sheet {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .roadbook-sheet tr,
+  .roadbook-sheet li {
+    break-inside: avoid;
+  }
+  .roadbook-sheet h2 {
+    break-after: avoid;
+  }
+}

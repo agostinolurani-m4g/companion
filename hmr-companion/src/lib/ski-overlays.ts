@@ -1,24 +1,25 @@
 import { lineLengthKm } from "@/lib/osrm-route";
-export const SLOPE_TILES_URL =
-  process.env.NEXT_PUBLIC_SLOPE_TILES_URL?.trim() ||
-  "/api/v2/ski/slope-tiles/{z}/{x}/{y}";
+/**
+ * Tile pendenza calcolati nel browser dal DEM Mapterhorn (protocollo `hmr-slope://`, vedi
+ * `src/lib/map/slope-protocol.ts`). Resta una stringa non vuota: i chiamanti la usano come flag.
+ */
+export const SLOPE_TILES_URL = "hmr-slope://{z}/{x}/{y}";
 
 /** @deprecated Valanghe ora via GeoJSON /api/v2/ski/avalanche */
 export const AVALANCHE_TILES_URL =
   process.env.NEXT_PUBLIC_AVALANCHE_TILES_URL?.trim() || "";
 
-/** Legenda OpenSlopeMap overlay LR (Alpi) — soglie pendenza in gradi. */
+/** Legenda overlay pendenza del terreno (linea di caduta, DEM Mapterhorn): soglie in gradi. */
 export const SLOPE_LEGEND = [
-  { label: "≤30°", color: "transparent" },
-  { label: ">30°", color: "#ffff00" },
-  { label: ">35°", color: "#ffd700" },
-  { label: ">40°", color: "#ffa500" },
-  { label: ">45°", color: "#ff8c00" },
-  { label: ">50°", color: "#ff4500" },
-  { label: ">55°", color: "#ff0000" },
-  { label: ">60°", color: "#cc0000" },
-  { label: ">70°", color: "#800000" },
+  { label: "<30°", color: "transparent" },
+  { label: "30–35°", color: "#facc15" },
+  { label: "35–40°", color: "#f97316" },
+  { label: "40–45°", color: "#dc2626" },
+  { label: ">45°", color: "#7e22ce" },
 ] as const;
+
+/** Fonte dei tile pendenza. */
+export const SLOPE_ATTRIBUTION = "Pendenza: DEM © Mapterhorn";
 
 /** Scala europea pericolo valanghe (EAWS). */
 export const AVALANCHE_LEGEND = [
@@ -34,8 +35,8 @@ export const SKI_TRACK_COLORS = {
   descent: "#a99bd9",
 } as const;
 
-/** Opacità fissa overlay pendenza: abbastanza trasparente da lasciar leggere la mappa sotto. */
-export const SKI_SLOPE_DEFAULT_OPACITY = 0.2;
+/** Opacità overlay pendenza: i colori pieni coprono la mappa, quindi si lascia trasparire il rilievo. */
+export const SKI_SLOPE_DEFAULT_OPACITY = 0.55;
 
 /** Opacità fissa bollettino valanghe (~1/3 del valore precedente). */
 export const SKI_AVALANCHE_DEFAULT_OPACITY = 0.45 / 3;

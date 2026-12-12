@@ -39,6 +39,9 @@
     "import:c2c:waypoints": "tsx scripts/import-c2c-waypoints.ts",
     "import:snow-stations": "tsx scripts/import-snow-stations.ts",
     "import:avalanche-incidents": "tsx scripts/import-avalanche-incidents.ts",
+    "collect:snow": "tsx scripts/collect-snow-history.ts",
+    "backfill:snow": "tsx scripts/backfill-snow-history.ts",
+    "backtest:snow": "tsx scripts/backtest-snow-forecast.ts",
     "bundle:eaws:east": "tsx scripts/bundle-eaws-regions.ts"
   },
   "dependencies": {

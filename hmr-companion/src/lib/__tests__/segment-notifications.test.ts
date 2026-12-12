@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { compactTrack } from "@/lib/activities/geo";
 import { ingestActivity } from "@/lib/activities/ingest";
 import { migrateActivitiesStore } from "@/lib/activities/store";
@@ -11,6 +11,9 @@ import {
   segmentLeaderboard,
   setAthleteGender,
 } from "@/lib/segments/store";
+
+// Le notifiche di segmento sono dietro il flag: qui testiamo la funzione accesa.
+vi.mock("@/lib/features", () => ({ FEATURES: { segments: true } }));
 
 function northLine(lng: number, lat0: number, n: number, ele0 = 1000, grade = 1.11): GeoJSON.Position[] {
   return Array.from({ length: n }, (_, i) => [lng, lat0 + i * 1e-4, ele0 + i * grade]);

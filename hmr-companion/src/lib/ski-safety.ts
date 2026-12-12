@@ -118,22 +118,37 @@ export function pickBulletinForDate(candidates: readonly (RegionBulletin | null 
   return best;
 }
 
-export type BulletinAttribution = { text: string; license: string | null; licenseUrl: string | null; note: string | null };
+export type BulletinAttribution = {
+  text: string;
+  license: string | null;
+  licenseUrl: string | null;
+  /** Pagina open data del distributore (es. AINEVA), da citare insieme alla fonte. */
+  sourceUrl: string | null;
+  note: string | null;
+};
 
 const CC_BY_4 = "https://creativecommons.org/licenses/by/4.0/";
+export const AINEVA_OPEN_DATA_URL = "https://bollettini.aineva.it/more/open-data";
 
 /**
  * Attribuzione e licenza del bollettino per regione. Euregio (Tirolo, Alto Adige, Trentino), Carinzia e SLF:
- * CC BY 4.0 (avalanche.report/more/open-data). AINEVA: nessuna licenza esplicita, usato con permesso richiesto:
- * solo attribuzione e link, testo non rielaborato.
+ * CC BY 4.0 (avalanche.report/more/open-data). AINEVA (Piemonte, Valle d'Aosta, Lombardia, Veneto, FVG, Marche):
+ * CC BY 4.0, confermato da AINEVA via email il 2026-12-10. Va citato AINEVA (distributore) e l'amministrazione
+ * regionale/provinciale (proprietaria del dato), o in alternativa la pagina open data; nessuna ulteriore autorizzazione.
  */
 export function bulletinAttribution(regionId: string, providerName: string, website: string | null): BulletinAttribution {
-  const by = (name: string): BulletinAttribution => ({ text: `${name}${website ? ` (${website})` : ""}`, license: "CC BY 4.0", licenseUrl: CC_BY_4, note: null });
+  const by = (name: string): BulletinAttribution => ({ text: `${name}${website ? ` (${website})` : ""}`, license: "CC BY 4.0", licenseUrl: CC_BY_4, sourceUrl: null, note: null });
   if (/^(IT-32-BZ|IT-32-TN|AT-07)(-|$)/.test(regionId) || /^AT-02(-|$)/.test(regionId) || /^CH(-|$)/.test(regionId)) return by(providerName);
   if (/^IT-(21|23|25|34|36|57)(-|$)/.test(regionId)) {
-    return { text: `${providerName} (AINEVA)${website ? ` (${website})` : ""}`, license: null, licenseUrl: null, note: "Nessuna licenza esplicita: testo riprodotto senza modifiche, fonte e link all'originale." };
+    return {
+      text: `${providerName}: dato dell'amministrazione regionale, distribuito da AINEVA`,
+      license: "CC BY 4.0",
+      licenseUrl: CC_BY_4,
+      sourceUrl: AINEVA_OPEN_DATA_URL,
+      note: "Il bollettino ha valenza sinottica regionale: AINEVA e gli enti regionali non rispondono dell'uso per scopi diversi, l'interpretazione resta dell'utente.",
+    };
   }
-  return { text: `${providerName}${website ? ` (${website})` : ""}`, license: null, licenseUrl: null, note: "Licenza da verificare presso il servizio valanghe originale." };
+  return { text: `${providerName}${website ? ` (${website})` : ""}`, license: null, licenseUrl: null, sourceUrl: null, note: "Licenza da verificare presso il servizio valanghe originale." };
 }
 
 /* ------------------------------------------------------------------ */

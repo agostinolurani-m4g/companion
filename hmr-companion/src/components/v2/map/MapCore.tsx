@@ -24,7 +24,7 @@ import type { MapOverlayId } from "@/lib/sports";
 import { SPORTS } from "@/lib/sports";
 import { SKI_AVALANCHE_DEFAULT_OPACITY, SKI_SLOPE_DEFAULT_OPACITY } from "@/lib/ski-overlays";
 import Icon from "@/components/v2/ui/Icon";
-import { EMPTY_FC } from "./constants";
+import { EMPTY_FC, TERRAIN_3D_PITCH } from "./constants";
 import { circlePolygon, setGeoJson } from "./geojson";
 import { attachGlobalHandlers, bindLayerHandlers } from "./mapHandlers";
 import { addOverlaySourcesAndLayers, ROUTE_DEFAULT_COLOR, setRouteTheme, setSportOverlayVisibility } from "./overlayLayers";
@@ -40,6 +40,8 @@ import { useV2Theme } from "@/components/v2/ui/theme";
 import { attachMapImages } from "./mapImages";
 import { rainViewerTilePath, rainViewerTilesUrl } from "@/lib/map/rainviewer";
 import { useSnowCover } from "./realism/useSnowCover";
+import { useObservationsLayer } from "./observationsLayer"; // [observations]
+import { ObservationDetail } from "@/components/v2/V2StationHistory"; // [observations]
 import { useTerrainObjects } from "./realism/useTerrainObjects";
 import dynamic from "next/dynamic";
 const FlyoverControl = dynamic(() => import("./flyover/FlyoverControl"), { ssr: false, loading: () => null });
@@ -112,6 +114,7 @@ export default function MapCore({
   slopeOpacity = SKI_SLOPE_DEFAULT_OPACITY,
   avalancheGeoJson,
   avalancheVisible = false,
+  observationsVisible = false, // [observations]
   avalancheOpacity = SKI_AVALANCHE_DEFAULT_OPACITY,
   showWaypoints = true,
   exploreGeoJson,
@@ -127,8 +130,10 @@ export default function MapCore({
   onReportSelect,
   routeMarkersGeoJson,
   terrain3d = false,
+  allow3d = true,
   mapSport,
   sportOverlays: sportOverlaysProp,
+  initialOverlays,
   onSportOverlaysChange,
   featuresGeoJson,
   pickOutdoorFeatures = false,
@@ -223,8 +228,10 @@ export default function MapCore({
     const out: Partial<Record<MapOverlayId, boolean>> = {};
     // Carta pulita di default: solo le piste per gli sport invernali; il resto si accende dai Livelli.
     for (const id of recommended) out[id] = id === "opensnow";
+    // Aperto da una sezione (?section=): accende i suoi livelli solo per questa sessione.
+    for (const id of initialOverlays ?? []) if (AVAILABLE_OVERLAY_IDS.has(id)) out[id] = true;
     setLocalOverlays(out);
-  }, [recommended]);
+  }, [recommended, initialOverlays]);
   const sportOverlays = sportOverlaysProp ?? localOverlays;
   const toggleOverlay = useCallback(
     (id: MapOverlayId) => {
@@ -265,6 +272,7 @@ export default function MapCore({
     dark: baseDark,
   });
   useDataOverlays(mapRef, mapReady, styleEpoch, sportOverlays);
+  const observations = useObservationsLayer(mapRef, mapReady, styleEpoch, { visible: observationsVisible, dark: baseDark }); // [observations]
 
   const handlerRefs = useMemo(
     () => ({
@@ -338,7 +346,7 @@ export default function MapCore({
         initialCenter?.lat ?? DEFAULT_MAP_VIEW_CENTER.lat,
       ],
       zoom: initialCenter?.zoom ?? DEFAULT_MAP_VIEW_CENTER.zoom,
-      pitch: terrain3d ? 55 : 0,
+      pitch: terrain3d ? TERRAIN_3D_PITCH : 0,
       maxPitch: 80,
       attributionControl: { compact: true },
       fadeDuration: 150,
@@ -848,16 +856,18 @@ export default function MapCore({
           >
             <Icon name="snow" />
           </button>
-          <button
-            type="button"
-            className="ui-icon-btn text-[12px] font-extrabold tracking-tight"
-            onClick={() => setView3d((v) => !v)}
-            aria-pressed={view3d}
-            aria-label="Terreno 3D"
-            title="Terreno 3D"
-          >
-            3D
-          </button>
+          {allow3d ? (
+            <button
+              type="button"
+              className="ui-icon-btn text-[12px] font-extrabold tracking-tight"
+              onClick={() => setView3d((v) => !v)}
+              aria-pressed={view3d}
+              aria-label="Terreno 3D"
+              title="Terreno 3D"
+            >
+              3D
+            </button>
+          ) : null}
           <button
             type="button"
             className={`ui-icon-btn ${geo === "on" ? "!text-[color:var(--hmr-accent-2)]" : geo === "error" ? "!text-[color:var(--hmr-danger)]" : ""}`}
@@ -867,15 +877,17 @@ export default function MapCore({
           >
             <Icon name={geo === "on" ? "locateFixed" : "locate"} className={geo === "locating" ? "animate-pulse" : ""} />
           </button>
-          <FlyoverControl
-            mapRef={mapRef}
-            ready={mapReady}
-            coords={routeCoords}
-            portalTarget={rootEl}
-            onActiveChange={(active) => {
-              if (active) setView3d(true);
-            }}
-          />
+          {allow3d ? (
+            <FlyoverControl
+              mapRef={mapRef}
+              ready={mapReady}
+              coords={routeCoords}
+              portalTarget={rootEl}
+              onActiveChange={(active) => {
+                if (active) setView3d(true);
+              }}
+            />
+          ) : null}
         </div>
         <div className="ui-glass pointer-events-auto hidden flex-col rounded-lg p-1 sm:flex">
           <button type="button" className="ui-icon-btn" onClick={() => mapRef.current?.zoomIn()} aria-label="Zoom avanti">
@@ -912,6 +924,7 @@ export default function MapCore({
         snowInfo={snow}
       />
       <WhatsHere mapRef={mapRef} ready={mapReady} portalTarget={rootEl} onPointAction={onPointAction} />
+      <ObservationDetail selected={observations.selected} onClose={observations.clear} /> {/* [observations] */}
     </div>
   );
 }

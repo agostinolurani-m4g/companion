@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getConditionsCache, setConditionsCache } from "@/lib/db";
+import { getConditionsCache, getDb, setConditionsCache } from "@/lib/db";
+import { archiveFiles, isArchivable } from "@/lib/avalanche-archive"; // archivio storico (CC BY 4.0)
 import {
   bulletinCacheTtlMs,
   bulletinDangerLabel,
@@ -35,7 +36,7 @@ export type AvalancheProvider = { id: string; label: string; italian: boolean };
  * Attribuzione: poligoni EAWS CC0 1.0. Licenze dei bollettini (avalanche.report/more/open-data): Euregio (Tirolo, Alto Adige,
  * Trentino), Carinzia e SLF sono CC BY 4.0 (contenuto invariato e distinto dalle nostre analisi, attribuzione per regione con
  * link a originale e licenza, nessuna implicazione di approvazione, User-Agent univoco, dati aggiornati prima dell'uso);
- * AINEVA non ha licenza esplicita (permesso richiesto): solo attribuzione e link, testo non rielaborato.
+ * AINEVA (bollettini.aineva.it/more/open-data): CC BY 4.0, confermato da AINEVA il 2026-12-10, citando AINEVA e l'ente regionale.
  */
 export const AVALANCHE_ATTRIBUTION =
   "Bollettini: servizi valanghe regionali EAWS (AINEVA, SLF, Météo-France, Euregio/avalanche.report, LWD Bayern, ARSO, ICGC, Lauegi Aran, SMA, AEMET) via avalanche.report. Micro-regioni: EAWS, CC0 1.0.";
@@ -256,6 +257,11 @@ async function loadBulletinFiles(now: number): Promise<{ cached: CachedFiles; bu
     if (r.json === "error") errors.push(`${r.providerId}@${r.date}`);
     else if (r.json != null) files.push({ providerId: r.providerId, date: r.date, json: r.json });
   }
+  try {
+    archiveFiles(getDb(), files, now); // storico a lungo termine per le previsioni
+  } catch (e) {
+    console.error("[avalanche-archive]", e);
+  }
   const cached: CachedFiles = { fetchedAt: now, files, errors };
   const bulletins = files.flatMap((f) => parseCaamlBulletins(f.json));
   const { current } = selectRegionBulletins(bulletins, now);
@@ -267,6 +273,20 @@ async function loadBulletinFiles(now: number): Promise<{ cached: CachedFiles; bu
   setConditionsCache(CACHE_KEY, JSON.stringify(cached), ttl);
   parsedMemo = { fetchedAt: now, bulletins };
   return { cached, bulletins };
+}
+
+/** Per il collector: scarica oggi e domani dei fornitori archiviabili (senza cache) e li salva nell'archivio. */
+export async function collectBulletinArchive(now = Date.now()): Promise<{ files: number; rows: number }> {
+  const dates = [alpineDate(now), alpineDate(now + 24 * 3600_000)];
+  const jobs = AVALANCHE_PROVIDERS.filter((p) => isArchivable(p.id)).flatMap((p) =>
+    dates.map(async (date) => ({ providerId: p.id, date, json: await fetchProviderFile(p.id, date, p.italian) })),
+  );
+  const files = (await Promise.all(jobs)).filter((r) => r.json != null && r.json !== "error") as {
+    providerId: string;
+    date: string;
+    json: unknown;
+  }[];
+  return { files: files.length, rows: archiveFiles(getDb(), files, now) };
 }
 
 function coverageFor(

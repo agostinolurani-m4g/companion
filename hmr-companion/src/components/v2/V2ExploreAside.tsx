@@ -4,6 +4,9 @@ import type { UserRouteActivity } from "@/lib/db";
 import { exploreActivityOptions, SPORTS } from "@/lib/sports";
 import { formatDuration } from "@/lib/route-time";
 import Icon from "@/components/v2/ui/Icon";
+import { FEATURES } from "@/lib/features";
+import { kindMeta } from "@/lib/outdoor/kinds";
+import { EXPLORE_POI_KINDS } from "@/lib/plan-url-params";
 import type { ExploreScope } from "@/lib/explore";
 import type { useV2ExploreState } from "@/lib/use-v2-explore-state";
 import V2OutingList from "@/components/v2/V2OutingList";
@@ -48,6 +51,8 @@ export default function V2ExploreAside({ explore }: Props) {
     setSlopeVisible,
     avalancheVisible,
     setAvalancheVisible,
+    poiKinds,
+    togglePoiKind,
   } = explore;
 
   return (
@@ -109,6 +114,26 @@ export default function V2ExploreAside({ explore }: Props) {
       </section>
 
       <section>
+        <p className="ui-eyebrow">Punti utili</p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {[...EXPLORE_POI_KINDS, ...poiKinds.filter((k) => !EXPLORE_POI_KINDS.includes(k))].map((k) => (
+            <button
+              key={k}
+              type="button"
+              className="ui-chip"
+              aria-pressed={poiKinds.includes(k)}
+              onClick={() => togglePoiKind(k)}
+            >
+              {kindMeta(k)?.label ?? k}
+            </button>
+          ))}
+        </div>
+        {poiKinds.length > 0 ? (
+          <p className="mt-1 text-[12px] text-[color:var(--hmr-muted)]">Avvicina la mappa per vederli.</p>
+        ) : null}
+      </section>
+
+      <section>
         <p className="ui-eyebrow">Sulla mappa</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <button
@@ -142,9 +167,11 @@ export default function V2ExploreAside({ explore }: Props) {
           <button type="button" className="ui-chip" aria-pressed={photosVisible} onClick={() => setPhotosVisible(!photosVisible)}>
             Foto
           </button>
-          <button type="button" className="ui-chip" aria-pressed={segmentsVisible} onClick={() => setSegmentsVisible(!segmentsVisible)}>
-            Segmenti
-          </button>
+          {FEATURES.segments ? (
+            <button type="button" className="ui-chip" aria-pressed={segmentsVisible} onClick={() => setSegmentsVisible(!segmentsVisible)}>
+              Segmenti
+            </button>
+          ) : null}
           <button type="button" className="ui-chip" aria-pressed={highlightsVisible} onClick={() => setHighlightsVisible(!highlightsVisible)}>
             Highlights
           </button>

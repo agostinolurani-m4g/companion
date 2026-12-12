@@ -1,4 +1,5 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { FEATURES } from "@/lib/features";
 import V2SegmentCreate from "@/components/v2/V2SegmentCreate";
 import { getCurrentSessionEmail, isV2BetaUser } from "@/lib/auth";
 
@@ -10,6 +11,7 @@ export default async function V2SegmentCreatePage({
 }: {
   searchParams: Promise<{ activity?: string; route?: string }>;
 }) {
+  if (!FEATURES.segments) notFound();
   const sessionEmail = await getCurrentSessionEmail();
   if (!sessionEmail || !isV2BetaUser(sessionEmail)) redirect("/");
   const sp = await searchParams;

@@ -5,6 +5,9 @@ import type { ConditionsPayload, DailyWeather, PointForecast, WeatherAlert } fro
 import type { AvalanchePointPayload } from "@/lib/avalanche-bulletin";
 import { bulletinDangerLabel, dangerLabel, elevationBandLabel } from "@/lib/avalanche-caaml";
 import { fetchJson } from "@/lib/fetch-json";
+import WeatherCharts, { HourlyTable } from "@/components/v2/charts/WeatherCharts";
+import { fromConditionHours } from "@/components/v2/charts/weather-data";
+import { InfoButton } from "@/components/v2/ui/InfoSheet";
 import { isUserRouteActivity, SPORTS, type ConditionWidgetId } from "@/lib/sports";
 
 type Props = {
@@ -102,9 +105,28 @@ function DaysTable({ start, summit, winter }: { start: PointForecast; summit: Po
 function AvalancheDetail({ data }: { data: AvalanchePointPayload | null }) {
   if (!data) return <p className="text-[color:var(--hmr-muted)]">Bollettino valanghe: caricamento…</p>;
   const b = data.bulletin;
+  const headline = !b
+    ? (data.message ?? "Nessun bollettino disponibile per questa zona.")
+    : `${b.maxDanger != null ? `Grado ${dangerLabel(b.maxDanger)}` : bulletinDangerLabel(b)} · ${b.regionName}`;
+  const match = b && data.aspectCheck.status === "match";
   return (
-    <div className="space-y-1.5 rounded-lg border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-elev)]/40 px-2.5 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">Bollettino valanghe</p>
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-elev)]/40 px-2.5 py-2">
+      <div className="min-w-0">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">Bollettino valanghe</p>
+        <p className={`truncate font-semibold ${match ? "text-[color:var(--hmr-danger)]" : ""}`}>{headline}</p>
+        {match ? <p className="text-[11px] text-[color:var(--hmr-danger)]">Esposizioni del percorso tra quelle critiche</p> : null}
+      </div>
+      <InfoButton label="Dettagli" title="Bollettino valanghe" subtitle={b ? b.regionName : undefined}>
+        <AvalancheFull data={data} />
+      </InfoButton>
+    </div>
+  );
+}
+
+function AvalancheFull({ data }: { data: AvalanchePointPayload }) {
+  const b = data.bulletin;
+  return (
+    <div className="space-y-1.5">
       {!b ? (
         <>
           <p className="font-medium">{data.message ?? "Nessun bollettino disponibile per questa zona."}</p>
@@ -241,13 +263,49 @@ export default function V2ConditionsPanel({ lat, lng, compact = false, activity 
     return <p className="text-xs text-[color:var(--hmr-muted)]">Condizioni non disponibili.</p>;
   }
 
-  const next = data.hourly.slice(0, compact ? 6 : 12);
+  return (
+    <Loaded
+      data={data}
+      aval={aval}
+      widgets={widgets}
+      wantAvalanche={wantAvalanche}
+      activity={activity}
+      compact={compact}
+      startEle={startEle}
+    />
+  );
+}
+
+type LoadedProps = {
+  data: ConditionsPayload;
+  aval: AvalanchePointPayload | null;
+  widgets: ConditionWidgetId[];
+  wantAvalanche: boolean;
+  activity: string | null;
+  compact: boolean;
+  startEle: number | null;
+};
+
+/** Briefing: stato in una riga, grafici orari, e i numeri/allerte/bollettino completi nei popup. */
+function Loaded({ data, aval, widgets, wantAvalanche, activity, compact, startEle }: LoadedProps) {
+  const [pointRole, setPointRole] = useState<"start" | "summit">("start");
   const risk = data.thunderstorm_risk;
   const riskLabel = risk >= 70 ? "Alto" : risk >= 40 ? "Medio" : "Basso";
   const riskColor =
     risk >= 70 ? "text-[color:var(--hmr-danger)]" : risk >= 40 ? "text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-safe)]";
   const alerts = data.alerts ?? [];
   const alertsInfo = data.alerts_info;
+
+  const point = pointRole === "summit" && data.summit ? data.summit : data.start;
+  const hours = useMemo(() => fromConditionHours((point?.hourly ?? data.hourly).slice(0, compact ? 24 : 72)), [point, data.hourly, compact]);
+  const altitudes = useMemo(() => {
+    const out: { ele: number; label: string }[] = [];
+    const s = data.start?.model_elevation_m ?? startEle;
+    if (s != null) out.push({ ele: s, label: "Partenza" });
+    if (data.summit) out.push({ ele: data.summit.model_elevation_m ?? data.summit.requested_elevation_m ?? 0, label: "Punto più alto" });
+    return out.filter((a) => a.ele > 0);
+  }, [data.start, data.summit, startEle]);
+  const topAlert = alerts[0];
 
   return (
     <div className="space-y-2 text-xs">
@@ -263,55 +321,72 @@ export default function V2ConditionsPanel({ lat, lng, compact = false, activity 
         ) : null}
       </div>
 
-      {alerts.length > 0 ? (
-        <ul className="space-y-1">
-          {alerts.map((a) => (
-            <li key={`${a.title}-${a.onset}`} className={`rounded-lg border px-2 py-1 text-[11px] ${ALERT_TONE[a.color]}`}>
-              <b>{a.title}</b> · {a.area} · {fmtDateTime(a.onset)} → {fmtDateTime(a.expires)}
-              {a.description && !compact ? <span className="block opacity-90">{a.description}</span> : null}
-            </li>
-          ))}
-        </ul>
+      {topAlert ? (
+        <div className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1 text-[11px] ${ALERT_TONE[topAlert.color]}`}>
+          <span className="min-w-0 truncate">
+            <b>{topAlert.title}</b>
+            {alerts.length > 1 ? ` · +${alerts.length - 1}` : ""}
+          </span>
+          <InfoButton label="Allerte" icon="alert" title="Allerte meteo" subtitle={alertsInfo?.source}>
+            <ul className="space-y-1.5">
+              {alerts.map((a) => (
+                <li key={`${a.title}-${a.onset}`} className={`rounded-lg border px-2 py-1.5 text-[12px] ${ALERT_TONE[a.color]}`}>
+                  <b>{a.title}</b> · {a.area} · {fmtDateTime(a.onset)} → {fmtDateTime(a.expires)}
+                  {a.description ? <span className="block opacity-90">{a.description}</span> : null}
+                </li>
+              ))}
+            </ul>
+            {alertsInfo?.disclaimer ? <p className="mt-2 text-[11px] text-[color:var(--hmr-faint)]">{alertsInfo.disclaimer}</p> : null}
+          </InfoButton>
+        </div>
       ) : alertsInfo?.status === "ok" ? (
         <p className="text-[10px] text-[color:var(--hmr-muted)]">Nessuna allerta MeteoAlarm attiva per {alertsInfo.area}.</p>
       ) : alertsInfo?.message ? (
         <p className="text-[10px] text-[color:var(--hmr-faint)]">{alertsInfo.message}</p>
       ) : null}
-      {alertsInfo?.disclaimer && !compact ? (
-        <p className="text-[10px] text-[color:var(--hmr-faint)]">{alertsInfo.disclaimer}</p>
+
+      {!compact && data.summit ? (
+        <div role="group" aria-label="Punto del percorso" className="flex gap-1">
+          {(["start", "summit"] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={pointRole === r}
+              onClick={() => setPointRole(r)}
+              className="ui-chip !min-h-8 !px-2.5 !text-[11.5px]"
+            >
+              {r === "start" ? "Partenza" : "Punto più alto"}
+            </button>
+          ))}
+        </div>
       ) : null}
 
-      <p className="text-[10px] text-[color:var(--hmr-faint)]">Prossime ore · scorri di lato →</p>
-      <div
-        className="flex snap-x gap-1 overflow-x-auto pb-1"
-        // Sfumatura a destra: segnala che le ore continuano oltre il bordo.
-        style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 28px), transparent)" }}
-      >
-        {next.map((h) => (
-          <div
-            key={h.time}
-            className="min-w-[4.5rem] shrink-0 snap-start rounded-lg border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-elev)]/50 px-2 py-1"
-          >
-            <p className="text-[10px] text-[color:var(--hmr-muted)]">{h.time.slice(11, 16)}</p>
-            <p className="font-medium">{Math.round(h.temperature_c)}°</p>
-            {h.apparent_c != null && Math.abs(h.apparent_c - h.temperature_c) >= 2 ? (
-              <p className="text-[10px] text-[color:var(--hmr-muted)]">perc. {Math.round(h.apparent_c)}°</p>
-            ) : null}
-            <p className="text-[10px] text-[color:var(--hmr-muted)]">
-              {h.precipitation_mm > 0 ? `${h.precipitation_mm.toFixed(1)} mm` : "—"}
-              {h.humidity_pct != null ? ` · ${Math.round(h.humidity_pct)} %` : ""}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      {!compact && data.start ? <DaysTable start={data.start} summit={data.summit} winter={data.winter} /> : null}
+      <WeatherCharts
+        key={pointRole}
+        hours={hours}
+        altitudes={altitudes}
+        context={pointRole === "summit" ? "punto più alto" : "partenza"}
+        initial={data.winter && !compact ? "freezing" : "temp"}
+      />
 
       {wantAvalanche ? <AvalancheDetail data={aval} /> : null}
 
-      <p className="text-[10px] text-[color:var(--hmr-faint)]">
-        Meteo Open-Meteo · {data.forecast_days ?? 2} giorni · aggiornato {fmtDateTime(new Date(data.fetched_at).toISOString())}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[10px] text-[color:var(--hmr-faint)]">
+          Open-Meteo · {data.forecast_days ?? 2} giorni · agg. {fmtDateTime(new Date(data.fetched_at).toISOString())}
+        </p>
+        <InfoButton label="Dati in tabella" icon="ruler" title="Dati meteo" subtitle="Valori orari e giornalieri" wide>
+          <div className="space-y-4">
+            {!compact && data.start ? <DaysTable start={data.start} summit={data.summit} winter={data.winter} /> : null}
+            <div>
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">
+                Ore · {pointRole === "summit" ? "punto più alto" : "partenza"}
+              </p>
+              <HourlyTable hours={hours} />
+            </div>
+          </div>
+        </InfoButton>
+      </div>
     </div>
   );
 }

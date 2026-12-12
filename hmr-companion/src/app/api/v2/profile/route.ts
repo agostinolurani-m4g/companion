@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireV2Beta } from "@/lib/auth";
 import { getDb, upsertUserProfile, type ProfileLevel } from "@/lib/db";
+import { FEATURES } from "@/lib/features";
 import { getAthleteGender, isGender, setAthleteGender } from "@/lib/segments/store";
 import { profileForUsername } from "@/lib/social-serialize";
 
@@ -31,7 +32,7 @@ export async function PATCH(req: Request) {
   if (body.level && !VALID_LEVELS.has(body.level)) {
     return NextResponse.json({ error: "Livello non valido" }, { status: 400 });
   }
-  if (body.gender !== undefined) {
+  if (FEATURES.segments && body.gender !== undefined) {
     if (!isGender(body.gender)) return NextResponse.json({ error: "Valore non valido" }, { status: 400 });
     setAthleteGender(getDb(), auth.email, body.gender, Date.now());
   }

@@ -53,7 +53,7 @@ describe("analisi traccia e rischio", () => {
     const sum = summarizeTerrain(pts);
     expect(sum.length_km).toBeGreaterThan(0.95);
     expect(sum.max_slope).toBe(37);
-    expect(sum.slope_km[3]).toBeGreaterThan(0.9); // 35–40°
+    expect(sum.slope_km[2]).toBeGreaterThan(0.9); // 35–40°
     expect(sum.aspect_km_steep.N).toBeGreaterThan(0.9);
   });
 
