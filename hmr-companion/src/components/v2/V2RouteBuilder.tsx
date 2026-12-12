@@ -298,6 +298,11 @@ export default function V2RouteBuilder({ username }: Props) {
     () => new Set(VIEWPORT_SEARCH_KINDS.map((k) => k.id)),
   );
   const [tab, setTab] = useState<PlanTab>(wantsOutingTab ? "outing" : "route");
+  /** Ultima scheda principale (Traccia/Gita): Dintorni e Condizioni ne ereditano il contesto. */
+  const [mainTab, setMainTab] = useState<"route" | "outing">(wantsOutingTab ? "outing" : "route");
+  useEffect(() => {
+    if (tab === "route" || tab === "outing") setMainTab(tab);
+  }, [tab]);
   /** Traccia caricata senza tappe (GPX importato): non va ricalcolata né cancellata. */
   const importedTrackRef = useRef(false);
   /** Aggiornato a ogni render (vedi outingMode): serve a onMapInteraction, dichiarato prima. */
@@ -1164,8 +1169,13 @@ export default function V2RouteBuilder({ username }: Props) {
     },
     [commitWaypoints],
   );
-  /** Scheda Gita aperta su una traccia salvata: i luoghi scelti diventano soste, la traccia non cambia. */
-  const outingMode = tab === "outing" && !!routeId && !isExplore;
+  /**
+   * Gita su una traccia salvata: i luoghi scelti diventano soste, la traccia non cambia.
+   * Vale anche in Dintorni/Condizioni se ci si arriva dalla scheda Gita (es. «Vicino»),
+   * altrimenti i POI trovati perdono «Aggiungi alla gita» e propongono di modificare la traccia.
+   */
+  const outingMode =
+    !!routeId && !isExplore && (tab === "outing" || (tab !== "route" && mainTab === "outing"));
   useEffect(() => {
     outingModeRef.current = outingMode;
   }, [outingMode]);
