@@ -7,6 +7,8 @@ import type { ExpressionSpecification, LayerSpecification, StyleSpecification } 
  * Rilievo (ombreggiatura + isoipse) viene aggiunto a runtime da topo-style / contourLayer.
  */
 
+import { rockTilesUrl, ROCK_MAX_ZOOM, ROCK_MIN_ZOOM, ROCK_TILE_SIZE } from "@/lib/map/rock-source";
+
 const SRC = "omt";
 const FONT_REG = ["Noto Sans Regular"];
 const FONT_BOLD = ["Noto Sans Bold"];
@@ -17,6 +19,7 @@ type Palette = {
   forest: string;
   forestEdge: string;
   meadow: string;
+  scrub: string;
   rock: string;
   scree: string;
   glacier: string;
@@ -51,35 +54,36 @@ type Palette = {
  * roccia e detriti beige. Paper/forest sono anche i campioni di contrasto in route-colors.ts.
  */
 export const SWISS: Palette = {
-  paper: "#ebe8df",
-  forest: "#cad9b9",
-  forestEdge: "#b4c99f",
-  meadow: "#e2e5d2",
-  rock: "#dfd9ce",
-  scree: "#e4dfd2",
-  glacier: "#e7ebee",
-  glacierEdge: "#a9c3d6",
-  water: "#c0d3de",
-  waterLine: "#8fb3c9",
-  waterLabel: "#5d8aa6",
-  settlement: "#dfdcd7",
-  building: "#b9b4ae",
-  motorway: "#d9b1ad",
-  motorwayCase: "#b5918d",
-  primary: "#d9c4aa",
-  primaryCase: "#b9a389",
-  secondary: "#e1d8bd",
-  secondaryCase: "#bfb498",
-  minor: "#f4f4f4",
-  minorCase: "#c4c0b9",
-  track: "#a58f74",
-  path: "#5d5a56",
-  cycleway: "#9a8fc9",
-  rail: "#8a8784",
-  border: "#a99bd9",
-  label: "#3b3936",
-  labelHalo: "rgba(235,232,223,0.92)",
-  peak: "#57504a",
+  paper: "#f7f4ea",
+  forest: "#cfe2b6",
+  forestEdge: "#8fb277",
+  meadow: "#e8eed2",
+  scrub: "#dce8c2",
+  rock: "#e7e2d9",
+  scree: "#ece7db",
+  glacier: "#e6f2fa",
+  glacierEdge: "#6fa6d0",
+  water: "#bcd9ec",
+  waterLine: "#6fa3c7",
+  waterLabel: "#3f7fa8",
+  settlement: "#ece7df",
+  building: "#a39d96",
+  motorway: "#eaa79d",
+  motorwayCase: "#b5766d",
+  primary: "#f2cc93",
+  primaryCase: "#b8935a",
+  secondary: "#f6e6ab",
+  secondaryCase: "#bba768",
+  minor: "#ffffff",
+  minorCase: "#b3ada3",
+  track: "#8c7355",
+  path: "#2f2c29",
+  cycleway: "#8377c4",
+  rail: "#6f6c69",
+  border: "#a48fd6",
+  label: "#2c2a27",
+  labelHalo: "rgba(250,248,240,0.92)",
+  peak: "#3d3833",
   peakIcon: "v2-peak",
   hutIcon: "v2-hut",
 };
@@ -93,6 +97,7 @@ export const SWISS_DARK: Palette = {
   forest: "#22322a",
   forestEdge: "#2a3d33",
   meadow: "#1f2623",
+  scrub: "#21302a",
   rock: "#262a2e",
   scree: "#22262a",
   glacier: "#283038",
@@ -123,16 +128,18 @@ export const SWISS_DARK: Palette = {
 };
 
 /**
- * Trame "disegnate" (tratteggio rupi, puntinato detriti, segni d'albero, grana della carta).
+ * Trame "disegnate" (puntinato detriti, segni d'albero, grana della carta).
+ * La roccia non è una trama: è disegnata dal DEM (rock-tile.ts).
  * Le immagini sono generate su canvas da src/components/v2/map/mapImages.ts su `styleimagemissing`.
  */
 export const PATTERN_IDS = {
-  light: { rock: "v2-pat-rock-light", scree: "v2-pat-scree-light", forest: "v2-pat-forest-light", paper: "v2-pat-paper-light" },
-  dark: { rock: "v2-pat-rock-dark", scree: "v2-pat-scree-dark", forest: "v2-pat-forest-dark", paper: "v2-pat-paper-dark" },
+  light: { scree: "v2-pat-scree-light", forest: "v2-pat-forest-light", paper: "v2-pat-paper-light" },
+  dark: { scree: "v2-pat-scree-dark", forest: "v2-pat-forest-dark", paper: "v2-pat-paper-dark" },
 } as const;
 
 const name: ExpressionSpecification = ["coalesce", ["get", "name:it"], ["get", "name:latin"], ["get", "name"]];
 const cls = (...c: string[]): ExpressionSpecification => ["match", ["get", "class"], c, true, false];
+const sub = (...c: string[]): ExpressionSpecification => ["match", ["get", "subclass"], c, true, false];
 const notTunnel: ExpressionSpecification = ["!=", ["get", "brunnel"], "tunnel"];
 const z = (...stops: number[]): ExpressionSpecification =>
   ["interpolate", ["exponential", 1.5], ["zoom"], ...stops] as unknown as ExpressionSpecification;
@@ -187,14 +194,52 @@ export function buildSwissTopoStyle(theme: "light" | "dark" = "light"): StyleSpe
       source: SRC,
       "source-layer": "landcover",
       filter: cls("grass"),
-      paint: { "fill-color": P.meadow, "fill-opacity": 0.7 },
+      paint: { "fill-color": P.meadow, "fill-opacity": 0.8 },
+    },
+    {
+      id: "landcover-scrub",
+      type: "fill",
+      source: SRC,
+      "source-layer": "landcover",
+      filter: sub("scrub", "heath"),
+      paint: { "fill-color": P.scrub },
     },
     {
       id: "park",
       type: "fill",
       source: SRC,
       "source-layer": "park",
-      paint: { "fill-color": P.forest, "fill-opacity": 0.35 },
+      paint: { "fill-color": P.forest, "fill-opacity": 0.18 },
+    },
+    {
+      id: "landcover-rock",
+      type: "fill",
+      source: SRC,
+      "source-layer": "landcover",
+      filter: cls("rock"),
+      paint: { "fill-color": ["match", ["get", "subclass"], "scree", P.scree, P.rock] },
+    },
+    /* Detriti: puntinato che compare con lo zoom, così da lontano resta pulito. */
+    {
+      id: "landcover-scree-stipple",
+      type: "fill",
+      source: SRC,
+      "source-layer": "landcover",
+      minzoom: 11.5,
+      filter: sub("scree"),
+      paint: { "fill-pattern": PAT.scree, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.5, 0.35, 13, 1] },
+    },
+    /* Roccia disegnata dal DEM: sotto il bosco (niente rupi finte nei boschi ripidi) e sotto il ghiaccio. */
+    {
+      id: "relief-rock",
+      type: "raster",
+      source: "rock",
+      minzoom: ROCK_MIN_ZOOM,
+      paint: {
+        "raster-opacity": ["interpolate", ["linear"], ["zoom"], ROCK_MIN_ZOOM, 0.5, ROCK_MIN_ZOOM + 1.5, 1],
+        "raster-fade-duration": 120,
+        "raster-resampling": "linear",
+      },
     },
     {
       id: "landcover-wood",
@@ -204,53 +249,30 @@ export function buildSwissTopoStyle(theme: "light" | "dark" = "light"): StyleSpe
       filter: cls("wood"),
       paint: {
         "fill-color": P.forest,
-        "fill-outline-color": P.forestEdge,
-        "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0.6, 12, 1],
+        "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0.65, 11, 0.9],
       },
-    },
-    {
-      id: "landcover-rock",
-      type: "fill",
-      source: SRC,
-      "source-layer": "landcover",
-      filter: cls("rock"),
-      paint: { "fill-color": P.rock },
-    },
-    {
-      id: "landcover-scree",
-      type: "fill",
-      source: SRC,
-      "source-layer": "landcover",
-      filter: cls("sand"),
-      paint: { "fill-color": P.scree },
-    },
-    /* Trame "disegnate" sopra le campiture: compaiono con lo zoom, così da lontano resta pulito. */
-    {
-      id: "landcover-rock-hatch",
-      type: "fill",
-      source: SRC,
-      "source-layer": "landcover",
-      minzoom: 11,
-      filter: cls("rock"),
-      paint: { "fill-pattern": PAT.rock, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0.35, 13, 1] },
-    },
-    {
-      id: "landcover-scree-stipple",
-      type: "fill",
-      source: SRC,
-      "source-layer": "landcover",
-      minzoom: 12,
-      filter: cls("sand"),
-      paint: { "fill-pattern": PAT.scree, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 14, 0.95] },
     },
     {
       id: "landcover-wood-trees",
       type: "fill",
       source: SRC,
       "source-layer": "landcover",
-      minzoom: 13,
+      minzoom: 12,
       filter: cls("wood"),
-      paint: { "fill-pattern": PAT.forest, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.3, 15, 1] },
+      paint: { "fill-pattern": PAT.forest, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.35, 13.5, 1] },
+    },
+    {
+      id: "landcover-wood-edge",
+      type: "line",
+      source: SRC,
+      "source-layer": "landcover",
+      minzoom: 11,
+      filter: cls("wood"),
+      paint: {
+        "line-color": P.forestEdge,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.4, 14, 0.9],
+        "line-opacity": 0.75,
+      },
     },
     {
       id: "landcover-wetland",
@@ -275,7 +297,7 @@ export function buildSwissTopoStyle(theme: "light" | "dark" = "light"): StyleSpe
       "source-layer": "landcover",
       minzoom: 10,
       filter: cls("ice"),
-      paint: { "line-color": P.glacierEdge, "line-width": 0.8, "line-dasharray": [3, 1.5] },
+      paint: { "line-color": P.glacierEdge, "line-width": 1, "line-dasharray": [3, 1.5] },
     },
 
     /* ── Acque ── */
@@ -455,9 +477,9 @@ export function buildSwissTopoStyle(theme: "light" | "dark" = "light"): StyleSpe
       type: "line",
       source: SRC,
       "source-layer": "transportation",
-      minzoom: 12,
+      minzoom: 12.5,
       filter: cls("aerialway"),
-      paint: { "line-color": P.path, "line-width": 0.9 },
+      paint: { "line-color": P.rail, "line-width": 0.8, "line-opacity": 0.8 },
     },
 
     /* ── Etichette ── */
@@ -613,6 +635,13 @@ export function buildSwissTopoStyle(theme: "light" | "dark" = "light"): StyleSpe
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     sources: {
       [SRC]: { type: "vector", url: "https://tiles.openfreemap.org/planet", attribution: "© OpenStreetMap · © OpenFreeMap" },
+      rock: {
+        type: "raster",
+        tiles: [rockTilesUrl(theme)],
+        tileSize: ROCK_TILE_SIZE,
+        minzoom: ROCK_MIN_ZOOM,
+        maxzoom: ROCK_MAX_ZOOM,
+      },
       paper: {
         type: "geojson",
         data: {

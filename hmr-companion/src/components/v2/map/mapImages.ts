@@ -48,117 +48,115 @@ function tiled(ctx: CanvasRenderingContext2D, s: number, x: number, y: number, m
   for (const dx of [-s, 0, s]) for (const dy of [-s, 0, s]) mark(x + dx, y + dy);
 }
 
-/** Roccia: trattini obliqui irregolari a gruppi, come il tratteggio delle rupi. */
-function rockHatch(ink: string) {
-  return () =>
-    draw(64, (ctx, s) => {
-      const r = rng(7);
-      ctx.strokeStyle = ink;
-      ctx.lineCap = "round";
-      for (let g = 0; g < 9; g++) {
-        const gx = r() * s;
-        const gy = r() * s;
-        const ang = (-55 + r() * 25) * (Math.PI / 180);
-        const n = 2 + Math.floor(r() * 3);
-        for (let k = 0; k < n; k++) {
-          const len = 5 + r() * 6;
-          const ox = gx + k * 2.6 * Math.cos(ang + Math.PI / 2);
-          const oy = gy + k * 2.6 * Math.sin(ang + Math.PI / 2);
-          ctx.lineWidth = 0.9 + r() * 0.5;
-          tiled(ctx, s, ox, oy, (x, y) => {
-            ctx.beginPath();
-            ctx.moveTo(x, y);
-            ctx.lineTo(x + len * Math.cos(ang), y + len * Math.sin(ang));
-            ctx.stroke();
-          });
-        }
-      }
-    });
-}
-
 /**
- * Detriti/ghiaioni: ghiaia procedurale senza cuciture. Tre scale di sassi (pietrisco, ciottoli, massi radi),
- * ognuno con un lato in luce (NW) e uno in ombra (SE), piu grana fine per pixel.
+ * Detriti/ghiaioni: puntinato a inchiostro come sulla carta svizzera. Punti di grana diversa,
+ * a grappoli irregolari (mai una griglia), con qualche blocco più grosso.
  * Coordinate in pixel canvas (pixelRatio 2).
  */
-function screeGravel(dark: boolean) {
-  const stone = dark ? [200, 206, 212] : [112, 100, 86];
-  const hi = dark ? [236, 240, 244] : [255, 252, 244];
-  const lo = dark ? [20, 22, 26] : [70, 60, 50];
+function screeStipple(ink: [number, number, number], strength: number) {
   return () =>
-    draw(192, (ctx, s) => {
+    draw(160, (ctx, s) => {
       const r = rng(11);
-      // Grana fine per pixel (rumore a piu scale: piccoli grumi + puntini).
-      const img = ctx.createImageData(s, s);
-      for (let y = 0; y < s; y++) {
-        for (let x = 0; x < s; x++) {
-          const v = r();
-          const i = (y * s + x) * 4;
-          if (v < 0.16) {
-            img.data[i] = stone[0];
-            img.data[i + 1] = stone[1];
-            img.data[i + 2] = stone[2];
-            img.data[i + 3] = Math.round(30 + r() * 60);
-          } else if (v > 0.93) {
-            img.data[i] = hi[0];
-            img.data[i + 1] = hi[1];
-            img.data[i + 2] = hi[2];
-            img.data[i + 3] = Math.round(60 + r() * 80);
-          }
-        }
-      }
-      ctx.putImageData(img, 0, 0);
-      const pebble = (x: number, y: number, rad: number, alpha: number) => {
-        const sq = 0.6 + r() * 0.4;
+      const dot = (x: number, y: number, rad: number, alpha: number) => {
+        ctx.fillStyle = `rgba(${ink[0]},${ink[1]},${ink[2]},${alpha * strength})`;
+        const sq = 0.65 + r() * 0.35;
         const rot = r() * Math.PI;
         tiled(ctx, s, x, y, (px, py) => {
-          // Ombra a SE, corpo, luce a NW.
-          ctx.fillStyle = `rgba(${lo[0]},${lo[1]},${lo[2]},${alpha * 0.55})`;
-          ctx.beginPath();
-          ctx.ellipse(px + rad * 0.3, py + rad * 0.3, rad, rad * sq, rot, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = `rgba(${stone[0]},${stone[1]},${stone[2]},${alpha})`;
           ctx.beginPath();
           ctx.ellipse(px, py, rad, rad * sq, rot, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = `rgba(${hi[0]},${hi[1]},${hi[2]},${alpha * 0.7})`;
-          ctx.beginPath();
-          ctx.ellipse(px - rad * 0.3, py - rad * 0.3, rad * 0.5, rad * 0.35 * sq, rot, 0, Math.PI * 2);
-          ctx.fill();
         });
       };
-      for (let i = 0; i < 585; i++) pebble(r() * s, r() * s, 0.7 + r() * 0.7, 0.35 + r() * 0.25);
-      for (let i = 0; i < 200; i++) pebble(r() * s, r() * s, 1.3 + r() * 1.1, 0.4 + r() * 0.3);
-      for (let i = 0; i < 32; i++) pebble(r() * s, r() * s, 2.4 + r() * 1.6, 0.45 + r() * 0.25);
+      // grappoli: un centro e punti che si diradano allontanandosi
+      for (let g = 0; g < 14; g++) {
+        const cx = r() * s;
+        const cy = r() * s;
+        const n = 5 + Math.floor(r() * 9);
+        for (let k = 0; k < n; k++) {
+          const d = r() * r() * 17;
+          const a = r() * Math.PI * 2;
+          dot(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, 0.75 + r() * 0.9, 0.5 + r() * 0.35);
+        }
+      }
+      for (let i = 0; i < 60; i++) dot(r() * s, r() * s, 0.6 + r() * 0.6, 0.35 + r() * 0.3);
+      // blocchi: sasso con lato in ombra
+      for (let i = 0; i < 5; i++) {
+        const x = r() * s;
+        const y = r() * s;
+        const rad = 2 + r() * 1.5;
+        dot(x + 0.7, y + 0.7, rad, 0.5);
+        dot(x, y, rad * 0.8, 0.85);
+      }
     });
 }
 
-/** Bosco: piccoli segni d'albero radi (chioma tonda), non una griglia regolare. */
-function forestTrees(ink: string) {
+type TreeInk = { conifer: string; coniferShade: string; leaf: string; leafShade: string; trunk: string; ground: string };
+
+/**
+ * Bosco: simboli d'albero sparsi (abeti a due palchi e latifoglie tonde), con lato in ombra a
+ * sud-est e ombra a terra. Griglia sfalsata con jitter: uniforme ma non meccanica.
+ * Coordinate in pixel canvas (pixelRatio 2): un abete alto 17 ≈ 8,5 px a schermo.
+ */
+function forestTrees(ink: TreeInk) {
   return () =>
-    // Coordinate in pixel canvas (pixelRatio 2): una chioma di raggio 5 ≈ 2.5 px a schermo.
-    draw(112, (ctx, s) => {
+    draw(176, (ctx, s) => {
       const r = rng(23);
-      ctx.strokeStyle = ink;
-      ctx.fillStyle = ink;
-      // Griglia sfalsata con jitter: distribuzione uniforme ma non meccanica.
-      const step = s / 4;
-      for (let gy = 0; gy < 4; gy++) {
-        for (let gx = 0; gx < 4; gx++) {
-          if (r() < 0.2) continue;
-          const x = (gx + 0.5 + (gy % 2) * 0.5) * step + (r() - 0.5) * step * 0.5;
-          const y = (gy + 0.5) * step + (r() - 0.5) * step * 0.5;
-          const rad = 4.2 + r() * 1.8;
-          tiled(ctx, s, x, y, (px, py) => {
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.arc(px, py, rad, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(px, py + rad);
-            ctx.lineTo(px, py + rad + 3);
-            ctx.stroke();
-          });
+      const conifer = (px: number, py: number, k: number) => {
+        const w = 5 * k;
+        const h = 16 * k;
+        const top = py - h * 0.6;
+        // ombra a terra
+        ctx.fillStyle = ink.ground;
+        ctx.beginPath();
+        ctx.ellipse(px + w * 0.75, py + h * 0.36, w * 0.95, w * 0.42, 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ink.trunk;
+        ctx.fillRect(px - 0.9, py + h * 0.26, 1.8, h * 0.14);
+        for (const [y0, y1, half] of [
+          [top, top + h * 0.55, w * 0.7],
+          [top + h * 0.3, py + h * 0.3, w],
+        ]) {
+          ctx.fillStyle = ink.conifer;
+          ctx.beginPath();
+          ctx.moveTo(px, y0);
+          ctx.lineTo(px + half, y1);
+          ctx.lineTo(px - half, y1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = ink.coniferShade;
+          ctx.beginPath();
+          ctx.moveTo(px, y0);
+          ctx.lineTo(px + half, y1);
+          ctx.lineTo(px + half * 0.1, y1);
+          ctx.closePath();
+          ctx.fill();
+        }
+      };
+      const broadleaf = (px: number, py: number, k: number) => {
+        const rad = 5 * k;
+        ctx.fillStyle = ink.ground;
+        ctx.beginPath();
+        ctx.ellipse(px + rad * 0.7, py + rad * 0.9, rad, rad * 0.5, 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ink.leafShade;
+        ctx.beginPath();
+        ctx.arc(px, py, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ink.leaf;
+        ctx.beginPath();
+        ctx.arc(px - rad * 0.22, py - rad * 0.22, rad * 0.74, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      const cols = 4;
+      const step = s / cols;
+      for (let gy = 0; gy < cols; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+          if (r() < 0.12) continue;
+          const x = (gx + 0.5 + (gy % 2) * 0.5) * step + (r() - 0.5) * step * 0.62;
+          const y = (gy + 0.5) * step + (r() - 0.5) * step * 0.62;
+          const k = 0.82 + r() * 0.4;
+          const kind = r() < 0.68 ? conifer : broadleaf;
+          tiled(ctx, s, x, y, (px, py) => kind(px, py, k));
         }
       }
     });
@@ -180,13 +178,28 @@ function paperGrain(speck: string) {
     });
 }
 
+const TREES_LIGHT: TreeInk = {
+  conifer: "rgba(96,146,84,0.95)",
+  coniferShade: "rgba(62,108,60,0.95)",
+  leaf: "rgba(128,172,104,0.95)",
+  leafShade: "rgba(86,132,74,0.95)",
+  trunk: "rgba(96,74,52,0.8)",
+  ground: "rgba(60,92,56,0.22)",
+};
+const TREES_DARK: TreeInk = {
+  conifer: "rgba(84,120,96,0.8)",
+  coniferShade: "rgba(52,80,64,0.85)",
+  leaf: "rgba(98,132,104,0.8)",
+  leafShade: "rgba(60,90,72,0.85)",
+  trunk: "rgba(150,130,110,0.5)",
+  ground: "rgba(0,0,0,0.25)",
+};
+
 const PATTERNS: Record<string, () => ReturnType<typeof draw>> = {
-  [PATTERN_IDS.light.rock]: rockHatch("rgba(96,84,72,0.42)"),
-  [PATTERN_IDS.dark.rock]: rockHatch("rgba(205,212,218,0.20)"),
-  [PATTERN_IDS.light.scree]: screeGravel(false),
-  [PATTERN_IDS.dark.scree]: screeGravel(true),
-  [PATTERN_IDS.light.forest]: forestTrees("rgba(92,132,78,0.42)"),
-  [PATTERN_IDS.dark.forest]: forestTrees("rgba(140,180,150,0.20)"),
+  [PATTERN_IDS.light.scree]: screeStipple([72, 62, 54], 1),
+  [PATTERN_IDS.dark.scree]: screeStipple([206, 212, 218], 0.28),
+  [PATTERN_IDS.light.forest]: forestTrees(TREES_LIGHT),
+  [PATTERN_IDS.dark.forest]: forestTrees(TREES_DARK),
   [PATTERN_IDS.light.paper]: paperGrain("rgba(140,122,95,0.13)"),
   [PATTERN_IDS.dark.paper]: paperGrain("rgba(255,255,255,0.045)"),
 };

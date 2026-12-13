@@ -38,6 +38,7 @@ import { ensureHeatLayers, HEAT_SOURCE, setGeoJsonData, setHeatVisible, UNTRODDE
 import { heatSportFamily } from "@/lib/activities/sport-family";
 import { useV2Theme } from "@/components/v2/ui/theme";
 import { attachMapImages } from "./mapImages";
+import { ensureRockProtocol } from "@/lib/map/rock-protocol";
 import { rainViewerTilePath, rainViewerTilesUrl } from "@/lib/map/rainviewer";
 import { useSnowCover } from "./realism/useSnowCover";
 import { useObservationsLayer } from "./observationsLayer"; // [observations]
@@ -338,6 +339,7 @@ export default function MapCore({
     if (!prefsLoaded || !containerRef.current || mapRef.current) return;
     const base = optsRef.current.baseStyle;
     appliedBaseRef.current = `${base}:${baseMapDef(base).supportsDark ? optsRef.current.mapMode : "fixed"}`;
+    ensureRockProtocol();
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: styleForBaseId(base, optsRef.current.mapSport, optsRef.current.mapMode),
