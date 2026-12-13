@@ -192,9 +192,8 @@ export function resolveInitialStyleUrl(activity?: UserRouteActivity): string {
   return defaultBaseStyleUrl(activity);
 }
 
-/** Base consigliata per lo sport (inverno → mappa invernale se disponibile). */
-export function defaultBaseForSport(activity?: UserRouteActivity): BaseStyleId {
-  if (activity && isWinterSport(activity) && MAPTILER_KEY) return "winter";
+/** Base consigliata: sempre la nostra carta topo (in inverno cambia solo il rilievo). */
+export function defaultBaseForSport(_activity?: UserRouteActivity): BaseStyleId {
   return "topo";
 }
 
