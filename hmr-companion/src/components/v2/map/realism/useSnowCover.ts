@@ -45,27 +45,6 @@ function removeSnow(map: MaplibreMap) {
   }
 }
 
-const HATCH = "landcover-rock-hatch";
-
-/** Basi raster (ortofoto, OpenTopoMap...) mostrano gia la roccia: niente roccia dal DEM. */
-function baseIsRaster(map: MaplibreMap): boolean {
-  try {
-    return (map.getStyle().layers ?? []).some(
-      (l) => l.type === "raster" && !/^(v2-|topo-|overlay-|ski-|contour)/.test(l.id),
-    );
-  } catch {
-    return false;
-  }
-}
-
-function setHatch(map: MaplibreMap, visible: boolean) {
-  try {
-    if (map.getLayer(HATCH)) map.setLayoutProperty(HATCH, "visibility", visible ? "visible" : "none");
-  } catch {
-    /* stile in ricarica */
-  }
-}
-
 function ensureSnow(map: MaplibreMap, snowline: number, dark: boolean, rock: boolean) {
   const url = snowTileUrl(snowline, dark, rock);
   try {
@@ -183,28 +162,17 @@ export function useSnowCover(
 
   // Layer raster: aggiunto/aggiornato quando cambiano quota, tema o stile.
   const line = enabled ? (snowlineM ?? NO_SNOW_LINE_M) : null;
-  const [rockActive, setRockActive] = useState(false);
+  // Niente roccia disegnata dal DEM: la mappa resta a campiture di colore; il layer esiste solo con la neve accesa.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    const rock = !baseIsRaster(map);
-    if (line == null || (!rock && !snowOn)) {
+    if (line == null || !snowOn) {
       removeSnow(map);
-      setRockActive(false);
       return;
     }
     registerSnowProtocol();
-    ensureSnow(map, line, dark, rock);
-    setRockActive(rock);
+    ensureSnow(map, line, dark, false);
   }, [mapRef, ready, styleEpoch, line, dark, snowOn]);
-
-  // Con la roccia dal DEM il tratteggio disegnato va nascosto (ripristinato allo spegnimento).
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !ready || !rockActive) return;
-    setHatch(map, false);
-    return () => setHatch(map, true);
-  }, [mapRef, ready, styleEpoch, rockActive]);
 
   return { snowlineM, source };
 }

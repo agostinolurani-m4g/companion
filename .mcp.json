@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
+    },
+    "figma": {
+      "type": "http",
+      "url": "https://mcp.figma.com/mcp"
+    },
+    "mapbox-docs": {
+      "type": "http",
+      "url": "https://mcp-docs.mapbox.com/mcp"
+    },
+    "excalidraw": {
+      "type": "http",
+      "url": "https://mcp.excalidraw.com/mcp"
+    },
+    "mapbox": {
+      "type": "http",
+      "url": "https://mcp.mapbox.com/mcp"
+    }
+  }
+}

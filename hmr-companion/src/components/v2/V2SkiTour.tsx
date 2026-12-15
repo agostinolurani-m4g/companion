@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import V2PlanMap, { type V2MapClickTarget, type V2Waypoint } from "@/components/v2/V2PlanMap";
 import V2SkiTerrainPanel from "@/components/v2/V2SkiTerrainPanel";
+import type { ModelImage } from "@/lib/avalanche-sim/exposure";
 import V2SkiSafetyCheck from "@/components/v2/V2SkiSafetyCheck";
 import type { TerrainInput } from "@/lib/ski-safety";
 import V2OutingList, { outingHref } from "@/components/v2/V2OutingList";
@@ -85,6 +86,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
   const [profileCoords, setProfileCoords] = useState<StoredCoord[]>([]);
   const [hoverKm, setHoverKm] = useState<number | null>(null);
   const [riskSegments, setRiskSegments] = useState<RouteColoredSegment[] | null>(null);
+  const [hazardImage, setHazardImage] = useState<ModelImage | null>(null);
   const [terrainInput, setTerrainInput] = useState<TerrainInput | null>(null);
   // Tratti ripidi del TERRENO (linea di massima pendenza dal DEM), non la pendenza lungo la traccia.
   const ascentSteep = useMemo<SteepSection[]>(() => (terrainInput ? steepSectionsOfPoints(terrainInput.ascent) : []), [terrainInput]);
@@ -763,7 +765,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
             onFocusPoint={(lng, lat) => setFlyTo({ lng, lat, zoom: 15, key: Date.now() })}
           />
 
-          <V2SkiTerrainPanel ascentCoords={ascentCoords} descentCoords={descentCoords} onRiskSegments={setRiskSegments} onTerrain={handleTerrain} />
+          <V2SkiTerrainPanel ascentCoords={ascentCoords} descentCoords={descentCoords} onRiskSegments={setRiskSegments} onTerrain={handleTerrain} onModelImage={setHazardImage} />
 
           <div className="mt-auto space-y-2 border-t border-[color:var(--hmr-border)]/60 pt-3">
             <p className="text-[10px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
@@ -856,11 +858,13 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
               showWaypoints={hasManualWaypoints}
               flyTo={flyTo}
               initialCenter={DEFAULT_MAP_VIEW_CENTER}
+              placeSearch
               slopeVisible={slopeVisible}
               slopeOpacity={SKI_SLOPE_DEFAULT_OPACITY}
               avalancheGeoJson={avalancheGeoJson}
               avalancheVisible={avalancheVisible}
               avalancheOpacity={SKI_AVALANCHE_DEFAULT_OPACITY}
+              hazardImage={hazardImage}
               observationsVisible={observationsVisible}
               allow3d={false}
               mapSport="ski"

@@ -1,3 +1,4 @@
+import { thematicInsertBefore } from "./contourLayer";
 import type { Map as MaplibreMap } from "maplibre-gl";
 import type { MapOverlayId } from "@/lib/sports";
 import {
@@ -75,13 +76,18 @@ function addSlopeOverlay(map: MaplibreMap, visible: boolean, opacity: number) {
     maxzoom: SLOPE_MAX_ZOOM,
     attribution: SLOPE_ATTRIBUTION,
   });
-  map.addLayer({
-    id: "ski-slope",
-    type: "raster",
-    source: "ski-slope",
-    paint: { "raster-opacity": opacity, "raster-fade-duration": 200 },
-    layout: { visibility: visible ? "visible" : "none" },
-  });
+  // Sotto le curve di livello (e quindi sotto strade ed etichette): la pendenza colora il terreno,
+  // non deve coprire la carta.
+  map.addLayer(
+    {
+      id: "ski-slope",
+      type: "raster",
+      source: "ski-slope",
+      paint: { "raster-opacity": opacity, "raster-fade-duration": 200 },
+      layout: { visibility: visible ? "visible" : "none" },
+    },
+    thematicInsertBefore(map),
+  );
 }
 
 /** Chevron bianco con bordo scuro, disegnato su canvas (nessun asset esterno). */

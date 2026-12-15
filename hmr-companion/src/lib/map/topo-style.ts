@@ -246,6 +246,11 @@ export function styleUrlForBaseId(id: BaseStyleId, activity?: UserRouteActivity)
   return typeof s === "string" ? s : OPEN_FREE_MAP_STYLE;
 }
 
+/** Basi raster con le isoipse già stampate: le nostre curve sopra farebbero un doppione sfalsato. */
+export function baseHasBakedContours(id: BaseStyleId): boolean {
+  return id === "swisstopo" || id === "opentopo";
+}
+
 export function isWinterTopo(activity?: UserRouteActivity): boolean {
   return activity ? isWinterSport(activity) : false;
 }

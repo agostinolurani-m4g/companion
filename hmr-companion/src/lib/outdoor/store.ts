@@ -484,7 +484,10 @@ export function searchOutdoorFeatures(
 ): Array<{ feature_id: string; name: string; kind: string; rank: number }> {
   const term = q.trim();
   if (term.length < 2) return [];
-  const match = `${term}*`;
+  // Ogni parola tra virgolette (apostrofi, trattini e operatori FTS non rompono la query); l'ultima è un prefisso.
+  const tokens = term.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (tokens.length === 0) return [];
+  const match = tokens.map((t, i) => (i === tokens.length - 1 ? `"${t}"*` : `"${t}"`)).join(" ");
   let rows = db
     .prepare(
       `SELECT feature_id, name, kind, bm25(outdoor_features_fts) AS rank

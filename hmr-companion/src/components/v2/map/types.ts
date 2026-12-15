@@ -56,6 +56,8 @@ export type V2PlanMapProps = {
   busy?: boolean;
   /** Area coperta da pannelli (px): la camera centra e inquadra nella parte visibile. */
   viewPadding?: { top?: number; bottom?: number; left?: number; right?: number };
+  /** Barra di ricerca luoghi flottante in alto a sinistra (per le mappe senza un pannello con la ricerca). */
+  placeSearch?: boolean;
   /** Spazio libero in alto per i controlli (px), es. sotto una barra di ricerca. */
   controlsTopOffset?: number;
   slopeVisible?: boolean;
@@ -63,6 +65,8 @@ export type V2PlanMapProps = {
   avalancheGeoJson?: GeoJSON.FeatureCollection | null;
   avalancheVisible?: boolean;
   avalancheOpacity?: number;
+  /** Raster del modello valanghivo (zone di distacco e di scorrimento) attorno alla traccia. */
+  hazardImage?: { width: number; height: number; rgba: Uint8ClampedArray; corners: [[number, number], [number, number], [number, number], [number, number]]; outline?: [[number, number], [number, number]][] } | null;
   /** Livello "Osservazioni neve e valanghe" (stazioni ufficiali + incidenti). */
   observationsVisible?: boolean;
   showWaypoints?: boolean;

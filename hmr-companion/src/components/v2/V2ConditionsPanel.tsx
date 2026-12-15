@@ -102,7 +102,8 @@ function DaysTable({ start, summit, winter }: { start: PointForecast; summit: Po
   );
 }
 
-function AvalancheDetail({ data }: { data: AvalanchePointPayload | null }) {
+/** Riga riassuntiva del bollettino valanghe con il dettaglio in popup. `subject`: a cosa si riferiscono le esposizioni. */
+export function AvalancheDetail({ data, subject = "percorso" }: { data: AvalanchePointPayload | null; subject?: "percorso" | "punto" }) {
   if (!data) return <p className="text-[color:var(--hmr-muted)]">Bollettino valanghe: caricamento…</p>;
   const b = data.bulletin;
   const headline = !b
@@ -114,7 +115,7 @@ function AvalancheDetail({ data }: { data: AvalanchePointPayload | null }) {
       <div className="min-w-0">
         <p className="text-[10px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">Bollettino valanghe</p>
         <p className={`truncate font-semibold ${match ? "text-[color:var(--hmr-danger)]" : ""}`}>{headline}</p>
-        {match ? <p className="text-[11px] text-[color:var(--hmr-danger)]">Esposizioni del percorso tra quelle critiche</p> : null}
+        {match ? <p className="text-[11px] text-[color:var(--hmr-danger)]">{subject === "punto" ? "Esposizione del punto tra quelle critiche" : "Esposizioni del percorso tra quelle critiche"}</p> : null}
       </div>
       <InfoButton label="Dettagli" title="Bollettino valanghe" subtitle={b ? b.regionName : undefined}>
         <AvalancheFull data={data} />

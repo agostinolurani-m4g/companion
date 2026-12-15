@@ -36,7 +36,9 @@ export const SKI_TRACK_COLORS = {
 } as const;
 
 /** Opacità overlay pendenza: i colori pieni coprono la mappa, quindi si lascia trasparire il rilievo. */
-export const SKI_SLOPE_DEFAULT_OPACITY = 0.55;
+export const SKI_SLOPE_DEFAULT_OPACITY = 0.3;
+/** Su carta chiara la pendenza regge (e richiede) più colore, come sulle carte swisstopo. */
+export const SKI_SLOPE_LIGHT_OPACITY = 0.5;
 
 /** Opacità fissa bollettino valanghe (~1/3 del valore precedente). */
 export const SKI_AVALANCHE_DEFAULT_OPACITY = 0.45 / 3;
