@@ -32,7 +32,7 @@ export const RELEASE_PARAMS = {
    * ASSUNZIONE NOSTRA (non in AutoATES, che al suo posto usa riparo dal vento e bosco, dati che
    * non abbiamo): serve a togliere le fasce rocciose rotte dove un lastrone non si forma.
    */
-  roughnessHalf: 0.06,
+  roughnessHalf: 0.1,
   roughnessB: 2,
   /** Finestra della rugosità in metri (~ 20 m). NON VERIFICATO (assunzione). */
   roughnessWindowM: 20,
@@ -49,8 +49,8 @@ export const RELEASE_PARAMS = {
    * Assunzione nostra, non dai paper.
    */
   maxAspectDiff: 45,
-  /** Area minima (m2). Bühler 2013/2018 usano ~500 m2 (ricordo, NON VERIFICATO). */
-  minAreaM2: 500,
+  /** Area minima (m2). 300 m2 (~15×20 m) evita di perdere canali e fazzoletti ripidi. */
+  minAreaM2: 300,
 };
 
 export type ReleaseOptions = Partial<typeof RELEASE_PARAMS>;

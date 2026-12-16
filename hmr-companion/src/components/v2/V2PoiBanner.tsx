@@ -83,6 +83,9 @@ type Props = {
   onSetDestination?: () => void;
   /** Aggiunge il luogo come sosta della gita (non modifica la traccia). */
   onAddToOuting?: () => void;
+  /** Azioni rapide per la gita: pernotto o ristoro senza modificare la traccia. */
+  onSleepHere?: () => void;
+  onEatHere?: () => void;
   /** Testo del pulsante destinazione (es. "Parti da qui" senza tappe). */
   destinationLabel?: string;
 };
@@ -109,6 +112,8 @@ export default function V2PoiBanner({
   onInsertInRoute,
   onSetDestination,
   onAddToOuting,
+  onSleepHere,
+  onEatHere,
   destinationLabel = "Imposta destinazione",
 }: Props) {
   const [details, setDetails] = useState<DetailsState | null>(null);
@@ -401,7 +406,7 @@ export default function V2PoiBanner({
 
           {error ? <p className="mb-3 text-xs text-[color:var(--hmr-danger)]">{error}</p> : null}
 
-          {onInsertInRoute || onSetDestination || onAddToOuting ? (
+          {onInsertInRoute || onSetDestination || onAddToOuting || onSleepHere || onEatHere ? (
             // Sempre visibile in fondo al pannello, anche con testo e foto lunghi (prima finiva fuori vista).
             <div className="sticky bottom-0 -mx-4 flex flex-wrap gap-2 border-t border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-surface)] px-4 py-3">
               {onInsertInRoute ? (
@@ -422,13 +427,31 @@ export default function V2PoiBanner({
                   {destinationLabel}
                 </button>
               ) : null}
+              {onSleepHere ? (
+                <button
+                  type="button"
+                  onClick={onSleepHere}
+                  className="rounded-lg border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-400"
+                >
+                  🌙 Dormo qui
+                </button>
+              ) : null}
+              {onEatHere ? (
+                <button
+                  type="button"
+                  onClick={onEatHere}
+                  className="rounded-lg border border-emerald-500/60 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-400"
+                >
+                  🍽 Mangio qui
+                </button>
+              ) : null}
               {onAddToOuting ? (
                 <button
                   type="button"
                   onClick={onAddToOuting}
                   className="rounded-lg border border-[color:var(--hmr-accent)]/60 px-3 py-2 text-xs text-[color:var(--hmr-accent)]"
                 >
-                  Aggiungi alla gita
+                  + Sosta gita
                 </button>
               ) : null}
             </div>

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hmr-alpine-planner": {
+      "command": "node",
+      "args": ["C:/dev/poc/hmr-companion/mcp/alpine-planner-mcp/server.mjs"]
+    }
+  }
+}

@@ -73,9 +73,12 @@ describe("modello valanghivo: pendio a 38° sopra una piana", () => {
     const k = img.width / W;
     expect(k).toBeGreaterThanOrEqual(1);
     expect(img.rgba.length).toBe(img.width * img.height * 4);
-    const px = (row: number) => ((row * k + (k >> 1)) * img.width + col * k + (k >> 1)) * 4 + 3;
-    expect(img.rgba[px(rowOfNorth(FOOT_N + 150))]).toBeGreaterThan(0);
-    expect(img.rgba[px(rowOfNorth(50))]).toBe(0);
+    const pxIdx = (row: number) => ((row * k + (k >> 1)) * img.width + col * k + (k >> 1)) * 4;
+    const slopePx = pxIdx(rowOfNorth(FOOT_N + 150));
+    expect(img.rgba[slopePx + 3]).toBeGreaterThan(0);
+    // Anche sul pendio a 38° (con distacco a monte >= 15 m), lo scorrimento blu viene renderizzato
+    expect(img.rgba[slopePx + 2]).toBeGreaterThan(img.rgba[slopePx]);
+    expect(img.rgba[pxIdx(rowOfNorth(50)) + 3]).toBe(0);
   });
 });
 

@@ -29,7 +29,14 @@ import Icon from "@/components/v2/ui/Icon";
 import { EMPTY_FC, TERRAIN_3D_PITCH } from "./constants";
 import { circlePolygon, setGeoJson } from "./geojson";
 import { attachGlobalHandlers, bindLayerHandlers } from "./mapHandlers";
-import { addOverlaySourcesAndLayers, ROUTE_DEFAULT_COLOR, setRouteTheme, setSportOverlayVisibility } from "./overlayLayers";
+import {
+  addOverlaySourcesAndLayers,
+  ROUTE_DEFAULT_COLOR,
+  setRouteTheme,
+  setSportOverlayVisibility,
+  syncCriticalAvalancheOverlay,
+} from "./overlayLayers";
+import { CRITICAL_AVALANCHE_LEGEND } from "@/lib/slope/critical-avalanche-tile";
 import { adaptLineColors } from "@/lib/map/route-colors";
 import { applyTerrain3d } from "./terrain";
 import type { V2PlanMapProps } from "./types";
@@ -121,6 +128,9 @@ export default function MapCore({
   avalancheVisible = false,
   observationsVisible = false, // [observations]
   avalancheOpacity = SKI_AVALANCHE_DEFAULT_OPACITY,
+  criticalAvalancheVisible = false,
+  criticalAvalancheRules = null,
+  criticalAvalancheLabel = null,
   hazardImage = null,
   showWaypoints = true,
   exploreGeoJson,
@@ -691,6 +701,12 @@ export default function MapCore({
     if (avalancheGeoJson) setGeoJson(map, "ski-avalanche", avalancheGeoJson);
   }, [avalancheGeoJson, mapReady, styleEpoch]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !layersReadyRef.current) return;
+    syncCriticalAvalancheOverlay(map, criticalAvalancheVisible, criticalAvalancheRules);
+  }, [criticalAvalancheVisible, criticalAvalancheRules, mapReady, styleEpoch]);
+
   /* ── Modello valanghivo: distacchi e scorrimento attorno alla traccia ── */
   useEffect(() => {
     const map = mapRef.current;
@@ -910,6 +926,22 @@ export default function MapCore({
       <div ref={containerRef} className="h-full w-full min-h-0" />
       {busy || tilesLoading ? <div className="v2-progress" aria-hidden /> : null}
       <DataOverlayLegend overlays={sportOverlays} />
+      {criticalAvalancheVisible && criticalAvalancheRules ? (
+        <div className="ui-glass pointer-events-none absolute bottom-20 left-2.5 z-20 max-w-[260px] space-y-1 rounded-lg px-2.5 py-2 text-[10.5px]">
+          <p className="font-semibold">Zone critiche oggi (EAWS × DEM)</p>
+          {criticalAvalancheLabel ? (
+            <p className="text-[10px] text-[color:var(--hmr-muted)]">{criticalAvalancheLabel}</p>
+          ) : null}
+          <div className="mt-0.5 flex flex-col gap-0.5">
+            {CRITICAL_AVALANCHE_LEGEND.map((item) => (
+              <span key={item.label} className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2 w-2.5 shrink-0 rounded-sm border border-white/30" style={{ background: item.color }} />
+                {item.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {placeSearch ? (
         <div

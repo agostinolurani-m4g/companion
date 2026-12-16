@@ -386,7 +386,9 @@ export default function V2SkiSafetyCheck({
         </label>
       </div>
 
-      <p className="text-[12px] font-bold uppercase tracking-wide text-[color:var(--hmr-muted)]">Nostra valutazione indicativa</p>
+      <p className="text-[12px] font-bold uppercase tracking-wide text-[color:var(--hmr-muted)]">
+        Sintesi fattori di rischio · non è un via libera
+      </p>
       <div className="rounded-lg p-3 text-white" style={{ background: style.bg }} role="status" aria-live="polite">
         <p className="flex items-center gap-2 text-[16px] font-bold leading-tight">
           <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/20 text-[13px]">
@@ -446,6 +448,10 @@ export default function V2SkiSafetyCheck({
           Controlli, pendii, bollettino ufficiale e dati considerati{detailCount ? ` · ${detailCount} voci` : ""}
         </span>
       </button>
+
+      <p className="rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-elev)]/70 px-2.5 py-2 text-[11px] leading-snug text-[color:var(--hmr-muted)]" role="note">
+        <strong className="text-[color:var(--hmr-text)]">Limiti modello (DEM ~10 m):</strong> non rileva micro-terreno, cornici, salti di roccia &lt;15 m, crepacci su ghiacciaio né accumuli eolici locali. Con <em>strati deboli persistenti</em> il distacco a distanza è possibile anche sotto i 30°.
+      </p>
 
       <p className="text-[11.5px] leading-snug text-[color:var(--hmr-muted)]" role="note">
         {SKI_SAFETY_DISCLAIMER}{" "}

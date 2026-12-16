@@ -65,6 +65,10 @@ export type V2PlanMapProps = {
   avalancheGeoJson?: GeoJSON.FeatureCollection | null;
   avalancheVisible?: boolean;
   avalancheOpacity?: number;
+  /** Maschera DEM dinamica: solo pendii >=30° in esposizione e quota critiche del bollettino EAWS. */
+  criticalAvalancheVisible?: boolean;
+  criticalAvalancheRules?: string | null;
+  criticalAvalancheLabel?: string | null;
   /** Raster del modello valanghivo (zone di distacco e di scorrimento) attorno alla traccia. */
   hazardImage?: { width: number; height: number; rgba: Uint8ClampedArray; corners: [[number, number], [number, number], [number, number], [number, number]]; outline?: [[number, number], [number, number]][] } | null;
   /** Livello "Osservazioni neve e valanghe" (stazioni ufficiali + incidenti). */

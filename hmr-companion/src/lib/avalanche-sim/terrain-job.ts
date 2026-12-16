@@ -9,7 +9,12 @@ import { analyzeTrackHires, type TerrainPoint } from "@/lib/ski-terrain";
 import { loadHiresDem } from "@/lib/slope/dem-hires";
 import { metersPerPixel } from "@/lib/slope/horn";
 
-export type TerrainJobInput = { ascent: [number, number][] | null; descent: [number, number][] | null };
+export type TerrainJobInput = {
+  ascent: [number, number][] | null;
+  descent: [number, number][] | null;
+  /** Modalità esplorazione libera: calcola distacchi e scorrimento sull'area visibile (senza traccia). */
+  viewport?: { west: number; south: number; east: number; north: number } | null;
+};
 
 export type TerrainJobResult = {
   ascent: TerrainPoint[];
@@ -31,6 +36,39 @@ export const MODEL_CELL_M = 10;
 
 export async function runTerrainJob(input: TerrainJobInput, signal?: AbortSignal): Promise<TerrainJobResult | null> {
   const all = [...(input.ascent ?? []), ...(input.descent ?? [])];
+  if (all.length < 2 && input.viewport) {
+    const v = input.viewport;
+    const cLng = (v.west + v.east) / 2;
+    const cLat = (v.south + v.north) / 2;
+    // Limita il lato a ~4,5 km attorno al centro così il modello resta fluido (< 1 s) durante il pan.
+    const halfLat = Math.min(0.022, Math.max(0.004, (v.north - v.south) / 2));
+    const halfLng = Math.min(0.032, Math.max(0.006, (v.east - v.west) / 2));
+    const boxPts: [number, number][] = [
+      [cLng - halfLng, cLat - halfLat],
+      [cLng + halfLng, cLat + halfLat],
+    ];
+    const dem = await loadHiresDem(boxPts, { signal, marginM: 250, maxTiles: 96 });
+    if (!dem || signal?.aborted) return null;
+    const z = dem.zoomAt(cLng, cLat);
+    const demM = z != null ? metersPerPixel(cLat, z, 512) : null;
+    const t0 = performance.now();
+    let model = null;
+    try {
+      const grid = buildGrid(dem, boxPts, { cellM: 12, marginM: 250 });
+      model = grid ? buildModel(grid) : null;
+    } catch {
+      model = null;
+    }
+    return {
+      ascent: [],
+      descent: [],
+      demM,
+      modelM: model ? model.grid.cell : null,
+      zones: model ? model.release.zones.length : 0,
+      image: model ? modelImage(model) : null,
+      ms: performance.now() - t0,
+    };
+  }
   if (all.length < 2) return null;
   const dem = await loadHiresDem(all, { signal, marginM: MODEL_MARGIN_M, maxTiles: 160 });
   if (!dem || signal?.aborted) return null;

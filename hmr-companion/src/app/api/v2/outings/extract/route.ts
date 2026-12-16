@@ -69,9 +69,17 @@ export async function POST(req: Request) {
     const meta = { ...emptyOutingExtractMeta(), ...(JSON.parse(raw) as Partial<OutingExtractMeta>) };
     return NextResponse.json({ meta });
   } catch (e) {
+    const status = typeof (e as { status?: unknown })?.status === "number" ? (e as { status: number }).status : 500;
+    console.error("[api/v2/outings/extract] AI extraction failed:", { status, message: e instanceof Error ? e.message : String(e) });
+    const message =
+      status === 401 || status === 403
+        ? "Servizio di estrazione AI temporaneamente non configurato. Puoi continuare compilando i dati a mano."
+        : status === 429
+          ? "Servizio AI momentaneamente saturo. Riprova tra poco oppure compila i dati a mano."
+          : "Servizio di estrazione AI temporaneamente non disponibile. Puoi continuare compilando i dati a mano.";
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Estrazione fallita" },
-      { status: 500 },
+      { ok: false, code: "AI_UNAVAILABLE", error: message, fallback: "manual" },
+      { status: 503 },
     );
   }
 }

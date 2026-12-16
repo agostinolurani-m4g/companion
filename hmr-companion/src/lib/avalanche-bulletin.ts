@@ -14,6 +14,11 @@ import {
   type AspectCheck,
   type RegionBulletin,
 } from "@/lib/avalanche-caaml";
+import {
+  encodeCriticalRulesParam,
+  extractCriticalRulesFromBulletin,
+  summarizeCriticalRules,
+} from "@/lib/slope/critical-avalanche-tile";
 
 /**
  * Bollettini valanghe EAWS (CAAML v6 JSON) dai file statici pubblicati da avalanche.report
@@ -24,7 +29,7 @@ const STATIC_BASE =
   process.env.AVALANCHE_STATIC_BASE?.trim().replace(/\/$/, "") ||
   "https://static.avalanche.report/eaws_bulletins";
 
-const CACHE_KEY = "ski:avalanche:eaws:v3";
+const CACHE_KEY = "ski:avalanche:eaws:v4";
 
 /**
  * `italian`: esiste la variante `.it.json` (verificata); altrimenti si usa il file base.
@@ -88,6 +93,9 @@ export type AvalancheMapFeature = GeoJSON.Feature<
     threshold: number | null;
     hasBulletin: boolean;
     provider: string | null;
+    /** Regole critiche serializzate per il layer DEM `Zone critiche oggi`. */
+    criticalRulesParam?: string;
+    criticalSummary?: string | null;
   }
 >;
 
@@ -327,6 +335,7 @@ export async function buildAvalancheMap(now = Date.now()): Promise<AvalancheMapP
     const b = current.get(regionId) ?? null;
     const elevation = typeof props.elevation === "string" ? props.elevation : "all";
     const danger = b ? dangerForElevationBand(b, elevation) : null;
+    const critRules = b ? extractCriticalRulesFromBulletin(b) : [];
     return {
       type: "Feature",
       properties: {
@@ -338,6 +347,8 @@ export async function buildAvalancheMap(now = Date.now()): Promise<AvalancheMapP
         threshold: typeof props.threshold === "number" ? props.threshold : null,
         hasBulletin: b != null,
         provider: b?.provider.name ?? null,
+        criticalRulesParam: critRules.length ? encodeCriticalRulesParam(critRules) : "",
+        criticalSummary: critRules.length ? summarizeCriticalRules(critRules) : null,
       },
       geometry: f.geometry,
     };

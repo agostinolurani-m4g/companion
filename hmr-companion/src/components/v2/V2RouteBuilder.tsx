@@ -21,7 +21,21 @@ import V2AlongMediaPanel, { useAlongMedia } from "@/components/v2/V2AlongMediaPa
 import { photosToGeoJson } from "@/lib/photo-geo";
 import V2WaypointList from "@/components/v2/V2WaypointList";
 import V2PlaceSearch, { type PlaceSearchResult } from "@/components/v2/V2PlaceSearch";
-import ElevationProfile from "@/components/v2/ui/ElevationProfile";
+import ElevationProfile, { type ElevationBand, type ElevationMarker, type ElevationRangeSelection } from "@/components/v2/ui/ElevationProfile";
+import V2RouteAnalysisPanel from "@/components/v2/V2RouteAnalysisPanel";
+import type { AlongItem } from "@/components/v2/V2AlongRoutePanel";
+import {
+  analyzeTrailScale,
+  analyzeTrekkingTech,
+  detectHikeABike,
+  estimateBikepackingDuration,
+  extractClimbs,
+  isBikeActivity,
+  isTrekActivity,
+  type BikeLoadProfile,
+  type TrekPackProfile,
+} from "@/lib/route-analysis";
+import { buildGpx, type ExportWaypoint } from "@/lib/route-export";
 import MapPanel, { DESKTOP_PANEL_W, type PanelSnap } from "@/components/v2/ui/MapPanel";
 import Icon from "@/components/v2/ui/Icon";
 import type { PoiCategory } from "@/lib/db";
@@ -76,6 +90,9 @@ import { useV2ExploreState } from "@/lib/use-v2-explore-state";
 import { SKI_AVALANCHE_DEFAULT_OPACITY, SKI_SLOPE_DEFAULT_OPACITY } from "@/lib/ski-overlays";
 import { estimateDurationMin, formatDuration } from "@/lib/route-time";
 import { geojsonLineToGpx } from "@/lib/gpx";
+import { parseGpxFile } from "@/lib/gpx-parse";
+import { lineLengthKm } from "@/lib/osrm-route";
+import { buildTrackFromWaypoints } from "@/lib/ski-track";
 import { insertIndexForPoint } from "@/lib/route-insert";
 
 const V2OutingPlanPanel = dynamic(() => import("@/components/v2/V2OutingPlanPanel"), { ssr: false, loading: () => null });
@@ -303,6 +320,11 @@ export default function V2RouteBuilder({ username }: Props) {
   /** Aggiornato a ogni render (vedi outingMode): serve a onMapInteraction, dichiarato prima. */
   const outingModeRef = useRef(false);
   const [importedTrack, setImportedTrack] = useState(false);
+  const [freehandMode, setFreehandMode] = useState(false);
+  const [bikeLoad, setBikeLoad] = useState<BikeLoadProfile>("loaded");
+  const [trekPack, setTrekPack] = useState<TrekPackProfile>("daypack");
+  const [alongItems, setAlongItems] = useState<AlongItem[]>([]);
+  const gpxImportInputRef = useRef<HTMLInputElement>(null);
   const [preference, setPreference] = useState<RoutePreference>("recommended");
   /** Solo bici da strada: prende le ciclabili asfaltate quando non allungano troppo. */
   const [preferCycleways, setPreferCycleways] = useState(false);
@@ -527,6 +549,24 @@ export default function V2RouteBuilder({ username }: Props) {
 
   useEffect(() => {
     if (routeTimer.current) clearTimeout(routeTimer.current);
+    if (freehandMode) {
+      if (waypoints.length < 2) {
+        if (!importedTrackRef.current) {
+          setRouteCoords(null);
+          setLengthKm(0);
+          setElevGainM(0);
+          setElevLossM(0);
+        }
+        return;
+      }
+      const direct = buildTrackFromWaypoints(waypoints, 50);
+      setRouteCoords(direct);
+      setStraightLines(null);
+      setRouteTech(null);
+      setAlternatives([]);
+      setLengthKm(lineLengthKm(direct));
+      return;
+    }
     if (skipRouteKeyRef.current && skipRouteKeyRef.current === routeKey(waypoints, activity, preference, cyclewaysOn, allowFerries)) {
       skipRouteKeyRef.current = null;
       return;
@@ -538,7 +578,7 @@ export default function V2RouteBuilder({ username }: Props) {
     return () => {
       if (routeTimer.current) clearTimeout(routeTimer.current);
     };
-  }, [waypoints, activity, preference, cyclewaysOn, allowFerries, fetchRoute]);
+  }, [waypoints, activity, preference, cyclewaysOn, allowFerries, freehandMode, fetchRoute]);
 
   useEffect(() => {
     if (!routeCoords || routeCoords.length < 2) {
@@ -1105,18 +1145,104 @@ export default function V2RouteBuilder({ username }: Props) {
     }
   };
 
+  const importGpxFile = async (file: File) => {
+    try {
+      const parsed = await parseGpxFile(file);
+      if (parsed.coordinates.length < 2) {
+        setErr("File GPX privo di punti traccia validi.");
+        return;
+      }
+      setErr(null);
+      importedTrackRef.current = true;
+      setImportedTrack(true);
+      setWaypoints([]);
+      setRouteCoords(parsed.coordinates);
+      setStraightLines(null);
+      setRouteTech(null);
+      setAlternatives([]);
+      setLengthKm(parsed.length_km);
+      if (parsed.name && !name.trim()) setName(parsed.name);
+      let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+      for (const [lng, lat] of parsed.coordinates) {
+        w = Math.min(w, lng); e = Math.max(e, lng);
+        s = Math.min(s, lat); n = Math.max(n, lat);
+      }
+      setFitTo({ bbox: [w, s, e, n], key: Date.now() });
+      setNotice("Traccia GPX importata");
+    } catch {
+      setErr("Impossibile leggere il file GPX.");
+    }
+  };
+
   const exportGpx = () => {
     if (!routeCoords || routeCoords.length < 2) return;
-    const coords3d =
-      profileCoords.length >= 2
-        ? profileCoords.map((c) => (c[2] != null ? [c[0], c[1], Math.round(c[2])] : [c[0], c[1]]))
-        : routeCoords;
     const title = name.trim() || "Percorso HMR";
-    const gpx = geojsonLineToGpx(title, {
-      type: "Feature",
-      properties: {},
-      geometry: { type: "LineString", coordinates: coords3d },
-    });
+    const hasProf = profileCoords.length >= 2;
+    let gpx: string;
+    if (hasProf) {
+      const wps: ExportWaypoint[] = [];
+      for (const c of routeClimbs) {
+        wps.push({
+          name: `CAT${c.category} ${c.summitEleM}m ${c.avgGradePct}%`,
+          lat: c.summitCoord[1],
+          lng: c.summitCoord[0],
+          km: c.toKm,
+          kind: "summit",
+          desc: `Salita ${c.lengthKm.toFixed(1)} km · +${c.gainM} m`,
+        });
+      }
+      for (const h of routeHikeABike) {
+        wps.push({
+          name: `SPINTA ${(h.lengthM / 1000).toFixed(1)}k ${Math.round(h.maxGradePct)}%`,
+          lat: h.startCoord[1],
+          lng: h.startCoord[0],
+          km: h.fromKm,
+          kind: "danger",
+          desc: h.reasonLabel,
+        });
+      }
+      for (const s of outingDraft.draft.stops) {
+        if (s.role !== "stop") continue;
+        wps.push({
+          name: s.name || (s.overnight ? "Pernotto" : "Sosta"),
+          lat: s.lat,
+          lng: s.lng,
+          km: s.along_km ?? null,
+          kind: s.overnight
+            ? "overnight"
+            : s.kind === "water"
+              ? "water"
+              : s.kind === "supermarket"
+                ? "shop"
+                : s.kind === "restaurant"
+                  ? "food"
+                  : s.kind === "hut" || s.kind === "bivouac" || s.kind === "lodging"
+                    ? "sleep"
+                    : s.kind === "transport"
+                      ? "train"
+                      : "generic",
+          desc: s.note || undefined,
+        });
+      }
+      for (const it of alongItems) {
+        if (it.grp !== "water" && it.grp !== "shelter") continue;
+        wps.push({
+          name: it.name || it.kindLabel,
+          lat: it.lat,
+          lng: it.lng,
+          km: it.alongKm,
+          kind: it.grp === "water" ? "water" : "sleep",
+          desc: `${it.kindLabel} · a ${it.distM} m`,
+        });
+      }
+      gpx = buildGpx({ name: title, profile: profileCoords, waypoints: wps });
+    } else {
+      gpx = geojsonLineToGpx(title, {
+        type: "Feature",
+        properties: {},
+        geometry: { type: "LineString", coordinates: routeCoords },
+      });
+    }
     const blob = new Blob([gpx], { type: "application/gpx+xml" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1126,13 +1252,89 @@ export default function V2RouteBuilder({ username }: Props) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice("GPX scaricato");
+    setNotice("GPX con waypoint scaricato");
     setTimeout(() => setNotice(null), 2200);
   };
 
   /* ─────────────── Gita su questa traccia ─────────────── */
   // La bozza segue la traccia anche non salvata: giorni, tappe e meteo si vedono subito, salvare serve solo per tenerla.
   const outingDraft = useOutingDraft(routeCoords, outingId, searchParams.get("group"));
+  const bikeProfileActive = isBikeActivity(activity);
+  const trekProfileActive = isTrekActivity(activity);
+  const routeClimbs = useMemo(
+    () => (profileCoords.length >= 2 ? extractClimbs(profileCoords, routeTech?.segments) : []),
+    [profileCoords, routeTech?.segments],
+  );
+  const routeHikeABike = useMemo(
+    () => (bikeProfileActive && profileCoords.length >= 2 ? detectHikeABike(profileCoords, routeTech?.segments, bikeLoad) : []),
+    [bikeProfileActive, profileCoords, routeTech?.segments, bikeLoad],
+  );
+  const routeTrailScale = useMemo(
+    () => (profileCoords.length >= 2 ? analyzeTrailScale(profileCoords, routeTech?.segments) : null),
+    [profileCoords, routeTech?.segments],
+  );
+  const handleProfileRangeSelect = useCallback(
+    (range: ElevationRangeSelection | null) => {
+      if (range) {
+        setFitTo({ bbox: range.bounds, key: Date.now() });
+        return;
+      }
+      if (!routeCoords || routeCoords.length < 2) return;
+      let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+      for (const [lng, lat] of routeCoords) {
+        w = Math.min(w, lng); e = Math.max(e, lng);
+        s = Math.min(s, lat); n = Math.max(n, lat);
+      }
+      if (Number.isFinite(w)) setFitTo({ bbox: [w, s, e, n], key: Date.now() });
+    },
+    [routeCoords],
+  );
+  const bikeDuration = useMemo(
+    () =>
+      bikeProfileActive && lengthKm > 0
+        ? estimateBikepackingDuration(lengthKm, elevGainM, routeTech?.summary.surface_pct, routeHikeABike, bikeLoad)
+        : null,
+    [bikeProfileActive, lengthKm, elevGainM, routeTech?.summary.surface_pct, routeHikeABike, bikeLoad],
+  );
+  const trekAnalysis = useMemo(
+    () => (trekProfileActive && profileCoords.length >= 2 ? analyzeTrekkingTech(profileCoords, routeTech?.segments, trekPack) : null),
+    [trekProfileActive, profileCoords, routeTech?.segments, trekPack],
+  );
+  const profileBands = useMemo<ElevationBand[]>(() => {
+    const out: ElevationBand[] = [];
+    for (const h of routeHikeABike) {
+      out.push({ fromKm: h.fromKm, toKm: h.toKm, color: "#dc2626", label: `${h.reasonLabel} (${h.maxGradePct}%)` });
+    }
+    for (const t of trekAnalysis?.segments ?? []) {
+      const col = t.kind === "steep_descent" ? "#9333ea" : t.kind === "exposed_tech" ? "#dc2626" : "#f97316";
+      out.push({ fromKm: t.fromKm, toKm: t.toKm, color: col, label: `${t.label} (${t.avgGradePct}%)` });
+    }
+    return out;
+  }, [routeHikeABike, trekAnalysis]);
+  const profileMarkers = useMemo<ElevationMarker[]>(() => {
+    const out: ElevationMarker[] = [];
+    let stageNum = 1;
+    for (const s of outingDraft.draft.stops) {
+      if (s.role === "stop" && s.overnight && s.along_km != null) {
+        out.push({ km: s.along_km, kind: "stage", label: `G${stageNum++}` });
+      }
+    }
+    for (const c of routeClimbs) {
+      out.push({ km: c.toKm, kind: "climb", label: c.category === "Muro" ? "MURO" : `C${c.category}` });
+    }
+    let lastWaterKm = -10;
+    let lastShelterKm = -10;
+    for (const it of alongItems) {
+      if (it.grp === "water" && it.alongKm - lastWaterKm >= 2) {
+        out.push({ km: it.alongKm, kind: "water", label: it.name || it.kindLabel });
+        lastWaterKm = it.alongKm;
+      } else if (it.grp === "shelter" && it.alongKm - lastShelterKm >= 2) {
+        out.push({ km: it.alongKm, kind: "shelter", label: it.name || it.kindLabel });
+        lastShelterKm = it.alongKm;
+      }
+    }
+    return out;
+  }, [outingDraft.draft.stops, routeClimbs, alongItems]);
   const alongMedia = useAlongMedia(isExplore ? null : routeCoords, activity);
   const alongPhotos = alongMedia.photos;
   const alongHighlightsGeoJson = alongMedia.highlightsGeoJson;
@@ -1339,8 +1541,8 @@ export default function V2RouteBuilder({ username }: Props) {
           {saveBusy ? "Salvo…" : "Salva"}
         </button>
       </div>
-      <div className="flex items-center gap-2">
-        <label className="flex flex-1 cursor-pointer items-center gap-2 text-[12.5px] text-[color:var(--hmr-muted)]">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <label className="flex min-w-[96px] flex-1 cursor-pointer items-center gap-2 text-[12.5px] text-[color:var(--hmr-muted)]">
           <input
             type="checkbox"
             className="h-5 w-5 accent-[color:var(--hmr-accent)]"
@@ -1349,6 +1551,25 @@ export default function V2RouteBuilder({ username }: Props) {
           />
           Pubblico
         </label>
+        <input
+          ref={gpxImportInputRef}
+          type="file"
+          accept=".gpx,application/gpx+xml,application/xml,text/xml"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void importGpxFile(f);
+            e.currentTarget.value = "";
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => gpxImportInputRef.current?.click()}
+          className="ui-btn ui-btn-sm"
+          title="Importa una traccia GPX esistente"
+        >
+          Importa GPX
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -1502,10 +1723,16 @@ export default function V2RouteBuilder({ username }: Props) {
             <input type="checkbox" checked={allowFerries} onChange={toggleAllowFerries} />
             <span title="Ammette i traghetti (es. attraversare un lago) nel percorso">Includi traghetti</span>
           </label>
+          <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" checked={freehandMode} onChange={(e) => setFreehandMode(e.target.checked)} />
+            <span title="Unisce le tappe in linea retta senza agganciarsi ai sentieri OSM (utile per alpinismo, ciaspole e fuori sentiero)">
+              Traccia libera (fuori sentiero)
+            </span>
+          </label>
 
           {hasProfile ? (
             <div className="mt-4 h-[128px] lg:hidden">
-              <ElevationProfile coords={profileCoords} hoverKm={hoverKm} onHoverKm={setHoverKm} />
+              <ElevationProfile coords={profileCoords} hoverKm={hoverKm} onHoverKm={setHoverKm} bands={profileBands} markers={profileMarkers} onRangeSelect={handleProfileRangeSelect} />
             </div>
           ) : null}
 
@@ -1718,9 +1945,28 @@ export default function V2RouteBuilder({ username }: Props) {
                 }}
                 onAddHighlight={addHighlightWaypoint}
               />
+              {hasProfile ? (
+                <V2RouteAnalysisPanel
+                  isBike={bikeProfileActive}
+                  isTrek={trekProfileActive}
+                  bikeLoad={bikeLoad}
+                  onBikeLoadChange={setBikeLoad}
+                  trekPack={trekPack}
+                  onTrekPackChange={setTrekPack}
+                  climbs={routeClimbs}
+                  hikeABike={routeHikeABike}
+                  trailScale={routeTrailScale}
+                  bikeDuration={bikeDuration}
+                  trekAnalysis={trekAnalysis}
+                  onFocusBounds={(bbox) => setFitTo({ bbox, key: Date.now() })}
+                  onHoverKm={setHoverKm}
+                  onOpenSupplyTab={() => setTab("outing")}
+                />
+              ) : null}
               <SectionTitle>Lungo il percorso</SectionTitle>
               <V2AlongRoutePanel
                 routeCoords={routeCoords}
+                onItemsChange={setAlongItems}
                 onSelect={(it) => {
                   setSelectedFeature({ id: it.id, name: it.name, kind: it.kindLabel, lat: it.lat, lng: it.lng });
                   flyKeyRef.current += 1;
@@ -2069,7 +2315,7 @@ export default function V2RouteBuilder({ username }: Props) {
           className="absolute bottom-0 right-0 z-20 hidden border-t border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-3 pt-2 lg:block"
           style={{ left: DESKTOP_PANEL_SPACE, height: DESKTOP_PROFILE_H }}
         >
-          <ElevationProfile coords={profileCoords} hoverKm={hoverKm} onHoverKm={setHoverKm} />
+          <ElevationProfile coords={profileCoords} hoverKm={hoverKm} onHoverKm={setHoverKm} bands={profileBands} markers={profileMarkers} onRangeSelect={handleProfileRangeSelect} />
         </div>
       ) : null}
 
@@ -2137,18 +2383,50 @@ export default function V2RouteBuilder({ username }: Props) {
                       Vicino
                     </button>
                   </div>
-                  {outingMode ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        outingDraft.addStop({ kind: "other", name: mapAction.label ?? "", lng: mapAction.lng, lat: mapAction.lat });
-                        dismissAction();
-                      }}
-                      className="ui-btn ui-btn-sm ui-btn-primary mt-2 w-full"
-                    >
-                      <Icon name="plus" size={15} />
-                      Sosta della gita (la traccia non cambia)
-                    </button>
+                  {hasRoute ? (
+                    <div className="mt-2 border-t border-[color:var(--hmr-border)]/60 pt-2">
+                      <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">
+                        Aggiungi alla gita (non cambia la traccia)
+                      </p>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            outingDraft.addStop({ kind: "bivouac", name: mapAction.label || "Pernotto", lng: mapAction.lng, lat: mapAction.lat, overnight: true });
+                            setNotice("Aggiunto alla gita: Dormo qui");
+                            setTimeout(() => setNotice(null), 2200);
+                            dismissAction();
+                          }}
+                          className="ui-btn ui-btn-sm !border-amber-500/60 !bg-amber-500/10 !text-amber-400"
+                        >
+                          🌙 Dormo qui
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            outingDraft.addStop({ kind: "restaurant", name: mapAction.label || "Ristoro", lng: mapAction.lng, lat: mapAction.lat, overnight: false });
+                            setNotice("Aggiunto alla gita: Mangio qui");
+                            setTimeout(() => setNotice(null), 2200);
+                            dismissAction();
+                          }}
+                          className="ui-btn ui-btn-sm !border-emerald-500/60 !bg-emerald-500/10 !text-emerald-400"
+                        >
+                          🍽 Mangio qui
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            outingDraft.addStop({ kind: "other", name: mapAction.label || "Sosta", lng: mapAction.lng, lat: mapAction.lat, overnight: false });
+                            setNotice("Aggiunto alla gita: Sosta");
+                            setTimeout(() => setNotice(null), 2200);
+                            dismissAction();
+                          }}
+                          className="ui-btn ui-btn-sm"
+                        >
+                          💧 Sosta
+                        </button>
+                      </div>
+                    </div>
                   ) : null}
                 </>
               ) : null}
@@ -2170,33 +2448,38 @@ export default function V2RouteBuilder({ username }: Props) {
                     <button
                       type="button"
                       onClick={() => {
-                        outingDraft.addStop({ kind: "other", name: mapAction.label ?? "", lng: mapAction.lng, lat: mapAction.lat });
+                        outingDraft.addStop({ kind: "bivouac", name: mapAction.label || "Pernotto", lng: mapAction.lng, lat: mapAction.lat, overnight: true });
+                        setNotice("Aggiunto alla gita: Dormo qui");
+                        setTimeout(() => setNotice(null), 2200);
                         dismissAction();
                       }}
-                      className="ui-btn ui-btn-sm ui-btn-primary"
+                      className="ui-btn ui-btn-sm !border-amber-500/60 !bg-amber-500/10 !text-amber-400"
                     >
-                      <Icon name="plus" size={15} />
-                      Sosta
+                      🌙 Dormo qui
                     </button>
                     <button
                       type="button"
                       onClick={() => {
-                        outingDraft.addStop({ kind: "bivouac", name: mapAction.label ?? "", lng: mapAction.lng, lat: mapAction.lat, overnight: true });
+                        outingDraft.addStop({ kind: "restaurant", name: mapAction.label || "Ristoro", lng: mapAction.lng, lat: mapAction.lat, overnight: false });
+                        setNotice("Aggiunto alla gita: Mangio qui");
+                        setTimeout(() => setNotice(null), 2200);
+                        dismissAction();
+                      }}
+                      className="ui-btn ui-btn-sm !border-emerald-500/60 !bg-emerald-500/10 !text-emerald-400"
+                    >
+                      🍽 Mangio qui
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        outingDraft.addStop({ kind: "other", name: mapAction.label || "Sosta", lng: mapAction.lng, lat: mapAction.lat, overnight: false });
+                        setNotice("Aggiunto alla gita: Sosta");
+                        setTimeout(() => setNotice(null), 2200);
                         dismissAction();
                       }}
                       className="ui-btn ui-btn-sm"
                     >
-                      <Icon name="moon" size={15} />
-                      Pernotto
-                    </button>
-                    <button
-                      type="button"
-                      disabled={poiBusy}
-                      onClick={() => void searchPoisNearby(mapAction.lng, mapAction.lat)}
-                      className="ui-btn ui-btn-sm"
-                    >
-                      <Icon name="search" size={15} />
-                      Vicino
+                      💧 Sosta
                     </button>
                   </div>
                 </>
@@ -2288,8 +2571,42 @@ export default function V2RouteBuilder({ username }: Props) {
                 : undefined
             }
             destinationLabel={waypoints.length === 0 ? "Parti da qui" : "Arrivo qui"}
+            onSleepHere={
+              hasRoute
+                ? () => {
+                    outingDraft.addStop({
+                      kind: "bivouac",
+                      name: selectedPlace.name,
+                      lng: selectedPlace.lng,
+                      lat: selectedPlace.lat,
+                      overnight: true,
+                      ref: `place:${selectedPlace.id}`,
+                    });
+                    setNotice(`Aggiunto alla gita: Dormo a ${selectedPlace.name}`);
+                    setTimeout(() => setNotice(null), 2400);
+                    setSelectedPlace(null);
+                  }
+                : undefined
+            }
+            onEatHere={
+              hasRoute
+                ? () => {
+                    outingDraft.addStop({
+                      kind: "restaurant",
+                      name: selectedPlace.name,
+                      lng: selectedPlace.lng,
+                      lat: selectedPlace.lat,
+                      overnight: false,
+                      ref: `place:${selectedPlace.id}`,
+                    });
+                    setNotice(`Aggiunto alla gita: Mangio a ${selectedPlace.name}`);
+                    setTimeout(() => setNotice(null), 2400);
+                    setSelectedPlace(null);
+                  }
+                : undefined
+            }
             onAddToOuting={
-              outingMode
+              hasRoute
                 ? () => {
                     outingDraft.addStop({
                       kind: "viewpoint",
@@ -2298,6 +2615,8 @@ export default function V2RouteBuilder({ username }: Props) {
                       lat: selectedPlace.lat,
                       ref: `place:${selectedPlace.id}`,
                     });
+                    setNotice(`Aggiunto alla gita: ${selectedPlace.name}`);
+                    setTimeout(() => setNotice(null), 2200);
                     setSelectedPlace(null);
                   }
                 : undefined
@@ -2313,8 +2632,44 @@ export default function V2RouteBuilder({ username }: Props) {
             // In modalità gita la traccia non si tocca: solo "Aggiungi alla gita".
             onInsertInRoute={outingMode ? undefined : () => insertInRoute(mapAction.poi.lng, mapAction.poi.lat, mapAction.poi.name ?? mapAction.poi.sub_kind)}
             onSetDestination={outingMode ? undefined : () => setNewDestination(mapAction.poi.lng, mapAction.poi.lat, mapAction.poi.name ?? mapAction.poi.sub_kind)}
+            onSleepHere={
+              hasRoute
+                ? () => {
+                    const poi = mapAction.poi;
+                    outingDraft.addStop({
+                      kind: stopKindFromPoiCategory(poi.category, poi.sub_kind),
+                      name: poi.name ?? poi.sub_kind,
+                      lng: poi.lng,
+                      lat: poi.lat,
+                      overnight: true,
+                      ref: `poi:${poi.id}`,
+                    });
+                    setNotice(`Aggiunto alla gita: Dormo a ${poi.name ?? poi.sub_kind}`);
+                    setTimeout(() => setNotice(null), 2400);
+                    dismissAction();
+                  }
+                : undefined
+            }
+            onEatHere={
+              hasRoute
+                ? () => {
+                    const poi = mapAction.poi;
+                    outingDraft.addStop({
+                      kind: "restaurant",
+                      name: poi.name ?? poi.sub_kind,
+                      lng: poi.lng,
+                      lat: poi.lat,
+                      overnight: false,
+                      ref: `poi:${poi.id}`,
+                    });
+                    setNotice(`Aggiunto alla gita: Mangio a ${poi.name ?? poi.sub_kind}`);
+                    setTimeout(() => setNotice(null), 2400);
+                    dismissAction();
+                  }
+                : undefined
+            }
             onAddToOuting={
-              outingMode
+              hasRoute
                 ? () => {
                     const poi = mapAction.poi;
                     outingDraft.addStop({
@@ -2324,6 +2679,8 @@ export default function V2RouteBuilder({ username }: Props) {
                       lat: poi.lat,
                       ref: `poi:${poi.id}`,
                     });
+                    setNotice(`Aggiunto alla gita: ${poi.name ?? poi.sub_kind}`);
+                    setTimeout(() => setNotice(null), 2200);
                     dismissAction();
                   }
                 : undefined

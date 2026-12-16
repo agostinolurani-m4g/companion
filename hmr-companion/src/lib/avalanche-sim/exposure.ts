@@ -326,12 +326,14 @@ export function modelImage(m: AvalancheModel, maxPixels = 3_000_000): ModelImage
   const reach = new Float32Array(n);
   const main = new Float32Array(n);
   const hard = new Float32Array(n);
+  const transit = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     if (m.release.labels[i] > 0) rel[i] = 1;
     const zd = m.flow.zDelta[i];
     const fx = m.flow.flux[i];
     if (!(zd > 0) || fx < EXPOSURE_PARAMS.minFluxAbove) continue;
     reach[i] = 1;
+    if (m.flow.drop[i] >= EXPOSURE_PARAMS.minDropAbove) transit[i] = 1;
     if (fx >= EXPOSURE_PARAMS.mainFlux) main[i] = 1;
     const v = velocityFromZDelta(zd);
     if ((EXPOSURE_PARAMS.rho * v * v) / 1000 >= 30) hard[i] = 1;
@@ -354,7 +356,7 @@ export function modelImage(m: AvalancheModel, maxPixels = 3_000_000): ModelImage
       }
     }
   };
-  for (const f of [rel, reach, main, hard]) blur(f);
+  for (const f of [rel, reach, main, hard, transit]) blur(f);
   const k = Math.max(1, Math.min(4, Math.floor(Math.sqrt(maxPixels / n))));
   const W = g.w * k;
   const H = g.h * k;
@@ -379,13 +381,20 @@ export function modelImage(m: AvalancheModel, maxPixels = 3_000_000): ModelImage
       const put = (R: number, G: number, B: number, A: number) => {
         rgba[o] = R; rgba[o + 1] = G; rgba[o + 2] = B; rgba[o + 3] = Math.round(A * Math.max(0, edge));
       };
-      // Zona di distacco: nel raster solo un velo; il contorno è una linea vettoriale (`outline`),
-      // così il colore della pendenza sotto resta leggibile e il bordo non ingrossa con lo zoom.
-      if (at(rel) >= 0.5) put(255, 255, 255, 22);
-      // Scorrimento: blu, l'unica tinta che la scala della pendenza (giallo→viola) non usa.
-      else if (at(reach) >= 0.5 && at(main) >= 0.5) {
-        if (at(hard) >= 0.5) put(30, 64, 175, 165);
-        else put(14, 165, 233, 120);
+      // Scorrimento: visibile SIA fuori dalle zone di distacco SIA sopra i pendii >30° quando
+      // transita massa proveniente da monte (drop >= 15 m). Include anche i margini / conoidi di arresto.
+      const isRel = at(rel) >= 0.5;
+      const isReach = at(reach) >= 0.5;
+      const isMain = at(main) >= 0.5;
+      const isHard = at(hard) >= 0.5;
+      const isTransit = at(transit) >= 0.5;
+      if (isReach && (!isRel || isTransit)) {
+        if (isMain && isHard) put(30, 64, 175, 175);
+        else if (isMain) put(14, 165, 233, 130);
+        else put(56, 189, 248, 82);
+      } else if (isRel) {
+        // Solo zona di distacco (senza flusso significativo da monte): velo leggero + contorno vettoriale `outline`.
+        put(255, 255, 255, 28);
       }
     }
   }

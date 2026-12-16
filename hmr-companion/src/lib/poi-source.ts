@@ -64,7 +64,15 @@ export async function getPoiTypesInBbox(
   if (hasLocalPois() && localCoverageContainsBbox(south, west, north, east)) {
     const categories = poiCategoriesFromBboxKeys(bboxKeys);
     const rows = queryLocalPoisInBbox(south, west, north, east, categories);
-    return { nodes: rows.map(rowToOsmNode), source: "local" };
+    if (rows.length > 0) {
+      return { nodes: rows.map(rowToOsmNode), source: "local" };
+    }
+    // Il bbox rettangolare dell'Italia copre anche Svizzera/Austria/Francia/Slovenia:
+    // se nell'area non esiste alcun POI locale di nessuna categoria, fai fallback su Overpass.
+    const anyLocal = categories == null ? [] : queryLocalPoisInBbox(south, west, north, east, null);
+    if (anyLocal.length > 0) {
+      return { nodes: [], source: "local" };
+    }
   }
   const nodes = await fetchPoiTypesInBbox(bbox, bboxKeys);
   return { nodes, source: "overpass" };
@@ -80,7 +88,13 @@ export async function getPoiTypesAround(
   if (hasLocalPois() && localCoverageContainsAround(lat, lng, rEff)) {
     const categories = poiCategoriesFromBboxKeys(bboxKeys);
     const rows = queryLocalPoisAround(lat, lng, rEff, categories);
-    return { nodes: rows.map(rowToOsmNode), source: "local" };
+    if (rows.length > 0) {
+      return { nodes: rows.map(rowToOsmNode), source: "local" };
+    }
+    const anyLocal = categories == null ? [] : queryLocalPoisAround(lat, lng, rEff, null);
+    if (anyLocal.length > 0) {
+      return { nodes: [], source: "local" };
+    }
   }
   const nodes = await fetchPoiTypesAround(lat, lng, radiusM, bboxKeys);
   return { nodes, source: "overpass" };

@@ -116,4 +116,12 @@ describe("local OSM POI store", () => {
     const result = await getPoiTypesInBbox(bbox, null);
     expect(result.source).toBe("overpass");
   });
+
+  it("resolver fa fallback overpass in zona vuota dentro il rettangolo Italia (es. Svizzera/Engadina)", async () => {
+    const engadina = [46.54, 9.5, 46.61, 9.72] as [number, number, number, number];
+    const result = await getPoiTypesInBbox(engadina, ["hut"]);
+    expect(result.source).toBe("overpass");
+    const around = await getPoiTypesAround(46.58, 9.61, 3000, ["water"]);
+    expect(around.source).toBe("overpass");
+  });
 });

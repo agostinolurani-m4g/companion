@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import Icon from "@/components/v2/ui/Icon";
 import V2StageList from "@/components/v2/V2StageList";
 import { buildStages, suggestOvernightKms, type ProfilePoint } from "@/lib/multiday";
+import { isBikeActivity, snapOvernightsToShelters, type ShelterSnapCandidate } from "@/lib/route-analysis";
+import type { SupplyCandidate } from "@/lib/supply-types";
 import {
   OUTING_STOP_KIND_META,
   OUTING_STOP_KINDS,
@@ -46,6 +48,9 @@ const SLEEP_KINDS = new Set<OutingStopKind>(["hut", "bivouac", "lodging"]);
 export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusStop, profile = null, activity = "hike" }: Props) {
   const { draft, patch, updateStop, removeStop, addStop } = api;
   const [splitDays, setSplitDays] = useState(2);
+  const [maxSleepEleM, setMaxSleepEleM] = useState<number>(() => (isBikeActivity(activity) ? 1800 : 2100));
+  const [splitBusy, setSplitBusy] = useState(false);
+  const [splitNote, setSplitNote] = useState<string | null>(null);
   const days = outingDays(draft.stops);
   const hasProfile = !!profile && profile.length >= 2;
   const stages = useMemo(
@@ -71,13 +76,112 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
     [draft.stops],
   );
 
-  /** Aggiunge i pernotti che dividono la traccia in giorni di impegno simile. */
-  const splitEvenly = () => {
+  /**
+   * Smart Stage Splitter: rimuove i vecchi pernotti auto-generati, cerca i ripari reali lungo la traccia
+   * (rifugi, bivacchi, campeggi, hotel) e aggancia ogni fine tappa al miglior candidato entro ±5 km.
+   */
+  const splitEvenly = async () => {
     if (!hasProfile) return;
-    for (const km of suggestOvernightKms(profile, splitDays, activity)) {
-      let best = profile[0];
-      for (const p of profile) if (Math.abs(p[3] - km) < Math.abs(best[3] - km)) best = p;
-      addStop({ kind: "bivouac", name: "", lng: best[0], lat: best[1], overnight: true });
+    setSplitBusy(true);
+    setSplitNote(null);
+    try {
+      const targetKms = suggestOvernightKms(profile, splitDays, activity);
+      if (targetKms.length === 0) return;
+
+      // Rimuovi eventuali pernotti precedenti (ordine inverso sugli indici) per evitare duplicati
+      for (let idx = draft.stops.length - 1; idx >= 0; idx--) {
+        const s = draft.stops[idx];
+        if (s.role === "stop" && s.overnight) removeStop(idx);
+      }
+
+      // Carica i ripari reali lungo il corridoio per fare snapping intelligente
+      let shelters: ShelterSnapCandidate[] = [];
+      if (supplyCoords && supplyCoords.length >= 2) {
+        try {
+          const res = await fetch("/api/v2/route/supply", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ coordinates: supplyCoords, activity }),
+          });
+          if (res.ok) {
+            const data = (await res.json()) as { candidates?: SupplyCandidate[] };
+            shelters = (data.candidates ?? [])
+              .filter((c) => c.category === "sleep")
+              .map((c) => ({
+                id: c.id,
+                name: c.name?.trim() || c.kindLabel,
+                kind:
+                  c.kind === "alpine_hut"
+                    ? "alpine_hut"
+                    : c.kind === "wilderness_hut" || c.kind === "bivouac"
+                      ? "bivouac"
+                      : c.kind === "camp_site"
+                        ? "camp_site"
+                        : c.kind === "hotel" || c.kind === "hostel" || c.kind === "guest_house"
+                          ? "hotel"
+                          : "shelter",
+                km: c.alongKm,
+                lat: c.lat,
+                lng: c.lng,
+                detourM: c.offRouteM,
+              }));
+          }
+        } catch {
+          /* fallback a split geometrico */
+        }
+      }
+
+      const snapped = snapOvernightsToShelters(targetKms, shelters, {
+        maxSearchKm: 4,
+        minStageKm: 4,
+        maxSleepEleM: maxSleepEleM > 0 ? maxSleepEleM : null,
+        profile,
+      });
+      let snappedCount = 0;
+      let wildCount = 0;
+      let highCount = 0;
+      let peakNightEle = 0;
+      for (const item of snapped) {
+        if (item.eleM != null && item.eleM > peakNightEle) peakNightEle = item.eleM;
+        if (item.warning === "HIGH_ALTITUDE") highCount++;
+        if (item.shelter) {
+          snappedCount++;
+          addStop({
+            kind: stopKindFromOutdoorKind(item.shelter.kind),
+            name: `${item.shelter.name}${item.eleM != null ? ` (${item.eleM} m)` : ""}`,
+            lng: item.shelter.lng,
+            lat: item.shelter.lat,
+            overnight: true,
+          });
+        } else {
+          wildCount++;
+          let best = profile[0];
+          for (const p of profile) if (Math.abs(p[3] - item.km) < Math.abs(best[3] - item.km)) best = p;
+          addStop({
+            kind: "bivouac",
+            name: `Bivacco / tenda${item.eleM != null ? ` (${item.eleM} m)` : ""}`,
+            lng: best[0],
+            lat: best[1],
+            overnight: true,
+          });
+        }
+      }
+      const eleHint = peakNightEle > 0 ? ` · quota max notte ${peakNightEle} m` : "";
+      if (highCount > 0) {
+        setSplitNote(
+          `${snappedCount} su riparo${wildCount ? ` · ${wildCount} tenda` : ""}${eleHint}. Attenzione: ${highCount} notte sopra ${maxSleepEleM} m (nessun riparo più basso nel tratto).`,
+        );
+      } else if (snappedCount > 0 && wildCount === 0) {
+        setSplitNote(`Agganciate ${snappedCount} ${snappedCount === 1 ? "notte" : "notti"} a ripari reali${eleHint}.`);
+      } else if (wildCount > 0) {
+        setSplitNote(
+          `${snappedCount > 0 ? `${snappedCount} su riparo reale · ` : ""}${wildCount} ${
+            wildCount === 1 ? "notte in tenda (punto più basso nel tratto)" : "notti in tenda (punti più bassi nel tratto)"
+          }${eleHint}.`,
+        );
+      }
+    } finally {
+      setSplitBusy(false);
     }
   };
   const [groups, setGroups] = useState<GroupItem[]>([]);
@@ -247,23 +351,46 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
             traccia in giorni di impegno simile.
           </p>
         )}
-        {hasProfile && days === 1 ? (
-          <div className="mt-2 flex items-center gap-2">
-            <select
-              value={splitDays}
-              onChange={(e) => setSplitDays(Number(e.target.value))}
-              aria-label="Numero di giorni"
-              className="ui-input !min-h-[34px] w-28 !text-[12.5px]"
-            >
-              {[2, 3, 4, 5, 6, 7].map((n) => (
-                <option key={n} value={n}>
-                  {n} giorni
-                </option>
-              ))}
-            </select>
-            <button type="button" className="ui-btn ui-btn-sm" onClick={splitEvenly}>
-              Dividi in tappe
-            </button>
+        {hasProfile ? (
+          <div className="mt-2 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={splitDays}
+                onChange={(e) => setSplitDays(Number(e.target.value))}
+                aria-label="Numero di giorni"
+                className="ui-input !min-h-[34px] w-24 !text-[12px]"
+              >
+                {[2, 3, 4, 5, 6, 7].map((n) => (
+                  <option key={n} value={n}>
+                    {n} giorni
+                  </option>
+                ))}
+              </select>
+              <select
+                value={maxSleepEleM}
+                onChange={(e) => setMaxSleepEleM(Number(e.target.value))}
+                aria-label="Quota massima pernotto"
+                title="Evita di proporre pernotti troppo in alto"
+                className="ui-input !min-h-[34px] w-32 !text-[12px]"
+              >
+                <option value={1500}>Max notte 1500 m</option>
+                <option value={1800}>Max notte 1800 m</option>
+                <option value={2100}>Max notte 2100 m</option>
+                <option value={2400}>Max notte 2400 m</option>
+                <option value={0}>Nessun limite quota</option>
+              </select>
+              <button
+                type="button"
+                disabled={splitBusy}
+                className="ui-btn ui-btn-sm"
+                onClick={() => void splitEvenly()}
+              >
+                {splitBusy ? "Cerco ripari…" : days > 1 ? "Ridividi su ripari" : "Dividi su ripari"}
+              </button>
+            </div>
+            {splitNote ? (
+              <p className="text-[11.5px] text-[color:var(--hmr-warn)]">{splitNote}</p>
+            ) : null}
           </div>
         ) : null}
       </section>

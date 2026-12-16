@@ -61,7 +61,7 @@ export default function V2SkiRouteBanner({
     <div className="ui-glass v2-anim-in pointer-events-auto relative w-full rounded-lg p-3.5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-semibold text-white">{name}</h2>
+          <h2 className="truncate text-sm font-semibold text-[color:var(--hmr-text)]">{name}</h2>
           <p className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-[color:var(--hmr-muted)]">
             <span>{lengthKm.toFixed(1)} km</span>
             {elevGainM != null && elevGainM > 0 ? <span>D+ {Math.round(elevGainM)} m</span> : null}
@@ -82,7 +82,7 @@ export default function V2SkiRouteBanner({
                 <span
                   key={`${d.scale}-${d.value}`}
                   title={`${d.scaleName}: ${d.label}. ${d.explanation}`}
-                  className="rounded-full bg-white/10 px-2 py-0.5 text-white"
+                  className="rounded-full bg-[color:var(--hmr-elev)] px-2 py-0.5 text-[color:var(--hmr-text)]"
                 >
                   {d.value} · {d.label}
                 </span>
