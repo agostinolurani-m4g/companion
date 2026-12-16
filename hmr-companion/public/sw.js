@@ -126,10 +126,24 @@ async function networkFirst(event, req, cacheName, max) {
 async function cacheFirst(event, req, cacheName, max) {
   const cache = await openCache(cacheName);
   const hit = await cache.match(req);
-  if (hit) return hit;
+  if (hit) return isWorkerScript(req) ? withoutUrl(hit) : hit;
   const res = await fetch(req);
   saveLater(event, cacheName, req, res, max);
   return res;
+}
+
+/**
+ * Turbopack avvia tutti i Web Worker dallo stesso script e passa i chunk da caricare nel
+ * frammento (`turbopack-worker-*.js#params=...`). La cache ignora il frammento, ma la risposta
+ * salvata conserva l'URL del primo worker visto: resa cosi' com'e', `location.hash` nel worker
+ * sarebbe quello sbagliato e partirebbe il codice di un altro worker (es. neve al posto del
+ * modello valanghe). Una Response ricostruita non ha URL: il browser usa quello della richiesta.
+ */
+function isWorkerScript(req) {
+  return req.destination === "worker" || req.destination === "sharedworker";
+}
+function withoutUrl(res) {
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
 }
 
 /* Aree offline: insieme degli URL in memoria, cosi' le tile fuori area non toccano CacheStorage. */
