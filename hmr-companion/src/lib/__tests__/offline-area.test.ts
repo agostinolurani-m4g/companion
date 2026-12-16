@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bestMaxZoom, estimateArea, OFFLINE_MAX_TILES, offlineUrls, tileRange } from "@/lib/offline/area";
+import { bboxFromCoords, bestMaxZoom, estimateArea, OFFLINE_MAX_TILES, offlineUrls, tileRange } from "@/lib/offline/area";
+import { extraFieldBundleUrls } from "@/lib/offline/field-bundle";
 
 // Valchiavenna, ~20 × 20 km.
 const AREA = { south: 46.25, west: 9.3, north: 46.43, east: 9.56 };
@@ -30,5 +31,15 @@ describe("aree offline", () => {
     expect(urls.some((u) => u.startsWith("https://tiles.mapterhorn.com/12/"))).toBe(true);
     expect(urls.some((u) => u.includes("/fonts/Noto%20Sans%20Regular/0-255.pbf"))).toBe(true);
     expect(new Set(urls).size).toBe(urls.length);
+  });
+
+  it("calcola bbox con buffer attorno alla traccia e URL campo (POI + EAWS)", () => {
+    const b = bboxFromCoords([[10.0, 46.2], [10.1, 46.25]], 2);
+    expect(b).not.toBeNull();
+    expect(b!.north).toBeGreaterThan(46.25);
+    expect(b!.south).toBeLessThan(46.2);
+    const extras = extraFieldBundleUrls(b!, { includePois: true, includeAvalanche: true });
+    expect(extras.some((u) => u.startsWith("/api/v2/features?"))).toBe(true);
+    expect(extras).toContain("/api/v2/ski/avalanche");
   });
 });

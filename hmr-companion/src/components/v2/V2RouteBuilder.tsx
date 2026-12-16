@@ -321,6 +321,8 @@ export default function V2RouteBuilder({ username }: Props) {
   const outingModeRef = useRef(false);
   const [importedTrack, setImportedTrack] = useState(false);
   const [freehandMode, setFreehandMode] = useState(false);
+  const [loadedBikeRouting, setLoadedBikeRouting] = useState(true);
+  const [routeEngine, setRouteEngine] = useState<string | null>(null);
   const [bikeLoad, setBikeLoad] = useState<BikeLoadProfile>("loaded");
   const [trekPack, setTrekPack] = useState<TrekPackProfile>("daypack");
   const [alongItems, setAlongItems] = useState<AlongItem[]>([]);
@@ -431,7 +433,7 @@ export default function V2RouteBuilder({ username }: Props) {
   /** Tappe appena agganciate al sentiero: il percorso è già quello giusto, niente nuovo calcolo. */
   const skipRouteKeyRef = useRef<string | null>(null);
 
-  const fetchRoute = useCallback(async (wps: V2Waypoint[], act: UserRouteActivity, pref: RoutePreference, cw: boolean, ferry: boolean) => {
+  const fetchRoute = useCallback(async (wps: V2Waypoint[], act: UserRouteActivity, pref: RoutePreference, cw: boolean, ferry: boolean, loadedBike: boolean) => {
     routeAbortRef.current?.abort();
     if (wps.length < 2 && importedTrackRef.current) {
       // Traccia importata: resta com'è finché non si disegnano almeno due tappe.
@@ -471,12 +473,14 @@ export default function V2RouteBuilder({ username }: Props) {
           preference: pref,
           preferCycleways: cw,
           allowFerries: ferry,
+          loadedBike,
           alternatives: coordinates.length === 2,
         }),
         signal: ctrl.signal,
       });
       const data = await readJsonSafe<{
         error?: string;
+        engine?: string;
         feature?: GeoJSON.Feature<GeoJSON.LineString>;
         length_km?: number;
         tech?: RouteTech | null;
@@ -490,6 +494,7 @@ export default function V2RouteBuilder({ username }: Props) {
       if (ctrl.signal.aborted) return;
       if (!res.ok || !data.feature) throw new Error(data.error ?? "Routing fallito");
       setRoutingDegraded(data.degraded === true);
+      setRouteEngine(data.engine ?? null);
       const spur = data.spurs?.[0];
       if (spur) {
         setNotice(
@@ -567,18 +572,19 @@ export default function V2RouteBuilder({ username }: Props) {
       setLengthKm(lineLengthKm(direct));
       return;
     }
+    const useLoadedBike = (activity === "bikepacking" || activity === "gravel" || activity === "mtb") && loadedBikeRouting;
     if (skipRouteKeyRef.current && skipRouteKeyRef.current === routeKey(waypoints, activity, preference, cyclewaysOn, allowFerries)) {
       skipRouteKeyRef.current = null;
       return;
     }
     skipRouteKeyRef.current = null;
     routeTimer.current = setTimeout(() => {
-      void fetchRoute(waypoints, activity, preference, cyclewaysOn, allowFerries);
+      void fetchRoute(waypoints, activity, preference, cyclewaysOn, allowFerries, useLoadedBike);
     }, 200);
     return () => {
       if (routeTimer.current) clearTimeout(routeTimer.current);
     };
-  }, [waypoints, activity, preference, cyclewaysOn, allowFerries, freehandMode, fetchRoute]);
+  }, [waypoints, activity, preference, cyclewaysOn, allowFerries, loadedBikeRouting, freehandMode, fetchRoute]);
 
   useEffect(() => {
     if (!routeCoords || routeCoords.length < 2) {
@@ -1723,6 +1729,23 @@ export default function V2RouteBuilder({ username }: Props) {
             <input type="checkbox" checked={allowFerries} onChange={toggleAllowFerries} />
             <span title="Ammette i traghetti (es. attraversare un lago) nel percorso">Includi traghetti</span>
           </label>
+          {activity === "bikepacking" || activity === "gravel" || activity === "mtb" ? (
+            <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={loadedBikeRouting}
+                onChange={(e) => setLoadedBikeRouting(e.target.checked)}
+              />
+              <span title="Usa il profilo BRouter trekking/bici carica per evitare singletrack S2+/S3+, scalini e sterrate impraticabili (con fallback automatico su ORS)">
+                Bici carica · BRouter (evita S2+/portage)
+                {routeEngine === "brouter" && hasRoute ? (
+                  <span className="ml-1.5 rounded bg-[color:var(--hmr-accent-dim)] px-1.5 py-px text-[10px] font-bold text-[color:var(--hmr-accent)]">
+                    attivo
+                  </span>
+                ) : null}
+              </span>
+            </label>
+          ) : null}
           <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" checked={freehandMode} onChange={(e) => setFreehandMode(e.target.checked)} />
             <span title="Unisce le tappe in linea retta senza agganciarsi ai sentieri OSM (utile per alpinismo, ciaspole e fuori sentiero)">

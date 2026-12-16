@@ -90,3 +90,28 @@ export function formatBytes(n: number): string {
   if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
   return `${(n / (1024 * 1024)).toFixed(n < 100 * 1024 * 1024 ? 1 : 0)} MB`;
 }
+
+/** Calcola un OfflineBbox con margine di `bufferKm` attorno a una lista di coordinate `[lng, lat]`. */
+export function bboxFromCoords(coords: ReadonlyArray<readonly [number, number, ...unknown[]]>, bufferKm = 2): OfflineBbox | null {
+  if (coords.length === 0) return null;
+  let south = Infinity;
+  let west = Infinity;
+  let north = -Infinity;
+  let east = -Infinity;
+  for (const c of coords) {
+    west = Math.min(west, c[0]);
+    east = Math.max(east, c[0]);
+    south = Math.min(south, c[1]);
+    north = Math.max(north, c[1]);
+  }
+  if (!Number.isFinite(south)) return null;
+  const dLat = bufferKm / 111.32;
+  const midLat = ((south + north) / 2) * (Math.PI / 180);
+  const dLng = bufferKm / (111.32 * Math.max(0.1, Math.cos(midLat)));
+  return {
+    south: Math.max(-85, south - dLat),
+    west: Math.max(-180, west - dLng),
+    north: Math.min(85, north + dLat),
+    east: Math.min(180, east + dLng),
+  };
+}
