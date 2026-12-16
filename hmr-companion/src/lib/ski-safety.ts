@@ -211,13 +211,17 @@ type Classified = {
 };
 
 function classify(points: TerrainPoint[], b: BulletinInput | null): Classified[] {
-  return points.map((p, i) => ({
-    p,
-    seg: i === 0 ? 0 : Math.max(0, p.km - points[i - 1].km),
-    eff: effectiveSlope(p),
-    danger: b ? dangerAt(b, p.ele, p.aspect) : null,
-    critical: b ? inProblemZone(b, p.ele, p.aspect) : true,
-  }));
+  return points.map((p, i) => {
+    const danger = b ? dangerAt(b, p.ele, p.aspect) : null;
+    return {
+      p,
+      seg: i === 0 ? 0 : Math.max(0, p.km - points[i - 1].km),
+      // Il pendio a monte pesa secondo il grado (regola dell'area da valutare).
+      eff: effectiveSlope(p, danger),
+      danger,
+      critical: b ? inProblemZone(b, p.ele, p.aspect) : true,
+    };
+  });
 }
 
 const LEG_LABEL = { ascent: "Salita", descent: "Discesa" } as const;
@@ -622,9 +626,9 @@ export function assessSkiSafety(input: SkiSafetyInput): SkiSafetyResult {
       for (const leg of [input.terrain!.ascent, input.terrain!.descent]) {
         for (let i = 1; i < leg.length; i++) {
           const p = leg[i];
-          const eff = effectiveSlope(p);
-          if (eff == null || eff < 35) continue;
           const d = dangerAt(bInput, p.ele, p.aspect);
+          const eff = effectiveSlope(p, d);
+          if (eff == null || eff < 35) continue;
           if (d == null || !inProblemZone(bInput, p.ele, p.aspect)) continue;
           const seg = Math.max(0, p.km - leg[i - 1].km);
           if (d >= 3) km3Steep += seg;

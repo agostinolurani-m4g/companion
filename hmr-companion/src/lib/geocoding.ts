@@ -31,12 +31,19 @@ type NominatimRow = {
   class?: string;
 };
 
-function buildNominatimUrl(q: string, kind: PlaceSearchKind, limit: number): URL {
+function buildNominatimUrl(q: string, kind: PlaceSearchKind, limit: number, near?: { lat: number; lng: number }): URL {
   const url = new URL("https://nominatim.openstreetmap.org/search");
   const trimmed = q.trim();
   url.searchParams.set("format", "json");
   url.searchParams.set("limit", String(limit));
   url.searchParams.set("addressdetails", "0");
+  url.searchParams.set("accept-language", "it");
+  if (near) {
+    // Preferenza (non filtro) per la zona inquadrata: tra omonimi vince quello vicino.
+    const d = 1.5;
+    url.searchParams.set("viewbox", `${near.lng - d},${near.lat + d},${near.lng + d},${near.lat - d}`);
+    url.searchParams.set("bounded", "0");
+  }
 
   switch (kind) {
     case "peak":
@@ -63,13 +70,13 @@ function buildNominatimUrl(q: string, kind: PlaceSearchKind, limit: number): URL
 
 export async function geocodeNominatim(
   q: string,
-  opts?: { kind?: PlaceSearchKind; limit?: number }
+  opts?: { kind?: PlaceSearchKind; limit?: number; near?: { lat: number; lng: number } }
 ): Promise<GeocodeResult[]> {
   const kind = opts?.kind ?? "all";
   const limit = opts?.limit ?? 8;
   if (!q.trim()) return [];
 
-  const url = buildNominatimUrl(q, kind, limit);
+  const url = buildNominatimUrl(q, kind, limit, opts?.near);
   const res = await fetch(url.toString(), {
     headers: { "User-Agent": UA, Accept: "application/json" },
     next: { revalidate: 3600 },

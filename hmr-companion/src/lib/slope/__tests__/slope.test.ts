@@ -175,3 +175,23 @@ describe("tratti ripidi", () => {
     expect(Array.from(c)).toEqual([0, 1, 1, 1, 1, 1, 1, 1, 1, 0]);
   });
 });
+
+describe("slopeGrid a passo largo", () => {
+  it("su un piano inclinato il passo k non cambia la pendenza", async () => {
+    const { slopeGrid } = await import("@/lib/slope/slope-tile");
+    const { metersPerPixel } = await import("@/lib/slope/horn");
+    const size = 16;
+    const z = 14;
+    const y = 5800; // ~46°N
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y * size + size / 2)) / (size * 2 ** z)))) * 180) / Math.PI;
+    const s = metersPerPixel(lat, z, size);
+    for (const k of [1, 3]) {
+      const W = size + 2 * k;
+      const win = new Float32Array(W * W);
+      for (let r = 0; r < W; r++) for (let c = 0; c < W; c++) win[r * W + c] = 2000 + c * s * Math.tan((35 * Math.PI) / 180);
+      const g = slopeGrid(win, W, z, y, size, 0, k);
+      expect(g.length).toBe(size * size);
+      expect(Math.abs(g[(size / 2) * size + size / 2] - 35)).toBeLessThan(0.3);
+    }
+  });
+});

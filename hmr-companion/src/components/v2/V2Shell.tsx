@@ -128,19 +128,22 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
 
   return (
     <>
-      <aside className="z-30 hidden w-[76px] shrink-0 flex-col items-center print:!hidden border-r border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] py-3 lg:flex">
-        <Link href="/v2/plan" className="mb-4" aria-label="HMR · home">
+      <aside className="z-30 hidden h-full w-[76px] shrink-0 flex-col items-center print:!hidden border-r border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] py-3 lg:flex">
+        <Link href="/v2/plan" className="mb-3 shrink-0" aria-label="HMR · home">
           <BrandMark />
         </Link>
-        {V2_NAV_LINKS.map((l) => (
-          <RailLink key={l.id} href={l.href} label={l.label} icon={l.icon} active={active === l.id} demo={l.demo} />
-        ))}
-        <div className="flex-1" />
-        <SosLink variant="rail" />
-        <V2NotificationBell />
-        <ThemeToggle />
-        {isAdmin ? <RailLink href="/v2/admin" label="Admin" icon="settings" active={active === "admin"} /> : null}
-        <V2AccountMenu initial={initial} username={username} profileHref={profileHref} active={active === "profile"} />
+        <div className="ui-scroll flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto">
+          {V2_NAV_LINKS.map((l) => (
+            <RailLink key={l.id} href={l.href} label={l.label} icon={l.icon} active={active === l.id} demo={l.demo} />
+          ))}
+        </div>
+        <div className="mt-2 flex shrink-0 flex-col items-center border-t border-[color:var(--hmr-border)]/60 pt-2">
+          <SosLink variant="rail" />
+          <V2NotificationBell />
+          <ThemeToggle />
+          {isAdmin ? <RailLink href="/v2/admin" label="Admin" icon="settings" active={active === "admin"} /> : null}
+          <V2AccountMenu initial={initial} username={username} profileHref={profileHref} active={active === "profile"} />
+        </div>
       </aside>
 
       <nav

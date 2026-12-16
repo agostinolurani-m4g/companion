@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildSkiGpx,
   buildTrackFromWaypoints,
+  computeSkiElevationStats,
+  estimateSkiTourTiming,
   findSteepSegments,
   gradesAlongProfile,
   SKI_MAX_WAYPOINT_GAP_KM,
@@ -35,5 +38,35 @@ describe("ski-track", () => {
     expect(grades[0].gradePct).toBeGreaterThan(50);
     const steep = findSteepSegments(distanceKm, elevationM);
     expect(steep.length).toBeGreaterThan(0);
+  });
+
+  it("keeps ascent D+ intact when adding descent leg", () => {
+    const ascentOnly = computeSkiElevationStats([2450, 2465, 2486], []);
+    const withDescent = computeSkiElevationStats([2450, 2465, 2486], [2486, 2470, 2445]);
+    expect(ascentOnly.totalGain).toBeGreaterThanOrEqual(30);
+    expect(withDescent.totalGain).toBe(ascentOnly.totalGain);
+    expect(withDescent.totalLoss).toBeGreaterThanOrEqual(35);
+  });
+
+  it("estimates ski touring timing and diurnal warming warning", () => {
+    const early = estimateSkiTourTiming({ ascentGainM: 1000, descentLossM: 1000, lengthKm: 8, verticalSpeedMh: 400, startTime: "07:00" });
+    expect(early.summitEta).toBe("10:18");
+    expect(early.lateWarmingWarning).toBe(false);
+    const late = estimateSkiTourTiming({ ascentGainM: 1000, descentLossM: 1000, lengthKm: 8, verticalSpeedMh: 300, startTime: "09:00" });
+    expect(late.lateWarmingWarning).toBe(true);
+  });
+
+  it("exports ski GPX with separate ascent/descent tracks and key spots", () => {
+    const xml = buildSkiGpx({
+      name: "Pizzo Coppetto",
+      ascentCoords: [[9.3, 46.4], [9.31, 46.41]],
+      descentCoords: [[9.31, 46.41], [9.305, 46.405]],
+      keySpots: [{ id: "k1", kind: "decision", label: "Colletto 2400", note: "Check whumpf", lng: 9.31, lat: 46.41 }],
+    });
+    expect(xml).toContain("<gpx version=\"1.1\"");
+    expect(xml).toContain("Pizzo Coppetto · Salita");
+    expect(xml).toContain("Pizzo Coppetto · Discesa");
+    expect(xml).toContain("Colletto 2400");
+    expect(xml).toContain("Check whumpf");
   });
 });

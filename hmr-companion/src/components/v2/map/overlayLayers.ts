@@ -1,3 +1,4 @@
+import { thematicInsertBefore } from "./contourLayer";
 import type { Map as MaplibreMap } from "maplibre-gl";
 import type { MapOverlayId } from "@/lib/sports";
 import {
@@ -8,6 +9,14 @@ import {
 } from "@/lib/map/overlay-urls";
 import { SLOPE_ATTRIBUTION, SLOPE_TILES_URL } from "@/lib/ski-overlays";
 import { ensureSlopeProtocol, SLOPE_MAX_ZOOM, SLOPE_MIN_ZOOM, SLOPE_TILE_SIZE } from "@/lib/map/slope-protocol";
+import {
+  ensureAspectProtocol,
+  ensureCliffsProtocol,
+  ensureCriticalAvalancheProtocol,
+  TERRAIN_OVERLAY_MAX_ZOOM,
+  TERRAIN_OVERLAY_MIN_ZOOM,
+  TERRAIN_OVERLAY_TILE_SIZE,
+} from "@/lib/map/terrain-overlays-protocol";
 import { pickStyleFont } from "@/lib/map/topo-style";
 import {
   AVALANCHE_FILL_COLOR,
@@ -75,13 +84,18 @@ function addSlopeOverlay(map: MaplibreMap, visible: boolean, opacity: number) {
     maxzoom: SLOPE_MAX_ZOOM,
     attribution: SLOPE_ATTRIBUTION,
   });
-  map.addLayer({
-    id: "ski-slope",
-    type: "raster",
-    source: "ski-slope",
-    paint: { "raster-opacity": opacity, "raster-fade-duration": 200 },
-    layout: { visibility: visible ? "visible" : "none" },
-  });
+  // Sotto le curve di livello (e quindi sotto strade ed etichette): la pendenza colora il terreno,
+  // non deve coprire la carta.
+  map.addLayer(
+    {
+      id: "ski-slope",
+      type: "raster",
+      source: "ski-slope",
+      paint: { "raster-opacity": opacity, "raster-fade-duration": 200 },
+      layout: { visibility: visible ? "visible" : "none" },
+    },
+    thematicInsertBefore(map),
+  );
 }
 
 /** Chevron bianco con bordo scuro, disegnato su canvas (nessun asset esterno). */
@@ -126,6 +140,33 @@ export function addSportRasterOverlays(map: MaplibreMap, opts: OverlayLayerOptio
   for (const [id, url] of Object.entries(OVERLAY_TILE_URLS) as [MapOverlayId, string | null][]) {
     if (!url || id === "slope") continue;
     const visible = sportOverlays[id] ?? false;
+    if (id === "aspect" || id === "cliffs") {
+      if (id === "aspect") ensureAspectProtocol();
+      else ensureCliffsProtocol();
+      const sourceId = overlaySourceId(id);
+      const layerId = overlayLayerId(id);
+      if (!map.getSource(sourceId)) {
+        map.addSource(sourceId, {
+          type: "raster",
+          tiles: [url],
+          tileSize: TERRAIN_OVERLAY_TILE_SIZE,
+          minzoom: TERRAIN_OVERLAY_MIN_ZOOM,
+          maxzoom: TERRAIN_OVERLAY_MAX_ZOOM,
+          attribution: OVERLAY_ATTRIBUTION[id],
+        });
+        map.addLayer(
+          {
+            id: layerId,
+            type: "raster",
+            source: sourceId,
+            paint: { "raster-opacity": id === "cliffs" ? 0.78 : 0.45, "raster-fade-duration": 150 },
+            layout: { visibility: visible ? "visible" : "none" },
+          },
+          thematicInsertBefore(map),
+        );
+      }
+      continue;
+    }
     addRasterOverlay(map, overlaySourceId(id), overlayLayerId(id), url, visible, 0.75);
   }
 }
@@ -139,6 +180,59 @@ export function setSportOverlayVisibility(
     if (!map.getLayer(layerId)) continue;
     const visible = sportOverlays[id] ?? false;
     map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");
+  }
+}
+
+const CRIT_AVALANCHE_ID = "ski-avalanche-crit";
+
+/**
+ * Sincronizza il layer DEM `Zone critiche oggi` (solo pendii >=30° in esposizione e quota
+ * critiche del bollettino EAWS della micro-regione attiva).
+ */
+export function syncCriticalAvalancheOverlay(
+  map: MaplibreMap,
+  visible: boolean,
+  rulesParam: string | null | undefined,
+): void {
+  const clean = (rulesParam ?? "").trim();
+  const active = visible && clean.length > 0;
+  const tileUrl = active ? `hmr-avalanche-crit://{z}/{x}/{y}?r=${encodeURIComponent(clean)}` : null;
+
+  if (!active) {
+    if (map.getLayer(CRIT_AVALANCHE_ID)) {
+      map.setLayoutProperty(CRIT_AVALANCHE_ID, "visibility", "none");
+    }
+    return;
+  }
+
+  ensureCriticalAvalancheProtocol();
+  const existing = map.getSource(CRIT_AVALANCHE_ID) as { tiles?: string[] } | undefined;
+  const sameUrl = existing?.tiles?.[0] === tileUrl;
+  if (existing && !sameUrl) {
+    if (map.getLayer(CRIT_AVALANCHE_ID)) map.removeLayer(CRIT_AVALANCHE_ID);
+    map.removeSource(CRIT_AVALANCHE_ID);
+  }
+  if (!map.getSource(CRIT_AVALANCHE_ID)) {
+    map.addSource(CRIT_AVALANCHE_ID, {
+      type: "raster",
+      tiles: [tileUrl!],
+      tileSize: TERRAIN_OVERLAY_TILE_SIZE,
+      minzoom: TERRAIN_OVERLAY_MIN_ZOOM,
+      maxzoom: TERRAIN_OVERLAY_MAX_ZOOM,
+      attribution: "© Mapterhorn DEM · EAWS",
+    });
+    map.addLayer(
+      {
+        id: CRIT_AVALANCHE_ID,
+        type: "raster",
+        source: CRIT_AVALANCHE_ID,
+        paint: { "raster-opacity": 0.68, "raster-fade-duration": 150 },
+        layout: { visibility: "visible" },
+      },
+      thematicInsertBefore(map),
+    );
+  } else if (map.getLayer(CRIT_AVALANCHE_ID)) {
+    map.setLayoutProperty(CRIT_AVALANCHE_ID, "visibility", "visible");
   }
 }
 

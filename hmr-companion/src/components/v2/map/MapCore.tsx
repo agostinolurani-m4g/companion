@@ -7,11 +7,12 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { PoiCategory } from "@/lib/db";
 import { resolvePoiKind } from "@/lib/categories";
-import { DEFAULT_MAP_VIEW_CENTER } from "@/lib/map-defaults";
+import { DEFAULT_MAP_VIEW_CENTER, recallMapView, rememberMapView } from "@/lib/map-defaults";
 import {
   applyRelief,
   baseMapDef,
   defaultBaseForSport,
+  baseHasBakedContours,
   isBaseDark,
   type MapMode,
   isWinterTopo,
@@ -22,23 +23,32 @@ import {
 import { AVAILABLE_OVERLAYS } from "@/lib/map/overlay-urls";
 import type { MapOverlayId } from "@/lib/sports";
 import { SPORTS } from "@/lib/sports";
-import { SKI_AVALANCHE_DEFAULT_OPACITY, SKI_SLOPE_DEFAULT_OPACITY } from "@/lib/ski-overlays";
+import { ensureRockProtocol } from "@/lib/map/rock-protocol";
+import { SKI_AVALANCHE_DEFAULT_OPACITY, SKI_SLOPE_DEFAULT_OPACITY, SKI_SLOPE_LIGHT_OPACITY } from "@/lib/ski-overlays";
 import Icon from "@/components/v2/ui/Icon";
 import { EMPTY_FC, TERRAIN_3D_PITCH } from "./constants";
 import { circlePolygon, setGeoJson } from "./geojson";
 import { attachGlobalHandlers, bindLayerHandlers } from "./mapHandlers";
-import { addOverlaySourcesAndLayers, ROUTE_DEFAULT_COLOR, setRouteTheme, setSportOverlayVisibility } from "./overlayLayers";
+import {
+  addOverlaySourcesAndLayers,
+  ROUTE_DEFAULT_COLOR,
+  setRouteTheme,
+  setSportOverlayVisibility,
+  syncCriticalAvalancheOverlay,
+} from "./overlayLayers";
+import { CRITICAL_AVALANCHE_LEGEND } from "@/lib/slope/critical-avalanche-tile";
 import { adaptLineColors } from "@/lib/map/route-colors";
 import { applyTerrain3d } from "./terrain";
 import type { V2PlanMapProps } from "./types";
-import { ensureContourLayers, setContourLayerVisible } from "./contourLayer";
+import { ensureContourLayers, setContourLayerVisible, thematicInsertBefore } from "./contourLayer";
 import { useMapPrefs, snowTogglePatch } from "./useMapPrefs";
 import { usePhotoMarkers } from "./photoMarkers";
 import { ensureHeatLayers, HEAT_SOURCE, setGeoJsonData, setHeatVisible, UNTRODDEN_SOURCE, type HeatScope } from "./heatmapLayer";
 import { heatSportFamily } from "@/lib/activities/sport-family";
 import { useV2Theme } from "@/components/v2/ui/theme";
 import { attachMapImages } from "./mapImages";
-import { ensureRockProtocol } from "@/lib/map/rock-protocol";
+import V2PlaceSearch, { type PlaceSearchResult } from "@/components/v2/V2PlaceSearch";
+import { zoomForPlace } from "@/lib/place-search";
 import { rainViewerTilePath, rainViewerTilesUrl } from "@/lib/map/rainviewer";
 import { useSnowCover } from "./realism/useSnowCover";
 import { useObservationsLayer } from "./observationsLayer"; // [observations]
@@ -107,16 +117,21 @@ export default function MapCore({
   onRouteDragStart,
   onViewportChange,
   initialCenter,
+  placeSearch = false,
   flyTo,
   fitTo,
   hoverPoint,
   busy = false,
   slopeVisible = false,
-  slopeOpacity = SKI_SLOPE_DEFAULT_OPACITY,
+  slopeOpacity: slopeOpacityProp = SKI_SLOPE_DEFAULT_OPACITY,
   avalancheGeoJson,
   avalancheVisible = false,
   observationsVisible = false, // [observations]
   avalancheOpacity = SKI_AVALANCHE_DEFAULT_OPACITY,
+  criticalAvalancheVisible = false,
+  criticalAvalancheRules = null,
+  criticalAvalancheLabel = null,
+  hazardImage = null,
   showWaypoints = true,
   exploreGeoJson,
   photosGeoJson,
@@ -168,6 +183,8 @@ export default function MapCore({
   const mapMode: MapMode = prefs.mapMode === "auto" ? appTheme : prefs.mapMode;
   const baseDef = baseMapDef(baseStyle);
   const baseDark = isBaseDark(baseStyle, mapMode);
+  // Carta chiara: colore più pieno (riferimento swisstopo); carta scura: leggero, altrimenti impasta.
+  const slopeOpacity = baseDark ? slopeOpacityProp : Math.max(slopeOpacityProp, SKI_SLOPE_LIGHT_OPACITY);
   const styleKey = `${baseStyle}:${baseDef.supportsDark ? mapMode : "fixed"}`;
   const appliedBaseRef = useRef<string | null>(null);
 
@@ -227,8 +244,8 @@ export default function MapCore({
   const [localOverlays, setLocalOverlays] = useState<Partial<Record<MapOverlayId, boolean>>>({});
   useEffect(() => {
     const out: Partial<Record<MapOverlayId, boolean>> = {};
-    // Carta pulita di default: solo le piste per gli sport invernali; il resto si accende dai Livelli.
-    for (const id of recommended) out[id] = id === "opensnow";
+    // Carta pulita di default: per gli sport invernali solo piste e itinerari di sci; il resto si accende dai Livelli.
+    for (const id of recommended) out[id] = id === "opensnow" || id === "ski_lines";
     // Aperto da una sezione (?section=): accende i suoi livelli solo per questa sessione.
     for (const id of initialOverlays ?? []) if (AVAILABLE_OVERLAY_IDS.has(id)) out[id] = true;
     setLocalOverlays(out);
@@ -310,7 +327,7 @@ export default function MapCore({
       });
       try {
         ensureContourLayers(map, dark);
-        setContourLayerVisible(map, o.prefs.contours);
+        setContourLayerVisible(map, o.prefs.contours && !baseHasBakedContours(o.baseStyle));
       } catch (e) {
         console.warn("[map] curve di livello non disponibili", e);
       }
@@ -338,16 +355,16 @@ export default function MapCore({
   useEffect(() => {
     if (!prefsLoaded || !containerRef.current || mapRef.current) return;
     const base = optsRef.current.baseStyle;
-    appliedBaseRef.current = `${base}:${baseMapDef(base).supportsDark ? optsRef.current.mapMode : "fixed"}`;
     ensureRockProtocol();
+    appliedBaseRef.current = `${base}:${baseMapDef(base).supportsDark ? optsRef.current.mapMode : "fixed"}`;
+    // Un centro esplicito vince; altrimenti si riparte dall'ultima vista (cambio sport/sezione).
+    const explicit = initialCenter && initialCenter !== DEFAULT_MAP_VIEW_CENTER ? initialCenter : null;
+    const start = explicit ?? recallMapView() ?? DEFAULT_MAP_VIEW_CENTER;
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: styleForBaseId(base, optsRef.current.mapSport, optsRef.current.mapMode),
-      center: [
-        initialCenter?.lng ?? DEFAULT_MAP_VIEW_CENTER.lng,
-        initialCenter?.lat ?? DEFAULT_MAP_VIEW_CENTER.lat,
-      ],
-      zoom: initialCenter?.zoom ?? DEFAULT_MAP_VIEW_CENTER.zoom,
+      center: [start.lng, start.lat],
+      zoom: start.zoom ?? DEFAULT_MAP_VIEW_CENTER.zoom,
       pitch: terrain3d ? TERRAIN_3D_PITCH : 0,
       maxPitch: 80,
       attributionControl: { compact: true },
@@ -355,6 +372,10 @@ export default function MapCore({
     });
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 90, unit: "metric" }), "bottom-right");
     map.touchZoomRotate.enableRotation();
+    map.on("moveend", () => {
+      const c = map.getCenter();
+      rememberMapView({ lng: c.lng, lat: c.lat, zoom: map.getZoom() });
+    });
     attachMapImages(map);
 
     let fellBack = false;
@@ -395,7 +416,7 @@ export default function MapCore({
   /* ── Cambio centro iniziale (es. percorso caricato): sposta senza ricreare ── */
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !initialCenter) return;
+    if (!map || !initialCenter || initialCenter === DEFAULT_MAP_VIEW_CENTER) return;
     map.jumpTo({ center: [initialCenter.lng, initialCenter.lat], zoom: initialCenter.zoom ?? map.getZoom() });
   }, [initialCenter?.lat, initialCenter?.lng, initialCenter?.zoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -429,8 +450,8 @@ export default function MapCore({
       dark: baseDark,
       winter: isWinterTopo(mapSport),
     });
-    setContourLayerVisible(map, prefs.contours);
-  }, [mapReady, styleEpoch, prefs.hillshade, prefs.tint, prefs.contours, baseDef.ownRelief, baseDark, mapSport]);
+    setContourLayerVisible(map, prefs.contours && !baseHasBakedContours(baseStyle));
+  }, [mapReady, styleEpoch, prefs.hillshade, prefs.tint, prefs.contours, baseDef.ownRelief, baseDark, mapSport, baseStyle]);
 
   /* ── Heatmap (personale / community): ricarica i punti a ogni spostamento ── */
   useEffect(() => {
@@ -680,6 +701,57 @@ export default function MapCore({
     if (avalancheGeoJson) setGeoJson(map, "ski-avalanche", avalancheGeoJson);
   }, [avalancheGeoJson, mapReady, styleEpoch]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !layersReadyRef.current) return;
+    syncCriticalAvalancheOverlay(map, criticalAvalancheVisible, criticalAvalancheRules);
+  }, [criticalAvalancheVisible, criticalAvalancheRules, mapReady, styleEpoch]);
+
+  /* ── Modello valanghivo: distacchi e scorrimento attorno alla traccia ── */
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !layersReadyRef.current) return;
+    const id = "ski-hazard-model";
+    const lineId = "ski-hazard-release";
+    const clear = () => {
+      for (const l of [id, `${lineId}-casing`, lineId]) if (map.getLayer(l)) map.removeLayer(l);
+      for (const src of [id, lineId]) if (map.getSource(src)) map.removeSource(src);
+    };
+    clear();
+    if (!hazardImage) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = hazardImage.width;
+    canvas.height = hazardImage.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const img = ctx.createImageData(hazardImage.width, hazardImage.height);
+    img.data.set(hazardImage.rgba);
+    ctx.putImageData(img, 0, 0);
+    map.addSource(id, { type: "image", url: canvas.toDataURL("image/png"), coordinates: hazardImage.corners });
+    // Sotto le curve di livello e la traccia, sopra il rilievo.
+    const before = thematicInsertBefore(map);
+    map.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": 0.9, "raster-fade-duration": 0 } }, before);
+    // Contorno delle zone di distacco: linea bianca con bordo scuro (leggibile su carta chiara e scura),
+    // sopra le curve di livello e sotto etichette e traccia.
+    if (hazardImage.outline?.length) {
+      map.addSource(lineId, {
+        type: "geojson",
+        data: { type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: hazardImage.outline } },
+      });
+      const above = ["contour-labels", "ski-avalanche-fill"].find((l) => map.getLayer(l));
+      const width = (w: number) => ["interpolate", ["linear"], ["zoom"], 12, w * 0.6, 15, w, 18, w * 1.5] as unknown as number;
+      map.addLayer({ id: `${lineId}-casing`, type: "line", source: lineId, layout: { "line-cap": "round" }, paint: { "line-color": "#0f172a", "line-width": width(3.2), "line-opacity": 0.75 } }, above);
+      map.addLayer({ id: lineId, type: "line", source: lineId, layout: { "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": width(1.4) } }, above);
+    }
+    return () => {
+      try {
+        clear();
+      } catch {
+        /* mappa già distrutta */
+      }
+    };
+  }, [hazardImage, mapReady, styleEpoch]);
+
   /* ── Camera ── */
   useEffect(() => {
     const map = mapRef.current;
@@ -791,6 +863,29 @@ export default function MapCore({
     if (map && p && mapReady && layersReadyRef.current) updateUserPosition(p.lng, p.lat, p.acc);
   }, [styleEpoch, mapReady, updateUserPosition]);
 
+  /* ── Ricerca luoghi sulla mappa: vola sul risultato e lo segna con un segnaposto ── */
+  const searchMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const clearSearchMarker = useCallback(() => {
+    searchMarkerRef.current?.remove();
+    searchMarkerRef.current = null;
+  }, []);
+  const onSearchSelect = useCallback(
+    (place: PlaceSearchResult) => {
+      const map = mapRef.current;
+      if (!map) return;
+      clearSearchMarker();
+      const color = getComputedStyle(map.getContainer()).getPropertyValue("--hmr-accent-2").trim() || "#8377c4";
+      searchMarkerRef.current = new maplibregl.Marker({ color }).setLngLat([place.lng, place.lat]).addTo(map);
+      map.flyTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), zoomForPlace(place)), duration: 900, essential: true });
+    },
+    [clearSearchMarker],
+  );
+  const searchCenter = useCallback(() => {
+    const c = mapRef.current?.getCenter();
+    return c ? { lat: c.lat, lng: c.lng } : undefined;
+  }, []);
+  useEffect(() => clearSearchMarker, [clearSearchMarker]);
+
   const locate = useCallback(() => {
     const map = mapRef.current;
     if (!map || !("geolocation" in navigator)) {
@@ -831,6 +926,31 @@ export default function MapCore({
       <div ref={containerRef} className="h-full w-full min-h-0" />
       {busy || tilesLoading ? <div className="v2-progress" aria-hidden /> : null}
       <DataOverlayLegend overlays={sportOverlays} />
+      {criticalAvalancheVisible && criticalAvalancheRules ? (
+        <div className="ui-glass pointer-events-none absolute bottom-20 left-2.5 z-20 max-w-[260px] space-y-1 rounded-lg px-2.5 py-2 text-[10.5px]">
+          <p className="font-semibold">Zone critiche oggi (EAWS × DEM)</p>
+          {criticalAvalancheLabel ? (
+            <p className="text-[10px] text-[color:var(--hmr-muted)]">{criticalAvalancheLabel}</p>
+          ) : null}
+          <div className="mt-0.5 flex flex-col gap-0.5">
+            {CRITICAL_AVALANCHE_LEGEND.map((item) => (
+              <span key={item.label} className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2 w-2.5 shrink-0 rounded-sm border border-white/30" style={{ background: item.color }} />
+                {item.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {placeSearch ? (
+        <div
+          className="absolute z-30 w-[min(22rem,calc(100%-4.75rem))]"
+          style={{ top: `calc(${controlsTopOffset}px + 0.75rem)`, left: "calc(var(--v2-pad-l, 0px) + 0.625rem)" }}
+        >
+          <V2PlaceSearch floating onSelect={onSearchSelect} onClear={clearSearchMarker} getMapCenter={searchCenter} />
+        </div>
+      ) : null}
 
       {/* Controlli mappa */}
       <div
@@ -925,7 +1045,7 @@ export default function MapCore({
         baseSupportsDark={baseDef.supportsDark}
         snowInfo={snow}
       />
-      <WhatsHere mapRef={mapRef} ready={mapReady} portalTarget={rootEl} onPointAction={onPointAction} />
+      <WhatsHere mapRef={mapRef} ready={mapReady} portalTarget={rootEl} onPointAction={onPointAction} winter={isWinterTopo(mapSport)} />
       <ObservationDetail selected={observations.selected} onClose={observations.clear} /> {/* [observations] */}
     </div>
   );

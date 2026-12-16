@@ -4,6 +4,7 @@ import type { Map as MaplibreMap } from "maplibre-gl";
 import { useEffect, useRef, type RefObject } from "react";
 import { EMPTY_FC } from "@/components/v2/map/constants";
 import { SKI_LINE_CLASSES, SKI_LINE_UNRATED } from "@/lib/ski-lines";
+import { ASPECT_SECTORS, CLIFF_LEGEND } from "@/lib/slope/aspect-cliff-tile";
 import { SNOW_SCALE } from "@/lib/snow-depth";
 import type { MapOverlayId } from "@/lib/sports";
 
@@ -154,9 +155,35 @@ export function useDataOverlays(
 
 /** Legende compatte in basso a sinistra quando i livelli sono accesi. */
 export function DataOverlayLegend({ overlays }: { overlays: Partial<Record<MapOverlayId, boolean>> }) {
-  if (!overlays.snow_depth && !overlays.ski_lines) return null;
+  if (!overlays.snow_depth && !overlays.ski_lines && !overlays.aspect && !overlays.cliffs) return null;
   return (
-    <div className="ui-glass pointer-events-none absolute bottom-8 left-2.5 z-20 max-w-[220px] space-y-1.5 rounded-lg px-2.5 py-2 text-[10.5px]">
+    <div className="ui-glass pointer-events-none absolute bottom-8 left-2.5 z-20 max-w-[240px] space-y-1.5 rounded-lg px-2.5 py-2 text-[10.5px]">
+      {overlays.aspect ? (
+        <div>
+          <p className="font-semibold">Esposizione versanti (&gt;15°)</p>
+          <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
+            {ASPECT_SECTORS.map((s) => (
+              <span key={s.id} className="inline-flex items-center gap-1">
+                <span className="inline-block h-2 w-2.5 rounded-sm border border-white/25" style={{ background: s.color }} />
+                {s.id}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {overlays.cliffs ? (
+        <div>
+          <p className="font-semibold">Dirupi e pareti (DEM)</p>
+          <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
+            {CLIFF_LEGEND.map((c) => (
+              <span key={c.label} className="inline-flex items-center gap-1">
+                <span className="inline-block h-2 w-2.5 rounded-sm border border-white/30" style={{ background: c.color }} />
+                {c.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {overlays.snow_depth ? (
         <div>
           <p className="font-semibold">Altezza neve (modello)</p>
@@ -177,7 +204,10 @@ export function DataOverlayLegend({ overlays }: { overlays: Partial<Record<MapOv
           <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
             {SKI_LINE_CLASSES.map((c) => (
               <span key={c.cls} className="inline-flex items-center gap-1">
-                <span className="inline-block h-1 w-3 rounded" style={{ background: c.color }} />
+                <span
+                  className={`inline-block h-1.5 w-3.5 rounded ${c.cls === 4 ? "ring-1 ring-white/60" : ""}`}
+                  style={{ background: c.color }}
+                />
                 {c.label}
               </span>
             ))}

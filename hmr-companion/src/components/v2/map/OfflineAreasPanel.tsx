@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "@/components/v2/ui/Icon";
 import {
   bestMaxZoom,
@@ -11,6 +11,14 @@ import {
   type OfflineArea,
   type OfflineBbox,
 } from "@/lib/offline/area";
+import {
+  deleteFieldBundle,
+  downloadFieldBundle,
+  getOfflineMode,
+  loadSavedFieldBundles,
+  setOfflineMode,
+  type OfflineFieldBundle,
+} from "@/lib/offline/field-bundle";
 
 type Progress = { id: string; done: number; total: number; bytes: number };
 
@@ -26,8 +34,9 @@ function post(msg: unknown) {
 }
 
 /**
- * Mappe offline (stile Gaia / Mountain Maps): scarica l'area visibile — carta
- * vettoriale, rilievo e curve (DEM), nomi — e la rende usabile senza rete.
+ * Pacchetto Mappe Offline da Campo:
+ * scarica l'area visibile (carta vettoriale, DEM rilievo/curve, POI acqua/ripari/dirupi e
+ * bollettino valanghe EAWS del giorno) tramite Service Worker (prod HTTPS) o Cache API diretta.
  */
 export default function OfflineAreasPanel({
   getViewBbox,
@@ -36,31 +45,46 @@ export default function OfflineAreasPanel({
   getViewBbox: () => OfflineBbox | null;
   onFlyTo: (b: OfflineBbox) => void;
 }) {
-  const [supported, setSupported] = useState<boolean | null>(null);
-  const [areas, setAreas] = useState<OfflineArea[]>([]);
+  const [swReady, setSwReady] = useState(false);
+  const [cacheReady, setCacheReady] = useState(false);
+  const [swAreas, setSwAreas] = useState<OfflineArea[]>([]);
+  const [fieldBundles, setFieldBundles] = useState<OfflineFieldBundle[]>([]);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [view, setView] = useState<OfflineBbox | null>(null);
+  const [includePois, setIncludePois] = useState(true);
+  const [includeAvalanche, setIncludeAvalanche] = useState(true);
+  const [offlineOn, setOfflineOn] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const ok = typeof navigator !== "undefined" && "serviceWorker" in navigator && !!navigator.serviceWorker.controller;
-    setSupported(ok);
+    const hasSw = typeof navigator !== "undefined" && "serviceWorker" in navigator && !!navigator.serviceWorker.controller;
+    const hasCache = typeof caches !== "undefined";
+    setSwReady(hasSw);
+    setCacheReady(hasCache);
     setView(getViewBbox());
-    if (!ok) return;
+    setFieldBundles(loadSavedFieldBundles());
+    setOfflineOn(getOfflineMode());
+
+    if (!hasSw) return;
     const onMsg = (ev: MessageEvent<SwMessage>) => {
       const d = ev.data;
       if (!d || typeof d !== "object") return;
       if (d.type === "OFFLINE_AREAS") {
-        setAreas(d.areas);
+        setSwAreas(d.areas);
         if (!d.downloading) setProgress(null);
       } else if (d.type === "OFFLINE_PROGRESS") setProgress({ id: d.id, done: d.done, total: d.total, bytes: d.bytes });
       else if (d.type === "OFFLINE_DONE") {
-        setAreas(d.areas);
+        setSwAreas(d.areas);
         setProgress(null);
-        setMsg(d.failed ? `Area salvata (${formatBytes(d.bytes)}), ${d.failed} file non scaricati: riprova online.` : `Area salvata: ${formatBytes(d.bytes)}.`);
+        setMsg(
+          d.failed
+            ? `Area salvata (${formatBytes(d.bytes)}), ${d.failed} file non scaricati: riprova online.`
+            : `Pacchetto salvato: ${formatBytes(d.bytes)}.`,
+        );
       } else if (d.type === "OFFLINE_CANCELLED") {
-        setAreas(d.areas);
+        setSwAreas(d.areas);
         setProgress(null);
         setMsg("Download annullato.");
       } else if (d.type === "OFFLINE_BUSY") setMsg("C'è già un download in corso.");
@@ -76,55 +100,139 @@ export default function OfflineAreasPanel({
     return { maxZoom, ...estimateArea(view, maxZoom) };
   }, [view]);
 
+  const toggleOfflineMode = () => {
+    const next = !offlineOn;
+    setOfflineOn(next);
+    setOfflineMode(next);
+    setMsg(next ? "Modalità offline attiva: preferisce la cache locale." : "Modalità online ripristinata.");
+  };
+
   const download = useCallback(async () => {
     const b = getViewBbox();
     if (!b) return;
     setMsg(null);
-    try {
-      const tj = (await fetch(OFM_TILEJSON).then((r) => r.json())) as { tiles?: string[] };
-      const tpl = tj.tiles?.[0];
-      if (!tpl) throw new Error("Catalogo della mappa non disponibile");
-      const maxZoom = bestMaxZoom(b);
-      const urls = offlineUrls(b, maxZoom, tpl);
-      const id = `area-${Date.now().toString(36)}`;
-      const label = name.trim() || `Area del ${new Date().toLocaleDateString("it-IT", { day: "numeric", month: "short" })}`;
-      // Chiede al browser di non cancellare la cache quando lo spazio scarseggia.
-      void navigator.storage?.persist?.().catch(() => false);
-      setProgress({ id, done: 0, total: urls.length, bytes: 0 });
-      post({ type: "OFFLINE_DOWNLOAD", area: { id, name: label, bbox: b, minZoom: 6, maxZoom }, urls });
-      setName("");
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Download non riuscito");
-    }
-  }, [getViewBbox, name]);
+    const label = name.trim() || `Gita del ${new Date().toLocaleDateString("it-IT", { day: "numeric", month: "short" })}`;
 
-  if (supported === false) {
+    // Se è disponibile la Cache API (funziona sia in prod HTTPS sia in locale), scarichiamo il pacchetto campo completo
+    if (cacheReady) {
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      const id = `field-${Date.now().toString(36)}`;
+      setProgress({ id, done: 0, total: 1, bytes: 0 });
+      try {
+        const { bundle, failed } = await downloadFieldBundle({
+          name: label,
+          bbox: b,
+          includePois,
+          includeAvalanche,
+          signal: ctrl.signal,
+          onProgress: (p) => setProgress({ id, ...p }),
+        });
+        setFieldBundles(loadSavedFieldBundles());
+        setProgress(null);
+        setName("");
+        setMsg(
+          failed > 0
+            ? `Pacchetto salvato (${formatBytes(bundle.bytes)}), ${failed} file saltati.`
+            : `Pacchetto campo salvato (${formatBytes(bundle.bytes)} · z${bundle.maxZoom}).`,
+        );
+      } catch (e) {
+        setProgress(null);
+        if ((e as Error)?.name === "AbortError") setMsg("Download annullato.");
+        else setMsg(e instanceof Error ? e.message : "Download non riuscito");
+      } finally {
+        abortRef.current = null;
+      }
+      return;
+    }
+
+    // Fallback Service Worker legacy
+    if (swReady) {
+      try {
+        const tj = (await fetch(OFM_TILEJSON).then((r) => r.json())) as { tiles?: string[] };
+        const tpl = tj.tiles?.[0];
+        if (!tpl) throw new Error("Catalogo della mappa non disponibile");
+        const maxZoom = bestMaxZoom(b);
+        const urls = offlineUrls(b, maxZoom, tpl);
+        const id = `area-${Date.now().toString(36)}`;
+        void navigator.storage?.persist?.().catch(() => false);
+        setProgress({ id, done: 0, total: urls.length, bytes: 0 });
+        post({ type: "OFFLINE_DOWNLOAD", area: { id, name: label, bbox: b, minZoom: 6, maxZoom }, urls });
+        setName("");
+      } catch (e) {
+        setMsg(e instanceof Error ? e.message : "Download non riuscito");
+      }
+    }
+  }, [getViewBbox, name, cacheReady, swReady, includePois, includeAvalanche]);
+
+  const cancelDownload = () => {
+    if (abortRef.current) abortRef.current.abort();
+    else post({ type: "OFFLINE_CANCEL" });
+  };
+
+  if (!swReady && !cacheReady) {
     return (
       <p className="px-1 text-[11.5px] text-[color:var(--hmr-muted)]">
-        Le mappe offline funzionano nell&apos;app pubblicata (HTTPS) dopo il primo caricamento. Ricarica la pagina se l&apos;hai
-        appena aperta.
+        Cache offline non supportata in questo contesto browser. Apri l&apos;app via HTTPS o su localhost.
       </p>
     );
   }
 
   return (
-    <div className="space-y-2 px-1 text-[12px]">
+    <div className="space-y-2.5 px-1 text-[12px]">
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)]/60 px-2.5 py-1.5">
+        <div className="min-w-0">
+          <p className="text-[12px] font-semibold">Modalità offline da campo</p>
+          <p className="text-[10.5px] text-[color:var(--hmr-muted)]">Evita timeout bloccanti in valli senza rete</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={offlineOn}
+          onClick={toggleOfflineMode}
+          className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full transition-colors ${
+            offlineOn ? "bg-[color:var(--hmr-accent)]" : "bg-[color:var(--hmr-border)]"
+          }`}
+        >
+          <span
+            className={`h-[16px] w-[16px] rounded-full bg-white shadow transition-transform ${
+              offlineOn ? "translate-x-[18px]" : "translate-x-[2px]"
+            }`}
+          />
+        </button>
+      </div>
+
       {plan ? (
         <p className="text-[11.5px] text-[color:var(--hmr-muted)]">
-          Area visibile: ~{formatBytes(plan.bytes)} · dettaglio fino a z{plan.maxZoom}
-          {plan.maxZoom < 14 ? " (avvicina la mappa per più dettaglio)" : ""}
+          Area visibile: <strong>~{formatBytes(plan.bytes)}</strong> · dettaglio fino a z{plan.maxZoom}
+          {plan.maxZoom < 14 ? " (avvicina lo zoom per più dettaglio)" : ""}
         </p>
       ) : null}
+
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[color:var(--hmr-muted)]">
+        <label className="flex cursor-pointer items-center gap-1.5">
+          <input type="checkbox" checked={includePois} onChange={(e) => setIncludePois(e.target.checked)} />
+          POI acqua / ripari / dirupi
+        </label>
+        <label className="flex cursor-pointer items-center gap-1.5">
+          <input type="checkbox" checked={includeAvalanche} onChange={(e) => setIncludeAvalanche(e.target.checked)} />
+          Bollettino EAWS del giorno
+        </label>
+      </div>
+
       {progress ? (
         <div className="space-y-1">
           <div className="h-1.5 overflow-hidden rounded-full bg-[color:var(--hmr-border)]">
-            <div className="h-full bg-[color:var(--hmr-accent)] transition-[width]" style={{ width: `${Math.round((progress.done / Math.max(1, progress.total)) * 100)}%` }} />
+            <div
+              className="h-full bg-[color:var(--hmr-accent)] transition-[width]"
+              style={{ width: `${Math.round((progress.done / Math.max(1, progress.total)) * 100)}%` }}
+            />
           </div>
           <div className="flex items-center justify-between text-[11px] text-[color:var(--hmr-muted)]">
             <span>
               {progress.done}/{progress.total} file · {formatBytes(progress.bytes)}
             </span>
-            <button type="button" className="text-[color:var(--hmr-danger)]" onClick={() => post({ type: "OFFLINE_CANCEL" })}>
+            <button type="button" className="text-[color:var(--hmr-danger)]" onClick={cancelDownload}>
               Annulla
             </button>
           </div>
@@ -134,18 +242,45 @@ export default function OfflineAreasPanel({
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Nome (es. Valchiavenna)"
+            placeholder="Nome pacchetto (es. Adamello)"
             className="min-w-0 flex-1 rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-2 py-1.5 text-[12px]"
           />
-          <button type="button" className="ui-btn ui-btn-sm shrink-0" onClick={download}>
+          <button type="button" className="ui-btn ui-btn-sm shrink-0" onClick={() => void download()}>
             <Icon name="download" size={14} /> Scarica
           </button>
         </div>
       )}
+
       {msg ? <p className="text-[11px] text-[color:var(--hmr-muted)]">{msg}</p> : null}
-      {areas.length ? (
-        <ul className="space-y-0.5">
-          {areas.map((a) => (
+
+      {fieldBundles.length > 0 || swAreas.length > 0 ? (
+        <ul className="space-y-1">
+          {fieldBundles.map((b) => (
+            <li key={b.id} className="flex items-center gap-1.5 rounded-lg border border-[color:var(--hmr-border)]/50 px-2 py-1.5 hover:bg-[color:var(--hmr-elev)]">
+              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onFlyTo(b.bbox)}>
+                <span className="block truncate font-medium">{b.name}</span>
+                <span className="block text-[10.5px] text-[color:var(--hmr-faint)]">
+                  {formatBytes(b.bytes)} · z{b.maxZoom} · DEM
+                  {b.includes.pois ? " · POI" : ""}
+                  {b.includes.avalanche ? " · EAWS" : ""}
+                </span>
+                {b.avalancheValidUntil ? (
+                  <span className="block text-[10px] text-[color:var(--hmr-muted)]">
+                    Bollettino valido fino al {new Date(b.avalancheValidUntil).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                ) : null}
+              </button>
+              <button
+                type="button"
+                className="ui-icon-btn text-[color:var(--hmr-faint)] hover:text-[color:var(--hmr-danger)]"
+                aria-label={`Elimina ${b.name}`}
+                onClick={() => void deleteFieldBundle(b.id).then(setFieldBundles)}
+              >
+                <Icon name="trash" size={15} />
+              </button>
+            </li>
+          ))}
+          {swAreas.map((a) => (
             <li key={a.id} className="flex items-center gap-1.5 rounded-lg px-1 py-1 hover:bg-[color:var(--hmr-elev)]">
               <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onFlyTo(a.bbox)}>
                 <span className="block truncate font-medium">{a.name}</span>
@@ -165,7 +300,9 @@ export default function OfflineAreasPanel({
           ))}
         </ul>
       ) : (
-        <p className="text-[11px] text-[color:var(--hmr-faint)]">Nessuna area salvata. Inquadra la zona della gita e scaricala col Wi‑Fi.</p>
+        <p className="text-[11px] text-[color:var(--hmr-faint)]">
+          Nessun pacchetto salvato. Inquadra la zona della gita e scaricalo col Wi‑Fi prima di partire.
+        </p>
       )}
     </div>
   );

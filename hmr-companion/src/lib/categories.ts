@@ -79,7 +79,7 @@ export const POI_KIND_META: Record<PoiKind, PoiKindMeta> = {
   },
   shelter: {
     id: "shelter",
-    label: "Shelter",
+    label: "Riparo",
     color: "#a3a3a3",
     category: "hut",
     subKinds: ["shelter"],
@@ -118,7 +118,7 @@ export const POI_KIND_META: Record<PoiKind, PoiKindMeta> = {
   },
   campsite: {
     id: "campsite",
-    label: "Campsite",
+    label: "Campeggio",
     color: "#4ade80",
     category: "campsite",
   },
@@ -147,6 +147,7 @@ export const SEARCH_KINDS: PoiKindMeta[] = [
   POI_KIND_META.shelter,
   POI_KIND_META.bivacco,
   POI_KIND_META.rifugio,
+  POI_KIND_META.campsite,
   POI_KIND_META.supermercato,
   POI_KIND_META.ristorante,
   POI_KIND_META.hotel,
@@ -157,6 +158,7 @@ export const SEARCH_KINDS: PoiKindMeta[] = [
 export const VIEWPORT_SEARCH_KINDS: PoiKindMeta[] = [
   POI_KIND_META.bivacco,
   POI_KIND_META.shelter,
+  POI_KIND_META.campsite,
   POI_KIND_META.supermercato,
   POI_KIND_META.ristorante,
   POI_KIND_META.hotel,

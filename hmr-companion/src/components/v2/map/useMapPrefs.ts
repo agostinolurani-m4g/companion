@@ -34,7 +34,8 @@ const DEFAULTS: MapPrefs = {
   heatCommunity: false,
   snow3d: "today",
   snowLast: "today",
-  objects3d: true,
+  // Bosco, roccia e ghiaia sono disegnati sulla carta; gli oggetti 3D restano un'opzione.
+  objects3d: false,
 };
 
 /** Interpreta il JSON salvato (retrocompatibile con campi mancanti). */

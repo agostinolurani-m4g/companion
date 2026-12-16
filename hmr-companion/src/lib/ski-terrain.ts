@@ -20,6 +20,7 @@
 import type { Aspect } from "@/lib/avalanche-caaml";
 import { SLOPE_COLOR_CLASSES } from "@/lib/slope/classes";
 import { analyzeSlopeAlongTrack, aspectOf, type AnalyzeOptions, type SlopeField } from "@/lib/slope/track-slope";
+import { exposureAlongTrack, TRAP_LABELS, type AvalancheModel, type BelowExposure } from "@/lib/avalanche-sim/exposure";
 
 export type Sampler = (lng: number, lat: number) => number | null;
 
@@ -53,6 +54,8 @@ export type TerrainPoint = {
   shape?: TerrainShape | null;
   /** Pendio ripido a monte da cui una valanga può arrivare fin qui. */
   above?: AboveTerrain | null;
+  /** Corsa a valle se il pendio si stacca dal punto (solo col modello di scorrimento). */
+  below?: BelowExposure | null;
 };
 
 export type TerrainShape = "gully" | "ridge" | "planar";
@@ -67,15 +70,32 @@ export type AboveTerrain = {
   distance: number;
   /** Dislivello fino alla zona di distacco (m). */
   drop: number;
+  /** I campi sotto ci sono solo col modello di scorrimento (Flow-Py) al posto della scansione radiale. */
+  modelled?: boolean;
+  /** Velocità (m/s) e pressione d'impatto (kPa) stimate nel punto dalla linea d'energia. */
+  velocity?: number;
+  pressureKPa?: number;
+  /** Area della zona di distacco (m²). */
+  releaseAreaM2?: number;
+  /** Il flusso arriva incanalato (canale o conca). */
+  channelled?: boolean;
+  /** Zone di distacco diverse che raggiungono il punto. */
+  zones?: number;
 };
 
 export type BulletinRating = { level: number | null; lower: number | null; upper: number | null; aspects: Aspect[] };
 export type BulletinProblem = { aspects: Aspect[]; lower: number | null; upper: number | null };
 export type BulletinInput = { ratings: BulletinRating[]; problems: BulletinProblem[]; maxDanger: number | null };
 
-export type RiskLevel = "low" | "elevated" | "high";
-export const RISK_COLORS: Record<RiskLevel, string> = { low: "#16a34a", elevated: "#f59e0b", high: "#dc2626" };
-export const RISK_LABELS: Record<RiskLevel, string> = { low: "basso", elevated: "elevato", high: "alto" };
+/** Pericolo della traccia in 5 livelli (1 basso … 5 molto alto). Non è il grado del bollettino. */
+export type RiskLevel = 1 | 2 | 3 | 4 | 5;
+export const RISK_COLORS: Record<RiskLevel, string> = { 1: "#16a34a", 2: "#eab308", 3: "#f97316", 4: "#dc2626", 5: "#7f1d1d" };
+export const RISK_LABELS: Record<RiskLevel, string> = { 1: "basso", 2: "moderato", 3: "elevato", 4: "alto", 5: "molto alto" };
+
+/** Vento in quota del giorno: direzione di provenienza (°) e velocità (km/h). */
+export type WindInput = { fromDeg: number; kmh: number };
+/** Dati del giorno oltre al bollettino. */
+export type RiskContext = { wind?: WindInput | null };
 
 const M_PER_DEG_LAT = 111_320;
 
@@ -287,7 +307,7 @@ export const CONTEXT_STEP_M = 30;
 export function analyzeTrackHires(
   field: SlopeField,
   coords: [number, number][],
-  opts: AnalyzeOptions & { contextStepM?: number } = {},
+  opts: AnalyzeOptions & { contextStepM?: number; model?: AvalancheModel | null } = {},
 ): TerrainPoint[] {
   const samples = analyzeSlopeAlongTrack(field, coords, opts);
   if (!samples.length) return [];
@@ -296,7 +316,11 @@ export function analyzeTrackHires(
   const sample: Sampler = (x, y) => field.elevAt(x, y);
   const slopeAt = cachedSlopeFn((x, y) => field.slopeAspectAt(x, y)?.slope ?? null);
   const nCtx = Math.ceil((samples.length - 1) / k) + 1;
-  const ctx = new Array<{ steepArea: number | null; shape: TerrainShape | null; above: AboveTerrain | null }>(nCtx);
+  const ctx = new Array<{ steepArea: number | null; shape: TerrainShape | null; above: AboveTerrain | null; below?: BelowExposure | null }>(nCtx);
+  // Col modello di scorrimento: zone di distacco e arrivi da monte letti dalla griglia simulata.
+  const exposure = opts.model
+    ? exposureAlongTrack(opts.model, Array.from({ length: nCtx }, (_, c) => samples[Math.min(samples.length - 1, c * k)]))
+    : null;
   for (let c = 0; c < nCtx; c++) {
     const i = Math.min(samples.length - 1, c * k);
     const p = samples[i];
@@ -306,6 +330,30 @@ export function analyzeTrackHires(
       if (v != null && (local == null || v > local)) local = v;
     }
     const steep = local != null && local >= RELEASE_SLOPE - 2;
+    const ex = exposure?.[c];
+    if (ex) {
+      const a = ex.above;
+      ctx[c] = {
+        steepArea: steep ? (ex.releaseAreaM2 ?? steepAreaAt(slopeAt, p.lng, p.lat)) : null,
+        shape: shapeAt(sample, p.lng, p.lat),
+        above: a
+          ? {
+              slope: a.releaseSlope,
+              angle: a.travelAngle,
+              distance: a.distance,
+              drop: a.drop,
+              modelled: true,
+              velocity: a.velocity,
+              pressureKPa: a.pressureKPa,
+              releaseAreaM2: a.releaseAreaM2,
+              channelled: a.channelled,
+              zones: a.zones,
+            }
+          : null,
+        below: ex.below,
+      };
+      continue;
+    }
     ctx[c] = {
       steepArea: steep ? steepAreaAt(slopeAt, p.lng, p.lat) : null,
       shape: shapeAt(sample, p.lng, p.lat),
@@ -327,6 +375,7 @@ export function analyzeTrackHires(
       steepArea: c.steepArea,
       shape: c.shape,
       above: c.above,
+      below: c.below ?? null,
     };
   });
 }
@@ -358,6 +407,15 @@ export type TerrainSummary = {
   gully_km: number;
   /** Area massima di pendio ≥ 30° collegato alla traccia (m²). */
   max_steep_area: number;
+  /** Solo col modello di scorrimento: true se `above`/`below` vengono dalla simulazione. */
+  modelled: boolean;
+  /** Pressione d'impatto massima stimata da monte lungo la traccia (kPa). */
+  max_pressure_kpa: number;
+  /** km di pendio ripido con una trappola del terreno a valle (canale, salto, arresto brusco). */
+  trap_km: number;
+  /** Corsa a valle più lunga da un punto della traccia (m) e suo dislivello. */
+  max_runout_m: number;
+  max_runout_drop_m: number;
 };
 
 export function summarizeTerrain(points: TerrainPoint[]): TerrainSummary {
@@ -369,9 +427,23 @@ export function summarizeTerrain(points: TerrainPoint[]): TerrainSummary {
   let exposed = 0;
   let gully = 0;
   let maxArea = 0;
+  let modelled = false;
+  let maxP = 0;
+  let trap = 0;
+  let maxRun = 0;
+  let maxRunDrop = 0;
   for (let i = 1; i < points.length; i++) {
     const p = points[i];
     const seg = p.km - points[i - 1].km;
+    if (p.above?.modelled || p.below) modelled = true;
+    if (p.above?.pressureKPa != null) maxP = Math.max(maxP, p.above.pressureKPa);
+    if (p.below) {
+      if (p.below.traps.length) trap += seg;
+      if (p.below.runout > maxRun) {
+        maxRun = p.below.runout;
+        maxRunDrop = p.below.drop;
+      }
+    }
     if (p.above && (p.slope == null || p.above.slope > p.slope)) exposed += seg;
     if (p.shape === "gully") gully += seg;
     if (p.steepArea) maxArea = Math.max(maxArea, p.steepArea);
@@ -391,6 +463,11 @@ export function summarizeTerrain(points: TerrainPoint[]): TerrainSummary {
     exposed_above_km: exposed,
     gully_km: gully,
     max_steep_area: maxArea,
+    modelled,
+    max_pressure_kpa: maxP,
+    trap_km: trap,
+    max_runout_m: maxRun,
+    max_runout_drop_m: maxRunDrop,
   };
 }
 
@@ -446,42 +523,139 @@ export function shapeReduction(shape: TerrainShape | null | undefined, exposedAb
   return 1;
 }
 
+/** Tolleranza (°) sull'esposizione: il DEM e i confini fra settori del bollettino non sono esatti. */
+export const ASPECT_TOLERANCE_DEG = 15;
+
+/** Esposizioni da considerare nel punto: il settore del punto e, vicino al confine, anche quello accanto (prudenza). */
+export function aspectsNear(aspect: Aspect | null, aspectDeg: number | null | undefined): Array<Aspect | null> {
+  if (aspectDeg == null) return [aspect];
+  const out = new Set<Aspect | null>([aspect ?? aspectOf(aspectDeg)]);
+  out.add(aspectOf(aspectDeg - ASPECT_TOLERANCE_DEG));
+  out.add(aspectOf(aspectDeg + ASPECT_TOLERANCE_DEG));
+  return [...out];
+}
+
+/**
+ * Vento e accumuli: sotto ~25 km/h in quota il trasporto di neve è scarso; oltre, i pendii
+ * SOTTOVENTO (entro ±67,5° dalla direzione verso cui soffia) si caricano. Soglie nostre, prudenti,
+ * nell'ordine di quelle note per il trasporto eolico della neve asciutta (circa 4-11 m/s); non
+ * sostituiscono il problema "neve ventata" del bollettino, che resta il dato principale.
+ */
+export const WIND_TRANSPORT_KMH = 25;
+export const WIND_STRONG_KMH = 50;
+export function windLoadFactor(aspectDeg: number | null | undefined, aspect: Aspect | null, wind: WindInput | null | undefined): number {
+  if (!wind || wind.kmh < WIND_TRANSPORT_KMH) return 1;
+  const a = aspectDeg ?? (aspect ? ASPECT_ORDER.indexOf(aspect) * 45 : null);
+  if (a == null) return 1;
+  const lee = (wind.fromDeg + 180) % 360;
+  const d = Math.abs(((a - lee + 540) % 360) - 180);
+  if (d > 67.5) return 1;
+  return wind.kmh >= WIND_STRONG_KMH ? 2 : 1.5;
+}
+
+/** Vento rappresentativo da una serie oraria: direzione media (pesata sulla velocità) delle ore con trasporto, velocità massima. */
+export function windFromHourly(hours: ReadonlyArray<{ kmh: number | null | undefined; dir: number | null | undefined }>): WindInput | null {
+  let x = 0;
+  let y = 0;
+  let max = 0;
+  for (const h of hours) {
+    if (h.kmh == null || h.dir == null || h.kmh < WIND_TRANSPORT_KMH) continue;
+    const r = (h.dir * Math.PI) / 180;
+    x += Math.sin(r) * h.kmh;
+    y += Math.cos(r) * h.kmh;
+    if (h.kmh > max) max = h.kmh;
+  }
+  if (max === 0) return null;
+  return { fromDeg: ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360, kmh: max };
+}
+
+/**
+ * Regola dell'area da valutare in funzione del grado (metodo grafico di riduzione SAC/SLF,
+ * Stop or Go, SnowCard): con 1 conta il punto in cui si è, con 2 i dintorni della traccia,
+ * con 3 l'intero pendio, con 4 anche le zone di scorrimento e deposito.
+ * Qui: un distacco a monte pesa con grado ≥ 3, oppure con grado 2 se parte entro 60 m.
+ * Senza grado (o senza modello di scorrimento) si resta prudenti: pesa sempre.
+ */
+export const NEAR_TRACK_M = 60;
+export function aboveCounts(above: AboveTerrain | null | undefined, level: number | null | undefined): boolean {
+  if (!above) return false;
+  if (level == null || !above.modelled) return true;
+  if (level >= 3) return true;
+  if (level === 2) return above.distance <= NEAR_TRACK_M;
+  return false;
+}
+
 /** Pendenza che conta nel punto: quella del versante o quella del pendio a monte che lo minaccia. */
-export function effectiveSlope(p: Pick<TerrainPoint, "slope" | "above">): number | null {
-  if (p.slope == null) return p.above ? p.above.slope : null;
-  return p.above ? Math.max(p.slope, p.above.slope) : p.slope;
+export function effectiveSlope(p: Pick<TerrainPoint, "slope" | "above">, level?: number | null): number | null {
+  const above = aboveCounts(p.above, level) ? p.above! : null;
+  if (p.slope == null) return above ? above.slope : null;
+  return above ? Math.max(p.slope, above.slope) : p.slope;
+}
+
+/** Trappole a valle (canale, salto di roccia, arresto brusco): aggravano le conseguenze di un distacco. */
+export function trapReduction(below: BelowExposure | null | undefined): number {
+  if (!below || !below.traps.length) return 1;
+  return below.traps.includes("cliff") ? 0.5 : 0.75;
 }
 
 export function riskScore(
   b: BulletinInput,
-  p: Pick<TerrainPoint, "slope" | "aspect" | "ele"> & Partial<Pick<TerrainPoint, "steepArea" | "shape" | "above">>,
+  p: Pick<TerrainPoint, "slope" | "aspect" | "ele"> & Partial<Pick<TerrainPoint, "steepArea" | "shape" | "above" | "below" | "aspectDeg">>,
+  ctx: RiskContext = {},
 ): number | null {
-  const slope = effectiveSlope({ slope: p.slope, above: p.above ?? null });
-  if (slope == null) return null;
-  const level = dangerAt(b, p.ele, p.aspect);
+  // Prudenza: vicino al confine fra due esposizioni vale la peggiore delle due.
+  const near = aspectsNear(p.aspect, p.aspectDeg);
+  let level: number | null = null;
+  for (const a of near) {
+    const l = dangerAt(b, p.ele, a);
+    if (l != null && (level == null || l > level)) level = l;
+  }
   if (level == null) return null;
+  const slope = effectiveSlope({ slope: p.slope, above: p.above ?? null }, level);
+  if (slope == null) return null;
   const potential = 2 ** level;
-  const aspectRf = inProblemZone(b, p.ele, p.aspect) ? 1 : 2;
-  const exposed = !!p.above && (p.slope == null || p.above.slope > p.slope);
+  const aspectRf = near.some((a) => inProblemZone(b, p.ele, a)) ? 1 : 2;
+  const exposed = aboveCounts(p.above, level) && (p.slope == null || p.above!.slope > p.slope);
   // Se la minaccia viene da sopra conta il pendio a monte, non quello piccolo sotto i piedi.
-  const sizeRf = exposed ? 1 : sizeReduction(p.steepArea);
-  return potential / (slopeReduction(slope) * aspectRf * sizeRf * shapeReduction(p.shape, exposed));
+  const sizeRf = exposed ? sizeReduction(p.above?.releaseAreaM2) : sizeReduction(p.steepArea);
+  // Il canale conta una volta sola: o come forma del punto o come trappola a valle.
+  const shapeRf = shapeReduction(p.shape, exposed);
+  const ownSteep = p.slope != null && p.slope >= RELEASE_SLOPE;
+  const trapRf = ownSteep ? trapReduction(p.below) : 1;
+  const base = potential / (slopeReduction(slope) * aspectRf * sizeRf * (trapRf < 1 ? Math.min(shapeRf, trapRf) : shapeRf));
+  // Accumuli da vento: contano solo dove un lastrone può esistere (pendio ripido, proprio o a monte).
+  return slope >= RELEASE_SLOPE ? base * windLoadFactor(p.aspectDeg, p.aspect, ctx.wind) : base;
 }
 
 /** Motivi leggibili del rischio in un punto (per l'elenco dei tratti). */
-export function riskReasons(p: TerrainPoint): string[] {
+export function riskReasons(p: TerrainPoint, ctx: RiskContext = {}): string[] {
   const out: string[] = [];
+  if ((effectiveSlope(p) ?? 0) >= RELEASE_SLOPE && windLoadFactor(p.aspectDeg, p.aspect, ctx.wind) > 1) {
+    out.push(`sottovento (vento da ${ASPECT_IT[aspectOf(ctx.wind!.fromDeg)]} fino a ${Math.round(ctx.wind!.kmh / 5) * 5} km/h in quota)`);
+  }
   if (p.above && (p.slope == null || p.above.slope > p.slope)) {
-    out.push(`pendio di ${Math.round(p.above.slope)}° a monte (${Math.round(p.above.drop)} m sopra)`);
+    const v = p.above.velocity != null && p.above.velocity >= 5 ? `, arrivo fino a ~${Math.round((p.above.velocity * 3.6) / 10) * 10} km/h` : "";
+    const ch = p.above.channelled ? ", incanalato" : "";
+    out.push(`pendio di ${Math.round(p.above.slope)}° a monte (${Math.round(p.above.drop)} m sopra${v}${ch})`);
   }
   if (p.shape === "gully") out.push("canale o conca");
+  if (p.below && p.slope != null && p.slope >= RELEASE_SLOPE) {
+    for (const t of p.below.traps) {
+      if (t === "gully" && p.shape === "gully") continue;
+      out.push(t === "cliff" ? `${TRAP_LABELS[t]} (~${Math.round(p.below.cliffDrop / 5) * 5} m)` : TRAP_LABELS[t]);
+    }
+  }
   if (p.steepArea != null && p.steepArea > 0 && p.steepArea < SMALL_SLOPE_M2) out.push("pendio piccolo");
   else if (p.steepArea != null && p.steepArea >= 40_000) out.push("pendio grande");
   return out;
 }
 
+/**
+ * Livello dal punteggio (potenziale ÷ fattori di riduzione; 1 = rischio residuo accettato dal metodo
+ * di riduzione). Soglie prudenti: solo sotto la metà del limite si resta al livello più basso.
+ */
 export function riskLevel(score: number): RiskLevel {
-  return score <= 1 ? "low" : score <= 2 ? "elevated" : "high";
+  return score <= 0.5 ? 1 : score <= 1 ? 2 : score <= 2 ? 3 : score <= 4 ? 4 : 5;
 }
 
 export type RiskSection = {
@@ -495,16 +669,16 @@ export type RiskSection = {
 };
 
 /** Tratti contigui dello stesso livello di rischio (per colorare la traccia sulla mappa). */
-export function riskSections(b: BulletinInput, points: TerrainPoint[]): RiskSection[] {
+export function riskSections(b: BulletinInput, points: TerrainPoint[], ctx: RiskContext = {}): RiskSection[] {
   const out: RiskSection[] = [];
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
-    const s = riskScore(b, p);
-    const level: RiskLevel = s == null ? "low" : riskLevel(s);
+    const s = riskScore(b, p, ctx);
+    const level: RiskLevel = s == null ? 1 : riskLevel(s);
     const cur = out[out.length - 1];
     const coord: [number, number] = [p.lng, p.lat];
-    const slope = effectiveSlope(p) ?? 0;
-    const why = level === "low" ? [] : riskReasons(p);
+    const slope = effectiveSlope(p, dangerAt(b, p.ele, p.aspect)) ?? 0;
+    const why = level <= 2 ? [] : riskReasons(p, ctx);
     if (cur && cur.level === level) {
       cur.coordinates.push(coord);
       cur.kmEnd = p.km;
@@ -521,10 +695,9 @@ export function riskSections(b: BulletinInput, points: TerrainPoint[]): RiskSect
 
 /** Livello complessivo: il peggiore fra i tratti lunghi almeno 60 m (i singoli campioni sono rumore). */
 export function overallRisk(sections: RiskSection[]): RiskLevel {
-  const rank: Record<RiskLevel, number> = { low: 0, elevated: 1, high: 2 };
-  let worst: RiskLevel = "low";
+  let worst: RiskLevel = 1;
   for (const s of sections) {
-    if (s.kmEnd - s.kmStart >= 0.06 && rank[s.level] > rank[worst]) worst = s.level;
+    if (s.kmEnd - s.kmStart >= 0.06 && s.level > worst) worst = s.level;
   }
   return worst;
 }

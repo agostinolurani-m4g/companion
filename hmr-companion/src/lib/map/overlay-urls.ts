@@ -5,7 +5,8 @@ export const OVERLAY_TILE_URLS: Record<MapOverlayId, string | null> = {
   slope: "/api/v2/ski/slope-tiles/{z}/{x}/{y}",
   avalanche: null,
   opensnow: "https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png",
-  aspect: null,
+  aspect: "hmr-aspect://{z}/{x}/{y}",
+  cliffs: "hmr-cliffs://{z}/{x}/{y}",
   waymarked_cycling: "https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png",
   waymarked_mtb: "https://tile.waymarkedtrails.org/mtb/{z}/{x}/{y}.png",
   waymarked_hiking: "https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png",
@@ -20,6 +21,8 @@ export const OVERLAY_TILE_URLS: Record<MapOverlayId, string | null> = {
 
 export const OVERLAY_ATTRIBUTION: Partial<Record<MapOverlayId, string>> = {
   slope: "© OpenSlopeMap.org",
+  aspect: "© Mapterhorn DEM",
+  cliffs: "© Mapterhorn DEM",
   opensnow: "© OpenSnowMap",
   waymarked_cycling: "© waymarkedtrails.org",
   waymarked_mtb: "© waymarkedtrails.org",
@@ -48,6 +51,8 @@ export const AVAILABLE_OVERLAYS: readonly OverlayDef[] = [
   { id: "waymarked_mtb", label: "Percorsi MTB", hint: "Itinerari mountain bike", swatch: "#a855f7" },
   { id: "waymarked_cycling", label: "Ciclovie", hint: "Reti ciclabili nazionali e locali", swatch: "#2563eb" },
   { id: "slope", label: "Pendenza", hint: "Classi di inclinazione >27° (Alpi)", swatch: "#f97316" },
+  { id: "aspect", label: "Esposizione versanti", hint: "Orientamento N/E/S/O (>15°) dal DEM", swatch: "#eab308" },
+  { id: "cliffs", label: "Dirupi e pareti >50°", hint: "Salti di roccia e pareti ripide dal DEM", swatch: "#be123c" },
   { id: "opensnow", label: "Piste da sci", hint: "Piste e impianti (OpenSnowMap)", swatch: "#0ea5e9" },
   { id: "rainviewer", label: "Radar pioggia", hint: "Ultima scansione radar", swatch: "#22d3ee" },
   { id: "snow_depth", label: "Altezza neve", hint: "Neve al suolo dal modello meteo (~2 km)", swatch: "#3b82f6" },

@@ -33,8 +33,39 @@ function getDemSource(): DemSourceT {
  * Curve di livello (isoipse) calcolate dal DEM: maestre ogni 100–500 m con etichetta,
  * intermedie più fitte allo zoom alto. Inserite sotto strade ed etichette del basemap.
  */
+/**
+ * Le basi MapTiler (Inverno, Outdoor) hanno già le loro isoipse, da un altro DEM: insieme alle
+ * nostre danno due famiglie di curve quasi uguali ma sfalsate. Teniamo solo le nostre, che vengono
+ * dallo stesso DEM di pendenza e modello valanghivo.
+ */
+function hideBaseContours(map: MaplibreMap): void {
+  for (const l of map.getStyle().layers ?? []) {
+    if (l.id === LINE_ID || l.id === LABEL_ID) continue;
+    const src = "source" in l ? String(l.source) : "";
+    const srcLayer = "source-layer" in l ? String(l["source-layer"]) : "";
+    if (/^contours?$/i.test(src) || /^contours?(_ft)?$/i.test(srcLayer)) map.setLayoutProperty(l.id, "visibility", "none");
+  }
+}
+
+/**
+ * Dove inserire i raster tematici (pendenza, modello valanghivo): sotto le nostre curve di livello,
+ * ma sempre sopra un'eventuale carta raster di base (Swisstopo, OpenTopo, ortofoto), altrimenti
+ * la carta li copre del tutto.
+ */
+export function thematicInsertBefore(map: MaplibreMap): string | undefined {
+  const layers = map.getStyle().layers ?? [];
+  const iContour = layers.findIndex((l) => l.id === LINE_ID);
+  let iBase = -1;
+  layers.forEach((l, i) => {
+    if (l.type === "raster" && !/^(ski-|overlay-|topo-|snow|heat)/.test(l.id)) iBase = i;
+  });
+  if (iContour > iBase) return LINE_ID;
+  return layers.slice(iBase + 1).find((l) => !/^ski-(slope|hazard-model)$/.test(l.id))?.id;
+}
+
 export function ensureContourLayers(map: MaplibreMap, dark: boolean): void {
   if (map.getSource(SOURCE_ID)) return;
+  hideBaseContours(map);
   const dem = getDemSource();
   map.addSource(SOURCE_ID, {
     type: "vector",
@@ -58,8 +89,8 @@ export function ensureContourLayers(map: MaplibreMap, dark: boolean): void {
   });
 
   // Sul fondo scuro linee chiare e fitte diventano rumore: più sottili e trasparenti.
-  const lineColor = dark ? "rgba(150,172,178,0.22)" : "rgba(150,118,88,0.45)";
-  const [indexWidth, minorWidth] = dark ? [0.9, 0.45] : [1.1, 0.55];
+  const lineColor = dark ? "rgba(196,210,214,0.5)" : "rgba(120,88,60,0.7)";
+  const [indexWidth, minorWidth] = dark ? [1, 0.5] : [1.1, 0.55];
   const before = reliefInsertBefore(map);
   map.addLayer(
     {
@@ -71,7 +102,7 @@ export function ensureContourLayers(map: MaplibreMap, dark: boolean): void {
       paint: {
         "line-color": lineColor,
         "line-width": ["match", ["get", "level"], 1, indexWidth, minorWidth],
-        "line-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 13, 0.85],
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0.65, 13, 0.9],
       },
       layout: { "line-join": "round" },
     },
@@ -98,6 +129,8 @@ export function ensureContourLayers(map: MaplibreMap, dark: boolean): void {
       "text-halo-width": 1.4,
     },
   }, firstSymbolLayer(map));
+  // I raster tematici (pendenza, modello valanghivo) stanno sotto le curve: le isoipse restano leggibili sopra il colore.
+  for (const id of ["ski-slope", "ski-hazard-model"]) if (map.getLayer(id)) map.moveLayer(id, thematicInsertBefore(map));
 }
 
 export function setContourLayerVisible(map: MaplibreMap, visible: boolean): void {

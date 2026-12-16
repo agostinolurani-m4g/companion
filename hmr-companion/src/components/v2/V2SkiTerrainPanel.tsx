@@ -7,12 +7,11 @@ import { demSamplerForBbox } from "@/lib/dem-sample";
 import type { RouteColoredSegment } from "@/lib/ors-route-tech";
 import { InfoButton } from "@/components/v2/ui/InfoSheet";
 import V2SlopeProfile from "@/components/v2/V2SlopeProfile";
-import { loadHiresDem } from "@/lib/slope/dem-hires";
-import { metersPerPixel } from "@/lib/slope/horn";
+import { analyzeTerrainInWorker } from "@/lib/avalanche-sim/terrain-client";
+import type { ModelImage } from "@/lib/avalanche-sim/exposure";
 import { steepSectionsOfPoints } from "@/lib/ski-track";
 import {
   analyzeTrack,
-  analyzeTrackHires,
   ASPECT_IT,
   ASPECT_ORDER,
   overallRisk,
@@ -21,7 +20,10 @@ import {
   riskSections,
   SLOPE_CLASSES,
   summarizeTerrain,
+  windFromHourly,
   type BulletinInput,
+  type RiskLevel,
+  type WindInput,
   type RiskSection,
   type TerrainPoint,
 } from "@/lib/ski-terrain";
@@ -34,6 +36,8 @@ type Props = {
   onRiskSegments: (segments: RouteColoredSegment[] | null) => void;
   /** Punti di terreno analizzati (per il controllo sicurezza): null finché non pronti o in caso di errore. */
   onTerrain?: (terrain: TerrainInput | null, status: "idle" | "loading" | "ready" | "error") => void;
+  /** Raster del modello (zone di distacco e scorrimento) da stendere sulla mappa; null = nascosto. */
+  onModelImage?: (image: ModelImage | null) => void;
 };
 
 /** Rosa delle esposizioni: spicchio = km sul versante; pieno = tratti ≥ 30°. */
@@ -75,7 +79,11 @@ function AspectRose({ all, steep }: { all: Record<string, number>; steep: Record
  * Terreno valanghivo lungo la traccia: pendenza ed esposizione dei versanti
  * dal DEM, incrociati col bollettino del giorno → rischio per tratto.
  */
-export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskSegments, onTerrain }: Props) {
+export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskSegments, onTerrain, onModelImage }: Props) {
+  const [model, setModel] = useState<{ cellM: number; zones: number; image: ModelImage | null } | null>(null);
+  const [modelOn, setModelOn] = useState(false);
+  /** Vento a ~3000 m previsto oggi (accumuli sottovento); null = debole o non disponibile. */
+  const [wind, setWind] = useState<WindInput | null>(null);
   const [points, setPoints] = useState<{ ascent: TerrainPoint[]; descent: TerrainPoint[] } | null>(null);
   const [bulletin, setBulletin] = useState<{ input: BulletinInput; label: string } | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -100,17 +108,23 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
       const bulP = fetch(`/api/v2/ski/avalanche?lat=${start[1].toFixed(5)}&lng=${start[0].toFixed(5)}`)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null) as Promise<{ point?: { bulletin?: RegionBulletin | null; region?: { name: string } | null } } | null>;
-      // DEM Mapterhorn ad alta risoluzione (z14 ≈ 3 m/px) nel corridoio della traccia.
-      const dem = await loadHiresDem(all, { signal: ctrl.signal });
+      // Vento in quota di oggi (700 hPa ≈ 3000 m): serve a riconoscere i pendii sottovento.
+      const windP = fetch(`/api/v2/conditions?lat=${start[1].toFixed(4)}&lng=${start[0].toFixed(4)}&activity=ski`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: { conditions?: { hourly?: Array<{ wind_700hpa_kmh?: number | null; wind_700hpa_dir?: number | null }> } } | null) =>
+          windFromHourly((j?.conditions?.hourly ?? []).slice(0, 24).map((h) => ({ kmh: h.wind_700hpa_kmh, dir: h.wind_700hpa_dir }))),
+        )
+        .catch(() => null);
+      // In un Web Worker: DEM Mapterhorn (z14 ≈ 3 m/px), pendenze lungo la traccia e modello valanghivo
+      // (zone di distacco + scorrimento) nei 600 m attorno.
+      const job = await analyzeTerrainInWorker({ ascent: ascentCoords, descent: descentCoords }, ctrl.signal);
       let next: { ascent: TerrainPoint[]; descent: TerrainPoint[] } | null = null;
       let grid: number | null = null;
-      if (dem) {
-        const z = dem.zoomAt(start[0], start[1]);
-        grid = z != null ? metersPerPixel(start[1], z, 512) : null;
-        next = {
-          ascent: ascentCoords && ascentCoords.length >= 2 ? analyzeTrackHires(dem, ascentCoords) : [],
-          descent: descentCoords && descentCoords.length >= 2 ? analyzeTrackHires(dem, descentCoords) : [],
-        };
+      let mod: { cellM: number; zones: number; image: ModelImage | null } | null = null;
+      if (job) {
+        grid = job.demM;
+        next = { ascent: job.ascent, descent: job.descent };
+        mod = job.modelM != null ? { cellM: job.modelM, zones: job.zones, image: job.image } : null;
       } else if (!ctrl.signal.aborted) {
         // Ripiego: DEM AWS z13 (~15 m), passo di 30 m.
         let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
@@ -127,6 +141,10 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
           };
         }
       }
+      // Il vento arriva quando arriva: non deve trattenere l'analisi del terreno.
+      void windP.then((w) => {
+        if (alive) setWind(w);
+      });
       const bul = await bulP;
       if (!alive) return;
       if (!next) {
@@ -134,6 +152,7 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
         return;
       }
       setGridM(grid);
+      setModel(mod);
       setPoints(next);
       const b = bul?.point?.bulletin;
       setBulletin(b ? { input: bulletinToInput(b), label: `${bul?.point?.region?.name ?? b.regionName} · grado max ${b.maxDanger ?? "—"}` } : null);
@@ -152,8 +171,8 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
 
   const summary = useMemo(() => (points ? summarizeTerrain([...points.ascent, ...points.descent]) : null), [points]);
   const sections = useMemo<{ ascent: RiskSection[]; descent: RiskSection[] } | null>(
-    () => (points && bulletin ? { ascent: riskSections(bulletin.input, points.ascent), descent: riskSections(bulletin.input, points.descent) } : null),
-    [points, bulletin],
+    () => (points && bulletin ? { ascent: riskSections(bulletin.input, points.ascent, { wind }), descent: riskSections(bulletin.input, points.descent, { wind }) } : null),
+    [points, bulletin, wind],
   );
   const overall = sections ? overallRisk([...sections.ascent, ...sections.descent]) : null;
 
@@ -167,6 +186,10 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
     );
   }, [colorOn, sections, onRiskSegments]);
 
+  useEffect(() => {
+    onModelImage?.(modelOn && status === "ready" ? (model?.image ?? null) : null);
+  }, [modelOn, model, status, onModelImage]);
+
   if (status === "idle") return null;
   if (status === "loading") return <p className="text-[11.5px] text-[color:var(--hmr-muted)]">Analizzo i versanti lungo la traccia…</p>;
   if (status === "error" || !summary || !points) return <p className="text-[11.5px] text-[color:var(--hmr-muted)]">Analisi del terreno non disponibile (DEM non raggiungibile).</p>;
@@ -176,7 +199,7 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
     ? [
         ...sections.ascent.map((s) => ({ ...s, leg: "Salita" })),
         ...sections.descent.map((s) => ({ ...s, leg: "Discesa" })),
-      ].filter((s) => s.level !== "low" && s.kmEnd - s.kmStart >= 0.03)
+      ].filter((s) => s.level >= 3 && s.kmEnd - s.kmStart >= 0.03).sort((a, b) => b.level - a.level)
     : [];
   const steep = [
     ...steepSectionsOfPoints(points.ascent).map((s) => ({ ...s, leg: "Salita" })),
@@ -194,7 +217,7 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
     <li key={i} className="flex items-start gap-1.5">
       <span className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: RISK_COLORS[s.level] }} />
       <span>
-        {s.leg} km {s.kmStart.toFixed(2)}–{s.kmEnd.toFixed(2)} · terreno fino a {Math.round(s.maxSlope)}° · rischio {RISK_LABELS[s.level]}
+        {s.leg} km {s.kmStart.toFixed(2)}–{s.kmEnd.toFixed(2)} · terreno fino a {Math.round(s.maxSlope)}° · pericolo {s.level}/5 {RISK_LABELS[s.level]}
         {s.reasons.length ? <span className="text-[color:var(--hmr-muted)]"> · {s.reasons.join(", ")}</span> : null}
       </span>
     </li>
@@ -206,7 +229,7 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
         <p className="font-medium">Terreno valanghivo</p>
         {overall ? (
           <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-white" style={{ background: RISK_COLORS[overall] }}>
-            Rischio {RISK_LABELS[overall]}
+            Pericolo traccia {overall}/5 · {RISK_LABELS[overall]}
           </span>
         ) : null}
       </div>
@@ -238,9 +261,20 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
       </div>
 
       <ul className="space-y-0.5 text-[11px]">
-        <li title="Tratti in piano o poco ripidi sotto un pendio ≥ 30° da cui una valanga può arrivare (angolo ≥ 22°)">
+        <li title={summary.modelled ? "Tratti raggiunti dallo scorrimento simulato da una zona di distacco più ripida a monte" : "Tratti in piano o poco ripidi sotto un pendio ≥ 30° da cui una valanga può arrivare (angolo ≥ 22°)"}>
           Sotto pendii ripidi a monte: <b>{summary.exposed_above_km.toFixed(2)} km</b>
+          {summary.max_pressure_kpa >= 3 ? <> · pressione d&apos;impatto stimata <b>{summary.max_pressure_kpa >= 30 ? "oltre 30 kPa" : "3–30 kPa"}</b></> : null}
         </li>
+        {summary.modelled && summary.max_runout_m > 0 ? (
+          <li title="Se il pendio si stacca sotto gli sci: corsa simulata più lunga da un punto della traccia">
+            Corsa a valle più lunga: <b>{Math.round(summary.max_runout_m / 10) * 10} m</b> ({Math.round(summary.max_runout_drop_m / 10) * 10} m di dislivello)
+          </li>
+        ) : null}
+        {summary.modelled ? (
+          <li title="Pendii ripidi con canale, salto di roccia o arresto brusco sul percorso di una valanga staccata dalla traccia">
+            Con trappole a valle: <b>{summary.trap_km.toFixed(2)} km</b>
+          </li>
+        ) : null}
         <li title="Canali e conche: la neve si accumula e il seppellimento è più profondo">
           In canali o conche: <b>{summary.gully_km.toFixed(2)} km</b>
         </li>
@@ -324,12 +358,85 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
             ±10 m dalla linea, per tenere conto dell&apos;imprecisione del disegno. Dove il DEM è a 10 m (gran parte dell&apos;Italia) il
             dettaglio reale è inferiore alla griglia mostrata. Fonte: © Mapterhorn.
           </p>
+          {model ? (
+            <div className="space-y-1 text-[11.5px] leading-snug text-[color:var(--hmr-muted)]">
+              <h3 className="text-[13px] font-semibold text-[color:var(--hmr-text)]">Modello valanghivo del terreno</h3>
+              <p>
+                <b>Zone di distacco</b>: celle con pendenza fra circa 28° e 60° e terreno non troppo accidentato, raggruppate per
+                esposizione (approccio di Veitinger et al. 2016 e Bühler et al. 2018, parametri non calibrati sulla zona).
+              </p>
+              <p>
+                <b>Scorrimento</b>: da ogni zona la massa è instradata a valle con il metodo Flow-Py (D&apos;Amboise et al. 2022):
+                si divide fra le celle più basse, tende a proseguire dritta e si ferma dove l&apos;angolo di percorrenza dal distacco
+                scende a 25°. La linea d&apos;energia dà velocità e pressione d&apos;impatto (ρ·v², neve a 300 kg/m³): sono limiti superiori, per
+                questo la pressione è data per classi (pochi kPa bastano a travolgere una persona, 30 kPa distruggono un edificio in muratura).
+              </p>
+              <p>
+                <b>A valle</b>: da ogni punto ripido della traccia si simula un distacco e si segue il percorso principale: lunghezza,
+                dislivello, velocità (modello Perla-Cheng-McClung) e trappole del terreno (canale, salto di roccia, arresto brusco).
+              </p>
+              <p>
+                <b>Bollettino</b>: un pendio a monte pesa con grado 3 o più; con grado 2 solo se il distacco è entro 60 m dalla
+                traccia; con grado 1 conta il punto in cui si è (regola dell&apos;area da valutare dei metodi di riduzione).
+              </p>
+              <p>
+                <b>Pericolo della traccia</b>: 5 livelli dal punteggio potenziale del grado ÷ fattori di riduzione (pendenza,
+                esposizione e quota del bollettino, dimensione del pendio, trappole). Scelte prudenti: vicino al confine fra due
+                esposizioni vale la peggiore; il livello 1 richiede metà del rischio residuo ammesso dal metodo.
+              </p>
+              <p>
+                <b>Vento</b>: oltre al problema &quot;neve ventata&quot; del bollettino, con vento previsto oggi a 3000 m sopra
+                25 km/h i pendii ripidi sottovento salgono di mezzo livello, di uno intero sopra 50 km/h. Non vede il vento dei
+                giorni scorsi né gli effetti locali di creste e canali.
+              </p>
+              <p>
+                Limiti: nessun dato su manto nevoso, vento e bosco (in bosco fitto i distacchi sono sovrastimati); solo valanga
+                densa, senza componente polverosa; griglia di {Math.round(model.cellM)} m, quindi canalini stretti e piccoli salti
+                possono sfuggire.
+              </p>
+            </div>
+          ) : null}
         </div>
       </InfoButton>
 
+      {model?.image ? (
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={modelOn} onChange={(e) => setModelOn(e.target.checked)} />
+          Mostra distacchi e scorrimento sulla mappa
+        </label>
+      ) : null}
+      {modelOn && model?.image ? (
+        <ul className="flex flex-wrap gap-x-3 text-[10.5px] text-[color:var(--hmr-muted)]">
+          <li className="flex items-center gap-1">
+            <span className="inline-block h-2 w-2 rounded-sm" style={{ border: "1.5px solid #fff", outline: "1px solid #0f172a" }} />
+            zona di distacco (contorno)
+          </li>
+          {[
+            ["#0ea5e9", "scorrimento"],
+            ["#1e40af", "scorrimento oltre 30 kPa"],
+          ].map(([c, l]) => (
+            <li key={l} className="flex items-center gap-1">
+              <span className="inline-block h-2 w-2 rounded-sm" style={{ background: c }} />
+              {l}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       {bulletin ? (
         <>
-          <p className="text-[11px] text-[color:var(--hmr-muted)]">Bollettino: {bulletin.label}</p>
+          <p className="text-[11px] text-[color:var(--hmr-muted)]">
+            Bollettino: {bulletin.label}
+            {wind ? ` · vento da ${ASPECT_IT[ASPECT_ORDER[Math.round(wind.fromDeg / 45) % 8]]} fino a ${Math.round(wind.kmh / 5) * 5} km/h a 3000 m: pendii sottovento caricati` : " · vento in quota debole o non disponibile"}
+          </p>
+          <ul className="flex flex-wrap gap-x-2.5 text-[10.5px] text-[color:var(--hmr-muted)]" aria-label="Livelli di pericolo della traccia">
+            {([1, 2, 3, 4, 5] as RiskLevel[]).map((l) => (
+              <li key={l} className="flex items-center gap-1">
+                <span className="inline-block h-2 w-2 rounded-full" style={{ background: RISK_COLORS[l] }} />
+                {l} {RISK_LABELS[l]}
+              </li>
+            ))}
+          </ul>
           {flagged.length ? (
             <ul className="space-y-0.5">
               {flaggedShown.map(riskItem)}
@@ -338,11 +445,11 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
               ) : null}
             </ul>
           ) : (
-            <p className="text-[11px]">Nessun tratto oltre la soglia con il bollettino di oggi.</p>
+            <p className="text-[11px]">Nessun tratto da livello 3 in su con il bollettino di oggi.</p>
           )}
           <label className="flex items-center gap-1.5">
             <input type="checkbox" checked={colorOn} onChange={(e) => setColorOn(e.target.checked)} />
-            Colora la traccia per rischio
+            Colora la traccia per pericolo (5 livelli)
           </label>
         </>
       ) : (
@@ -350,8 +457,8 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
       )}
       <p className="text-[10px] leading-snug text-[color:var(--hmr-faint)]">
         Calcolo indicativo (pendenza del terreno dal DEM, metodo di riduzione semplificato sul bollettino del punto di partenza;
-        considera anche dimensione e forma del pendio e i pendii a monte entro 500 m). Non sostituisce la valutazione sul posto né la
-        formazione.
+        {model ? ` zone di distacco e scorrimento simulati su griglia di ${Math.round(model.cellM)} m, ${model.zones} zone nell'area` : " pendii a monte entro 500 m"}).
+        Il modello conosce il terreno, non il manto nevoso né il bosco. Non sostituisce la valutazione sul posto né la formazione.
       </p>
     </section>
   );

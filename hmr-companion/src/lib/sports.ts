@@ -44,6 +44,7 @@ export type MapOverlayId =
   | "avalanche"
   | "opensnow"
   | "aspect"
+  | "cliffs"
   | "waymarked_cycling"
   | "waymarked_mtb"
   | "waymarked_hiking"

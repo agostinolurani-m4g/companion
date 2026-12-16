@@ -10,7 +10,11 @@ import {
   dangerAt,
   overallRisk,
   parseBandElevation,
+  riskLevel,
+  riskScore,
   riskSections,
+  windFromHourly,
+  windLoadFactor,
   slopeAspectAt,
   summarizeTerrain,
   type BulletinInput,
@@ -65,12 +69,12 @@ describe("analisi traccia e rischio", () => {
 
   it("grado 3 su esposizione critica: rischio alto", () => {
     const s = riskSections(bulletin(3, ["N"]), pts);
-    expect(overallRisk(s)).toBe("high");
+    expect(overallRisk(s)).toBe(4);
   });
 
   it("grado 2 con esposizione fuori dal problema: rischio basso", () => {
-    // 2^2 / (2 pendenza 35–40 × 2 esposizione) = 1 → basso
-    expect(overallRisk(riskSections(bulletin(2, ["S"]), pts))).toBe("low");
+    // 2^2 / (2 pendenza 35–40 × 2 esposizione) = 1 → moderato (secondo livello su cinque)
+    expect(overallRisk(riskSections(bulletin(2, ["S"]), pts))).toBe(2);
   });
 
   it("grado per quota", () => {
@@ -123,7 +127,7 @@ describe("contesto del pendio (stile Skitourenguru)", () => {
       problems: [],
     };
     expect(pts.every((p) => (p.slope ?? 0) < 30)).toBe(true);
-    expect(overallRisk(riskSections(b, pts))).toBe("high");
+    expect(overallRisk(riskSections(b, pts))).toBeGreaterThanOrEqual(4);
     expect(summarizeTerrain(pts).exposed_above_km).toBeGreaterThan(0.2);
     expect(riskSections(b, pts)[0].reasons[0]).toMatch(/a monte/);
   });
@@ -153,5 +157,37 @@ describe("contesto del pendio (stile Skitourenguru)", () => {
     expect(big).toBeGreaterThan(200_000);
     expect(sizeReduction(area)).toBe(1.5);
     expect(sizeReduction(big)).toBe(1);
+  });
+});
+
+describe("pericolo traccia: 5 livelli, prudenza e vento", () => {
+  const b = (level: number, problems: BulletinInput["problems"] = []): BulletinInput => ({ maxDanger: level, ratings: [], problems });
+  it("cinque livelli dal punteggio", () => {
+    expect([0.4, 1, 2, 4, 8].map(riskLevel)).toEqual([1, 2, 3, 4, 5]);
+  });
+  it("vicino al confine fra due esposizioni vale la peggiore", () => {
+    const prob = [{ aspects: ["N" as const], lower: null, upper: null }];
+    // 30° da nord: settore NE, ma a meno di 15° dal confine con N → conta come zona critica.
+    const near = riskScore(b(3, prob), { slope: 36, aspect: "NE", aspectDeg: 30, ele: 2300 })!;
+    const far = riskScore(b(3, prob), { slope: 36, aspect: "NE", aspectDeg: 45, ele: 2300 })!;
+    expect(near).toBe(2 * far);
+  });
+  it("i pendii sottovento salgono, quelli sopravento no", () => {
+    const wind = { fromDeg: 270, kmh: 60 }; // da ovest: caricati i versanti est
+    expect(windLoadFactor(90, "E", wind)).toBe(2);
+    expect(windLoadFactor(270, "W", wind)).toBe(1);
+    expect(windLoadFactor(90, "E", { fromDeg: 270, kmh: 30 })).toBe(1.5);
+    expect(windLoadFactor(90, "E", { fromDeg: 270, kmh: 15 })).toBe(1);
+    const p = { slope: 36, aspect: "E" as const, aspectDeg: 90, ele: 2300 };
+    expect(riskScore(b(2), p, { wind })!).toBe(2 * riskScore(b(2), p)!);
+    // In piano senza pendii a monte il vento non cambia nulla.
+    const flat = { slope: 12, aspect: "E" as const, aspectDeg: 90, ele: 2300 };
+    expect(riskScore(b(2), flat, { wind })).toBe(riskScore(b(2), flat));
+  });
+  it("vento rappresentativo dalle ore con trasporto", () => {
+    expect(windFromHourly([{ kmh: 10, dir: 0 }, { kmh: 20, dir: 90 }])).toBeNull();
+    const w = windFromHourly([{ kmh: 40, dir: 260 }, { kmh: 60, dir: 280 }, { kmh: 5, dir: 90 }])!;
+    expect(w.kmh).toBe(60);
+    expect(Math.abs(w.fromDeg - 272)).toBeLessThan(3);
   });
 });

@@ -126,7 +126,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: clamped.error }, { status: 400 });
     }
     const [s, w, n, e] = clamped.bbox;
-    const cacheKey = `v2poi:bbox:${Math.round(s * 1e4)}_${Math.round(w * 1e4)}_${Math.round(n * 1e4)}_${Math.round(e * 1e4)}_${catKey}`;
+    const cacheKey = `v2poi2:bbox:${Math.round(s * 1e4)}_${Math.round(w * 1e4)}_${Math.round(n * 1e4)}_${Math.round(e * 1e4)}_${catKey}`;
 
     let nodes;
     let fromCache = false;
@@ -176,7 +176,7 @@ export async function POST(req: Request) {
   const radiusM =
     typeof body.radiusM === "number" && Number.isFinite(body.radiusM) ? body.radiusM : 2500;
   const rEff = clampPoiHarvestRadiusM(radiusM);
-  const cacheKey = `v2poi:${Math.round(lat * 1e4)}_${Math.round(lng * 1e4)}_${rEff}_${catKey}`;
+  const cacheKey = `v2poi2:${Math.round(lat * 1e4)}_${Math.round(lng * 1e4)}_${rEff}_${catKey}`;
 
   let nodes;
   let fromCache = false;

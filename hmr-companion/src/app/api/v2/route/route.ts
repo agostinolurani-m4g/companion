@@ -18,6 +18,7 @@ import {
   type OrsLegCache,
   type RoutePreference,
 } from "@/lib/openrouteservice-route";
+import { fetchBrouterRouteLine } from "@/lib/brouter-route";
 import type { RouteTech } from "@/lib/ors-route-tech";
 import { USER_ROUTE_ACTIVITIES } from "@/lib/sports";
 
@@ -41,10 +42,11 @@ function routeCacheKey(
   preference: RoutePreference,
   preferCycleways: boolean,
   allowFerries: boolean,
+  loadedBike: boolean,
 ): string {
   const rounded = coordinates.map(([lng, lat]) => `${Math.round(lng * 1e5)}_${Math.round(lat * 1e5)}`).join(";");
   // v9: scarta i percorsi OSRM (auto) finiti in cache quando la chiave ORS mancava.
-  return `v2route:v9:${activity}:${preference}${preferCycleways ? ":cw3" : ""}${allowFerries ? ":ferry" : ""}:${rounded}`;
+  return `v2route:v9:${activity}:${preference}${preferCycleways ? ":cw3" : ""}${allowFerries ? ":ferry" : ""}${loadedBike ? ":brouter" : ""}:${rounded}`;
 }
 
 /** Popolarità (heatmap) calcolata a ogni richiesta: la heatmap cambia, la cache del routing no. */
@@ -85,6 +87,7 @@ export async function POST(req: Request) {
       preference?: string;
       preferCycleways?: boolean;
       allowFerries?: boolean;
+      loadedBike?: boolean;
       alternatives?: boolean;
     };
     const coordinates = body.coordinates;
@@ -100,7 +103,9 @@ export async function POST(req: Request) {
     // Solo bici da strada: confronta strada e ciclabili asfaltate tratto per tratto.
     const preferCycleways = body.preferCycleways === true && activity === "road";
     const allowFerries = body.allowFerries === true;
-    const cacheKey = routeCacheKey(coordinates, activity, preference, preferCycleways, allowFerries);
+    const isOffroadBike = activity === "bikepacking" || activity === "gravel" || activity === "mtb";
+    const loadedBike = isOffroadBike && (body.loadedBike === true || (body.loadedBike !== false && activity === "bikepacking"));
+    const cacheKey = routeCacheKey(coordinates, activity, preference, preferCycleways, allowFerries, loadedBike);
     const cached = geoCacheGet(cacheKey) as {
       feature: GeoJSON.Feature<GeoJSON.LineString>;
       length_km: number;
@@ -127,7 +132,17 @@ export async function POST(req: Request) {
     let spurs: { waypoint: number; km: number }[] = [];
     let straight: [number, number][][] = [];
 
-    if (orsKey && activityPrefersOrs(activity)) {
+    if (loadedBike) {
+      const br = await fetchBrouterRouteLine(coordinates, activity, true);
+      if (br) {
+        feature = br.feature;
+        profile = br.profile as unknown as typeof profile;
+        engine = "brouter";
+        tech = br.tech;
+      }
+    }
+
+    if (!feature && orsKey && activityPrefersOrs(activity)) {
       const ors = await fetchOrsRouteLine(coordinates, activity, orsKey, preference, ORS_LEG_CACHE, { preferCycleways, allowFerries });
       if (ors) {
         feature = ors.feature;

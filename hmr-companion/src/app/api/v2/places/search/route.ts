@@ -22,14 +22,20 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "kind non valido" }, { status: 400 });
   }
 
-  const cacheKey = `v2place:${kind}:${q.toLowerCase()}`;
+  // Zona inquadrata (arrotondata a 1°: la cache resta utile) per preferire i risultati vicini.
+  const lat = Number(url.searchParams.get("lat"));
+  const lng = Number(url.searchParams.get("lng"));
+  const hasNear = url.searchParams.has("lat") && url.searchParams.has("lng") && Number.isFinite(lat) && Number.isFinite(lng);
+  const near = hasNear ? { lat: Math.round(lat), lng: Math.round(lng) } : undefined;
+
+  const cacheKey = `v2place:${kind}:${near ? `${near.lat},${near.lng}` : "-"}:${q.toLowerCase()}`;
   const cached = geoCacheGet(cacheKey) as { results: Awaited<ReturnType<typeof geocodeNominatim>> } | null;
   if (cached?.results) {
     return NextResponse.json({ results: cached.results, fromCache: true });
   }
 
   try {
-    const results = await geocodeNominatim(q, { kind, limit: 8 });
+    const results = await geocodeNominatim(q, { kind, limit: 8, near });
     geoCacheSet(cacheKey, { results });
     return NextResponse.json({ results, fromCache: false });
   } catch (e) {

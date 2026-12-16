@@ -8,6 +8,8 @@ import { sunTimes } from "@/lib/sun";
 import { googleMapsPointUrl } from "@/lib/gmaps-url";
 import { formatDMS, formatDecimal, formatLV95, formatUTM } from "@/lib/coords-format";
 import { useMapHash } from "./useMapHash";
+import { AvalancheDetail } from "@/components/v2/V2ConditionsPanel";
+import type { AvalanchePointPayload } from "@/lib/avalanche-bulletin";
 
 export type PointAction = "start" | "via" | "end";
 
@@ -18,6 +20,8 @@ export type WhatsHereProps = {
   portalTarget: HTMLElement | null;
   /** Azioni di pianificazione (solo dove la mappa è un planner). */
   onPointAction?: (action: PointAction, p: { lng: number; lat: number }) => void;
+  /** Sport invernale: il bollettino valanghe si mostra anche quando manca (fuori stagione, zona non coperta). */
+  winter?: boolean;
 };
 
 type Pt = { lng: number; lat: number };
@@ -27,6 +31,8 @@ type Named = { name: string; kind: string } | null;
 const LONG_PRESS_MS = 500;
 const MOVE_TOLERANCE_PX = 10;
 const ASPECTS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+/** Sigle internazionali attese dal bollettino (O = W). */
+const aspectIntl = (a: string) => a.replace("O", "W");
 
 const KIND_BY_LAYER: Record<string, string> = {
   mountain_peak: "Vetta",
@@ -135,11 +141,12 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export default function WhatsHere({ mapRef, ready, portalTarget, onPointAction }: WhatsHereProps) {
+export default function WhatsHere({ mapRef, ready, portalTarget, onPointAction, winter = false }: WhatsHereProps) {
   const [pin, setPin] = useState<Pt | null>(null);
   const [name, setName] = useState<Named>(null);
   const [terrain, setTerrain] = useState<Terrain | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [aval, setAval] = useState<AvalanchePointPayload | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const openedAtRef = useRef(0);
   const pinRef = useRef<Pt | null>(null);
@@ -273,6 +280,28 @@ export default function WhatsHere({ mapRef, ready, portalTarget, onPointAction }
     };
   }, [pin, mapRef, setPinInHash]);
 
+  /* Bollettino valanghe del punto: parte appena noti quota ed esposizione, così le confronta con quelle critiche. */
+  useEffect(() => {
+    setAval(null);
+    if (!pin || !terrain) return;
+    const params = new URLSearchParams({ lat: pin.lat.toFixed(5), lng: pin.lng.toFixed(5) });
+    if (terrain.aspect) params.set("orientations", aspectIntl(terrain.aspect));
+    if (terrain.ele != null) {
+      params.set("min_ele", String(Math.round(terrain.ele)));
+      params.set("max_ele", String(Math.round(terrain.ele)));
+    }
+    const ctrl = new AbortController();
+    fetch(`/api/v2/ski/avalanche?${params.toString()}`, { signal: ctrl.signal })
+      .then((r) => (r.ok ? (r.json() as Promise<{ point?: AvalanchePointPayload }>) : null))
+      .then((d) => {
+        if (!ctrl.signal.aborted) setAval(d?.point ?? null);
+      })
+      .catch(() => {
+        /* bollettino non raggiungibile: la scheda resta utile senza */
+      });
+    return () => ctrl.abort();
+  }, [pin, terrain]);
+
   useEffect(
     () => () => {
       markerRef.current?.remove();
@@ -352,6 +381,12 @@ export default function WhatsHere({ mapRef, ready, portalTarget, onPointAction }
           <span>Alba / tramonto</span>
         </div>
       </div>
+
+      {aval && (aval.status === "ok" || winter) ? (
+        <div className="mt-2.5 text-[12.5px]">
+          <AvalancheDetail data={aval} subject="punto" />
+        </div>
+      ) : null}
 
       <div className="v2-wh-rows">
         {row("dec", "Decimali", dec)}
