@@ -26,6 +26,8 @@ import {
 } from "@/lib/ski-safety";
 import { sunTimes } from "@/lib/sun";
 import { InfoSheet } from "@/components/v2/ui/InfoSheet";
+import V2RouteVisibility, { computeRouteVisibility } from "@/components/v2/V2RouteVisibility";
+import type { ProfileCloudBand } from "@/lib/visibility";
 import type { AvalancheIncidentDto } from "@/lib/avalanche-incidents/types";
 import type { FieldReportDto } from "@/lib/field-reports";
 import type { SnowStationDto } from "@/lib/snow-stations/types";
@@ -48,6 +50,8 @@ type Props = {
   onHighlightRange?: (range: { lo: number; hi: number } | null) => void;
   /** Centra la mappa su un punto. */
   onFocusPoint?: (lng: number, lat: number) => void;
+  /** Strati di nube all'ora di passaggio, per il profilo altimetrico (null = nessun dato). */
+  onCloudBands?: (bands: ProfileCloudBand[] | null) => void;
 };
 
 const VERDICT_STYLE: Record<SafetyVerdict, { bg: string; glyph: string }> = {
@@ -89,6 +93,7 @@ export default function V2SkiSafetyCheck({
   elevLossM,
   onHighlightRange,
   onFocusPoint,
+  onCloudBands,
 }: Props) {
   const today = useMemo(() => romeDate(Date.now()), []);
   const [dateLocal, setDateLocal] = useState<string>(dateProp || today);
@@ -190,6 +195,23 @@ export default function V2SkiSafetyCheck({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weatherKey]);
 
+  /* --- visibilità all'ora di passaggio ------------------------------- */
+  const visibility = useMemo(
+    () =>
+      computeRouteVisibility({
+        terrain: terrainStatus === "ready" ? terrain : null,
+        ascentLenKm,
+        forecast: forecast.key === weatherKey ? forecast.value : null,
+        date,
+        startTime,
+      }),
+    [terrain, terrainStatus, ascentLenKm, forecast, weatherKey, date, startTime],
+  );
+  useEffect(() => {
+    onCloudBands?.(visibility?.route.bands ?? null);
+  }, [visibility, onCloudBands]);
+  useEffect(() => () => onCloudBands?.(null), [onCloudBands]);
+
   /* --- ingressi puri ------------------------------------------------- */
   const result = useMemo(() => {
     if (!hasTrack) return null;
@@ -263,7 +285,8 @@ export default function V2SkiSafetyCheck({
         if (w.wind_max_kmh != null) wind = Math.max(wind ?? 0, w.wind_max_kmh);
         if (w.freezing_level_max_m != null) fl = Math.max(fl ?? -Infinity, w.freezing_level_max_m);
       }
-      if (snow != null || gust != null || fl != null) weather = { snowfallCm: snow, gustMaxKmh: gust, windMaxKmh: wind, freezingLevelMaxM: fl };
+      if (snow != null || gust != null || fl != null || visibility)
+        weather = { snowfallCm: snow, gustMaxKmh: gust, windMaxKmh: wind, freezingLevelMaxM: fl, visibility: visibility?.summary ?? null };
     }
 
     // tempi
@@ -286,7 +309,7 @@ export default function V2SkiSafetyCheck({
       weather,
       timing,
     });
-  }, [hasTrack, point, reports, incidents, stations, forecast, trackKey, weatherKey, date, all, terrain, terrainStatus, lengthKm, elevGainM, elevLossM, startTime]);
+  }, [hasTrack, point, reports, incidents, stations, forecast, trackKey, weatherKey, date, all, terrain, terrainStatus, lengthKm, elevGainM, elevLossM, startTime, visibility]);
 
   const loading = hasTrack && (terrainStatus === "loading" || point.key !== trackKey);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -435,6 +458,19 @@ export default function V2SkiSafetyCheck({
           <div className="mt-1">{stretchList(stretches.slice(0, 3), false)}</div>
           {stretches.length > 3 ? <p className="mt-1 text-[11.5px] text-[color:var(--hmr-faint)]">Altri {stretches.length - 3} tratti nei dettagli.</p> : null}
         </div>
+      ) : null}
+
+      {visibility && forecast.value ? (
+        <V2RouteVisibility
+          result={visibility}
+          forecast={forecast.value}
+          date={date}
+          onPickStretch={(st) => {
+            setSelected(null);
+            onHighlightRange?.(st ? { lo: st.fromKm, hi: st.toKm } : null);
+            if (st) onFocusPoint?.(st.mid.lng, st.mid.lat);
+          }}
+        />
       ) : null}
 
       <button

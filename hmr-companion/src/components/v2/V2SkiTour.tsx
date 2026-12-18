@@ -8,6 +8,8 @@ import V2SkiTerrainPanel from "@/components/v2/V2SkiTerrainPanel";
 import type { ModelImage } from "@/lib/avalanche-sim/exposure";
 import { analyzeTerrainInWorker } from "@/lib/avalanche-sim/terrain-client";
 import V2SkiSafetyCheck from "@/components/v2/V2SkiSafetyCheck";
+import type { ProfileCloudBand } from "@/lib/visibility";
+import type { MapOverlayId } from "@/lib/sports";
 import type { TerrainInput } from "@/lib/ski-safety";
 import V2OutingList, { outingHref } from "@/components/v2/V2OutingList";
 import V2OutingPlanPanel from "@/components/v2/V2OutingPlanPanel";
@@ -131,6 +133,9 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
   const [slopeVisible, setSlopeVisible] = useState(true);
   const [aspectVisible, setAspectVisible] = useState(false);
   const [cliffsVisible, setCliffsVisible] = useState(false);
+  /** Altri livelli accesi dal pannello Livelli della mappa (radar, piste, sentieri…). */
+  const [panelOverlays, setPanelOverlays] = useState<Partial<Record<MapOverlayId, boolean>>>({});
+  const [cloudBands, setCloudBands] = useState<ProfileCloudBand[] | null>(null);
   const [avalancheVisible, setAvalancheVisible] = useState(true);
   const [criticalAvalancheVisible, setCriticalAvalancheVisible] = useState(false);
   const [runoutLayerVisible, setRunoutLayerVisible] = useState(false);
@@ -1102,6 +1107,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
             elevLossM={elevLossM}
             onHighlightRange={setHlRange}
             onFocusPoint={(lng, lat) => setFlyTo({ lng, lat, zoom: 15, key: Date.now() })}
+            onCloudBands={setCloudBands}
           />
 
           <V2SkiTerrainPanel ascentCoords={ascentCoords} descentCoords={descentCoords} onRiskSegments={setRiskSegments} onTerrain={handleTerrain} onModelImage={setHazardImage} />
@@ -1210,7 +1216,12 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
               placeSearch
               slopeVisible={slopeVisible}
               slopeOpacity={SKI_SLOPE_DEFAULT_OPACITY}
-              sportOverlays={{ aspect: aspectVisible, cliffs: cliffsVisible }}
+              sportOverlays={{ ...panelOverlays, aspect: aspectVisible, cliffs: cliffsVisible }}
+              onSportOverlaysChange={(next) => {
+                setAspectVisible(!!next.aspect);
+                setCliffsVisible(!!next.cliffs);
+                setPanelOverlays(next);
+              }}
               avalancheGeoJson={avalancheGeoJson}
               avalancheVisible={avalancheVisible}
               avalancheOpacity={SKI_AVALANCHE_DEFAULT_OPACITY}
@@ -1312,6 +1323,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                 pinAKm={hlRange?.lo ?? null}
                 pinBKm={hlRange?.hi ?? null}
                 surfaceBands={undefined}
+                cloudBands={cloudBands ?? undefined}
               />
             </div>
           ) : null}

@@ -49,7 +49,7 @@ import { useV2Theme } from "@/components/v2/ui/theme";
 import { attachMapImages } from "./mapImages";
 import V2PlaceSearch, { type PlaceSearchResult } from "@/components/v2/V2PlaceSearch";
 import { zoomForPlace } from "@/lib/place-search";
-import { rainViewerTilePath, rainViewerTilesUrl } from "@/lib/map/rainviewer";
+import { RadarControl, useRadarLayer } from "./radarLayer";
 import { useSnowCover } from "./realism/useSnowCover";
 import { useObservationsLayer } from "./observationsLayer"; // [observations]
 import { ObservationDetail } from "@/components/v2/V2StationHistory"; // [observations]
@@ -788,31 +788,16 @@ export default function MapCore({
     applyTerrain3d(map, view3d, true, baseDark);
   }, [view3d, mapReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* ── Sovrapposizioni raster + radar ── */
+  /* ── Sovrapposizioni raster ── */
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !layersReadyRef.current) return;
     setSportOverlayVisibility(map, sportOverlays);
-    let cancelled = false;
-    void (async () => {
-      const layerId = "overlay-rainviewer-layer";
-      if (!sportOverlays.rainviewer) {
-        if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "none");
-        return;
-      }
-      const path = await rainViewerTilePath();
-      if (!path || cancelled || !map.isStyleLoaded()) return;
-      const sourceId = "overlay-rainviewer";
-      if (!map.getSource(sourceId)) {
-        map.addSource(sourceId, { type: "raster", tiles: [rainViewerTilesUrl(path)], tileSize: 256, attribution: "© RainViewer" });
-        map.addLayer({ id: layerId, type: "raster", source: sourceId, paint: { "raster-opacity": 0.6 } }, "v2-poi-radius");
-      }
-      map.setLayoutProperty(layerId, "visibility", "visible");
-    })();
-    return () => {
-      cancelled = true;
-    };
   }, [mapReady, sportOverlays, styleEpoch]);
+
+  /* ── Radar animato ── */
+  const radarVisible = !!sportOverlays.rainviewer;
+  const radar = useRadarLayer(mapRef, mapReady, styleEpoch, radarVisible);
 
   /* ── Mappe offline: area visibile e vai all'area ── */
   const getViewBbox = useCallback(() => {
@@ -926,6 +911,7 @@ export default function MapCore({
       <div ref={containerRef} className="h-full w-full min-h-0" />
       {busy || tilesLoading ? <div className="v2-progress" aria-hidden /> : null}
       <DataOverlayLegend overlays={sportOverlays} />
+      {radarVisible ? <RadarControl radar={radar} /> : null}
       {criticalAvalancheVisible && criticalAvalancheRules ? (
         <div className="ui-glass pointer-events-none absolute bottom-20 left-2.5 z-20 max-w-[260px] space-y-1 rounded-lg px-2.5 py-2 text-[10.5px]">
           <p className="font-semibold">Zone critiche oggi (EAWS × DEM)</p>
