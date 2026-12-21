@@ -463,17 +463,17 @@ function PanoramaAR({ pano, sun, onClose }: { pano: Panorama; sun: SunPathPoint[
             ? `${Math.round(heading)}° · inclinazione ${Math.round(orient.pitch)}°`
             : "Punta il telefono verso le montagne…"}
         </span>
-        <button type="button" className="rounded-full bg-white/20 px-3 py-1 text-sm" onClick={onClose}>
+        <button type="button" className="min-h-[44px] rounded-full bg-white/20 px-5 text-sm font-semibold" onClick={onClose}>
           Chiudi
         </button>
       </div>
-      <div className="absolute inset-x-0 bottom-0 space-y-1.5 bg-gradient-to-t from-black/75 to-transparent p-3 pb-[max(12px,env(safe-area-inset-bottom))] text-[12px]">
+      <div className="absolute inset-x-0 bottom-0 space-y-1.5 bg-gradient-to-t from-black/75 to-transparent p-3 pb-[max(12px,env(safe-area-inset-bottom))] text-[13px]">
         {err ? <p className="text-red-300">{err}</p> : null}
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-[44px] items-center gap-2">
           Campo visivo {fov}°
           <input type="range" min={30} max={90} value={fov} onChange={(e) => saveFov(Number(e.target.value))} className="flex-1" />
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-[44px] items-center gap-2">
           Correggi bussola {offsetDeg > 0 ? "+" : ""}
           {offsetDeg}°
           <input type="range" min={-30} max={30} value={offsetDeg} onChange={(e) => setOffsetDeg(Number(e.target.value))} className="flex-1" />
@@ -629,23 +629,23 @@ export default function V2Panorama({ initial }: { initial: { lng: number; lat: n
           pickMapLabels
         />
         <div className="pointer-events-none absolute left-3 right-16 top-3 flex flex-col items-start gap-2">
-          <div className="ui-glass pointer-events-auto rounded-xl px-3 py-2 text-[12.5px]">
+          <div className="ui-glass pointer-events-auto rounded-xl px-3 py-2 text-[13px]">
             <div className="flex items-center gap-1.5 font-semibold">
               <Icon name="panorama" size={16} /> Panorama vette
             </div>
-            <div className="text-[11.5px] text-[color:var(--hmr-muted)]">
+            <div className="text-xs text-[color:var(--hmr-muted)]">
               Tocca un punto o una vetta sulla mappa: calcolo cosa si vede da lì, fino a {MAX_KM} km.
             </div>
           </div>
           <div className="pointer-events-auto flex gap-1.5">
-            <button type="button" className="ui-btn ui-btn-sm" onClick={locate}>
+            <button type="button" className="ui-btn" onClick={locate}>
               <Icon name="locate" size={14} /> Qui
             </button>
-            <button type="button" className="ui-btn ui-btn-sm" aria-pressed={compassOn} onClick={toggleCompass}>
+            <button type="button" className="ui-btn" aria-pressed={compassOn} onClick={toggleCompass}>
               <Icon name="compass" size={14} /> <HeadingLabel bus={bus} />
             </button>
             {pano && status === "ready" ? (
-              <button type="button" className="ui-btn ui-btn-sm" onClick={() => setArOpen(true)} title="Nomi delle vette sulla fotocamera">
+              <button type="button" className="ui-btn" onClick={() => setArOpen(true)} title="Nomi delle vette sulla fotocamera">
                 <Icon name="panorama" size={14} /> AR
               </button>
             ) : null}
@@ -657,7 +657,7 @@ export default function V2Panorama({ initial }: { initial: { lng: number; lat: n
         {status === "ready" && pano ? (
           <>
             <PanoramaView pano={pano} selected={selected} onSelect={setSelected} bus={bus} sun={sun} sunNow={sunNow} />
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[color:var(--hmr-border)] px-3 py-1.5 text-[11.5px]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[color:var(--hmr-border)] px-3 py-1.5 text-xs">
               <span className="inline-flex items-center gap-1 font-medium">
                 <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400" /> Sole
               </span>
@@ -665,7 +665,7 @@ export default function V2Panorama({ initial }: { initial: { lng: number; lat: n
                 type="date"
                 value={sunDay}
                 onChange={(e) => e.target.value && setSunDay(e.target.value)}
-                className="rounded border border-[color:var(--hmr-border)] bg-transparent px-1 py-0.5 text-[11.5px]"
+                className="rounded border border-[color:var(--hmr-border)] bg-transparent px-2 py-1 text-base"
                 aria-label="Giorno per il percorso del sole"
               />
               {sunTimes?.sunrise != null ? (
@@ -676,7 +676,7 @@ export default function V2Panorama({ initial }: { initial: { lng: number; lat: n
                 <span>In questo giorno il sole non supera le creste</span>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[11.5px] text-[color:var(--hmr-muted)]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs text-[color:var(--hmr-muted)]">
               <span>
                 Da {pano.observer.ele} m · {peaksLoading ? "carico i nomi delle vette…" : `${pano.peaks.length} vette visibili`}
               </span>
@@ -692,7 +692,7 @@ export default function V2Panorama({ initial }: { initial: { lng: number; lat: n
             </div>
           </>
         ) : (
-          <div className="grid h-24 place-items-center px-4 text-center text-[12.5px] text-[color:var(--hmr-muted)]">
+          <div className="grid h-24 place-items-center px-4 text-center text-[13px] text-[color:var(--hmr-muted)]">
             {status === "loading"
               ? "Scarico il terreno e calcolo l'orizzonte…"
               : status === "error"
@@ -700,7 +700,7 @@ export default function V2Panorama({ initial }: { initial: { lng: number; lat: n
                 : "Scegli un punto di osservazione sulla mappa."}
           </div>
         )}
-        {msg && status !== "error" ? <p className="px-3 pb-2 text-[11.5px] text-[color:var(--hmr-danger)]">{msg}</p> : null}
+        {msg && status !== "error" ? <p className="px-3 pb-2 text-[13px] text-[color:var(--hmr-danger)]">{msg}</p> : null}
       </div>
       {arOpen && pano ? <PanoramaAR pano={pano} sun={sun} onClose={() => setArOpen(false)} /> : null}
     </div>

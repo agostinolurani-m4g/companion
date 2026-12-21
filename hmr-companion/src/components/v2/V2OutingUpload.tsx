@@ -272,36 +272,36 @@ export default function V2OutingUpload({}: Props) {
     }
   };
 
-  const inputCls = "mt-0.5 w-full rounded border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-2 py-1";
+  const inputCls = "mt-1 w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-3 py-2 text-base";
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <aside className="hmr-panel z-10 flex max-h-[55vh] shrink-0 flex-col gap-3 overflow-y-auto border-b border-[color:var(--hmr-border)]/60 p-3 lg:max-h-none lg:w-96 lg:border-b-0 lg:border-r">
+        <aside className="hmr-panel z-10 flex max-h-[60dvh] shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain border-b border-[color:var(--hmr-border)]/60 p-3 lg:max-h-none lg:w-96 lg:border-b-0 lg:border-r">
           <div>
-            <Link href={sport.plannerPath} className="text-xs text-[color:var(--hmr-muted)] hover:underline">
+            <Link href={sport.plannerPath} className="inline-flex min-h-[44px] items-center text-[13px] text-[color:var(--hmr-muted)] hover:underline">
               ← Pianifica
             </Link>
             <h1 className="mt-1 text-base font-semibold">Aggiungi gita</h1>
-            <p className="text-xs text-[color:var(--hmr-muted)]">
+            <p className="text-[13px] text-[color:var(--hmr-muted)]">
               Una gita già fatta: raccontala (voce o testo), carica il GPX, verifica e salva. Per una gita futura usa
               Pianifica → scheda Gita.
             </p>
           </div>
 
           <div>
-            <p className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">Sport</p>
+            <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-muted)]">Sport</p>
             <V2SportChips value={activity} onChange={setActivity} options={USER_ROUTE_ACTIVITIES} skiAsOption />
           </div>
 
-          <div className="flex gap-1 text-[10px] uppercase tracking-wide">
+          <div className="flex flex-wrap gap-1 text-[11px] uppercase tracking-wide">
             {(["describe", "track", "review"] as Step[]).map((s, i) => (
               <span
                 key={s}
                 className={
                   step === s
-                    ? "rounded bg-[color:var(--hmr-accent)] px-2 py-0.5 text-[color:var(--hmr-bg)]"
-                    : "rounded border border-[color:var(--hmr-border)] px-2 py-0.5 text-[color:var(--hmr-muted)]"
+                    ? "rounded bg-[color:var(--hmr-accent)] px-2 py-1 text-[color:var(--hmr-bg)]"
+                    : "rounded border border-[color:var(--hmr-border)] px-2 py-1 text-[color:var(--hmr-muted)]"
                 }
               >
                 {i + 1}. {STEP_LABELS[s]}
@@ -320,13 +320,13 @@ export default function V2OutingUpload({}: Props) {
                     ? "Es: Gita al Pizzo Coppetto da Madesimo, PD+, 900 m D+, esposizione nord, neve polverosa…"
                     : "Es: Anello del Monte Legnone da Roccoli Lorla, 1300 m D+, sentiero buono, acqua al rifugio…"
                 }
-                className="w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] p-2 text-sm"
+                className="w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] p-3 text-base"
               />
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={toggleRecording}
-                  className={`rounded-lg px-3 py-1.5 text-xs ${recording ? "bg-red-500/90 text-white" : "border border-[color:var(--hmr-border)]"}`}
+                  className={`min-h-[44px] rounded-lg px-3 text-sm ${recording ? "bg-red-500/90 text-white" : "border border-[color:var(--hmr-border)]"}`}
                 >
                   {recording ? "Stop registrazione" : "Registra voce"}
                 </button>
@@ -334,14 +334,14 @@ export default function V2OutingUpload({}: Props) {
                   type="button"
                   disabled={extractBusy || transcript.length < 10}
                   onClick={() => void runExtract()}
-                  className="rounded-lg bg-[color:var(--hmr-accent)] px-3 py-1.5 text-xs font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
+                  className="min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-3 text-sm font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
                 >
                   {extractBusy ? "Analizzo…" : "Estrai info con AI"}
                 </button>
                 <button
                   type="button"
                   onClick={skipExtract}
-                  className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-1.5 text-xs text-[color:var(--hmr-muted)]"
+                  className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-sm text-[color:var(--hmr-muted)]"
                 >
                   Continua senza AI
                 </button>
@@ -351,7 +351,7 @@ export default function V2OutingUpload({}: Props) {
 
           {step === "track" && meta ? (
             <>
-              <p className="text-xs text-[color:var(--hmr-muted)]">
+              <p className="text-[13px] text-[color:var(--hmr-muted)]">
                 Carica il file GPX della gita (orologio, telefono, Gulliver, OsmAnd…).
               </p>
               <input
@@ -361,20 +361,20 @@ export default function V2OutingUpload({}: Props) {
                   const f = e.target.files?.[0];
                   if (f) void onGpxFile(f);
                 }}
-                className="text-xs"
+                className="text-sm"
               />
               <input
                 type="text"
                 value={sourceNote}
                 onChange={(e) => setSourceNote(e.target.value)}
                 placeholder="Fonte opzionale (URL…)"
-                className="w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-2 py-1.5 text-xs"
+                className="w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] min-h-[44px] px-3 py-2 text-base"
               />
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setStep("describe")}
-                  className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-1.5 text-xs"
+                  className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-sm"
                 >
                   ← Racconto
                 </button>
@@ -382,7 +382,7 @@ export default function V2OutingUpload({}: Props) {
                   <button
                     type="button"
                     onClick={() => setStep("review")}
-                    className="rounded-lg bg-[color:var(--hmr-accent)] px-3 py-1.5 text-xs font-medium text-[color:var(--hmr-bg)]"
+                    className="min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-3 text-sm font-medium text-[color:var(--hmr-bg)]"
                   >
                     Avanti → verifica
                   </button>
@@ -393,19 +393,20 @@ export default function V2OutingUpload({}: Props) {
 
           {step === "review" && meta ? (
             <div className="space-y-2 text-sm">
-              <label className="block text-xs">
+              <label className="block text-[13px]">
                 Nome
                 <input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} placeholder={fallbackName} className={inputCls} />
               </label>
-              <label className="block text-xs">
+              <label className="block text-[13px]">
                 Zona
                 <input value={meta.zone} onChange={(e) => setMeta({ ...meta, zone: e.target.value })} className={inputCls} />
               </label>
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-2 text-[13px]">
                 <label>
                   D+ (m)
                   <input
                     type="number"
+                    inputMode="numeric"
                     value={meta.elev_gain_m ?? Math.round(elevGainM)}
                     onChange={(e) => setMeta({ ...meta, elev_gain_m: Number(e.target.value) || null })}
                     className={inputCls}
@@ -433,13 +434,14 @@ export default function V2OutingUpload({}: Props) {
                   Quota max
                   <input
                     type="number"
+                    inputMode="numeric"
                     value={meta.elevation_max_m ?? ""}
                     onChange={(e) => setMeta({ ...meta, elevation_max_m: Number(e.target.value) || null })}
                     className={inputCls}
                   />
                 </label>
               </div>
-              <label className="block text-xs">
+              <label className="block text-[13px]">
                 Note sulla traccia
                 <textarea
                   value={meta.notes ?? ""}
@@ -448,16 +450,16 @@ export default function V2OutingUpload({}: Props) {
                   className={inputCls}
                 />
               </label>
-              <p className="text-[10px] text-[color:var(--hmr-muted)]">
+              <p className="text-[13px] text-[color:var(--hmr-muted)]">
                 {lengthKm.toFixed(1)} km di traccia · D+ dal profilo {Math.round(elevGainM)} m
               </p>
-              <label className="flex cursor-pointer items-center gap-2 text-xs">
-                <input type="checkbox" checked={routePublic} onChange={(e) => setRoutePublic(e.target.checked)} />
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[13px]">
+                <input type="checkbox" className="h-5 w-5 shrink-0" checked={routePublic} onChange={(e) => setRoutePublic(e.target.checked)} />
                 Traccia pubblica: gli altri possono riusarla per le loro gite
               </label>
 
-              <p className="pt-1 text-[10px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">La tua gita</p>
-              <p className="text-[10px] text-[color:var(--hmr-muted)]">
+              <p className="pt-1 text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-muted)]">La tua gita</p>
+              <p className="text-[13px] text-[color:var(--hmr-muted)]">
                 La traccia diventa un percorso riusabile; la gita (data, compagni, racconto) resta visibile a te, ai compagni
                 e ai gruppi scelti. Dopo il salvataggio puoi aggiungere condizioni e foto.
               </p>
@@ -467,24 +469,24 @@ export default function V2OutingUpload({}: Props) {
                   value={outingDate}
                   onChange={(e) => setOutingDate(e.target.value)}
                   aria-label="Data della gita"
-                  className="w-full rounded border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-2 py-1 text-xs"
+                  className="w-full rounded border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] min-h-[44px] px-3 py-2 text-base"
                 />
                 <textarea
                   value={conditionNotes}
                   onChange={(e) => setConditionNotes(e.target.value)}
                   rows={2}
                   placeholder={snowy ? "Condizioni neve…" : "Condizioni del sentiero / fondo…"}
-                  className="w-full rounded border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-2 py-1 text-xs"
+                  className="w-full rounded border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] min-h-[44px] px-3 py-2 text-base"
                 />
                 <input
                   type="text"
                   value={participantsText}
                   onChange={(e) => setParticipantsText(e.target.value)}
                   placeholder="Compagni (username, virgola)"
-                  className="w-full rounded border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-2 py-1 text-xs"
+                  className="w-full rounded border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] min-h-[44px] px-3 py-2 text-base"
                 />
                 {groups.length > 0 ? (
-                  <div className="flex flex-wrap gap-1">
+                  <div className="flex flex-wrap gap-2">
                     {groups.map((g) => {
                       const on = selectedGroupIds.includes(g.id);
                       return (
@@ -495,8 +497,8 @@ export default function V2OutingUpload({}: Props) {
                           onClick={() => setSelectedGroupIds((ids) => (on ? ids.filter((id) => id !== g.id) : [...ids, g.id]))}
                           className={
                             on
-                              ? "rounded bg-[color:var(--hmr-accent)] px-2 py-0.5 text-[10px] text-[color:var(--hmr-bg)]"
-                              : "rounded border border-[color:var(--hmr-border)] px-2 py-0.5 text-[10px]"
+                              ? "min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-3 text-[13px] text-[color:var(--hmr-bg)]"
+                              : "min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-[13px]"
                           }
                         >
                           {g.name}
@@ -511,7 +513,7 @@ export default function V2OutingUpload({}: Props) {
                 <button
                   type="button"
                   onClick={() => setStep("track")}
-                  className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-2 text-xs"
+                  className="min-h-[48px] rounded-lg border border-[color:var(--hmr-border)] px-4 text-sm"
                 >
                   ← Traccia
                 </button>
@@ -519,7 +521,7 @@ export default function V2OutingUpload({}: Props) {
                   type="button"
                   disabled={saveBusy || !gpxCoords}
                   onClick={() => void save()}
-                  className="flex-1 rounded-lg bg-[color:var(--hmr-accent)] py-2 text-sm font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
+                  className="min-h-[48px] flex-1 rounded-lg bg-[color:var(--hmr-accent)] py-2 text-base font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
                 >
                   {saveBusy ? "Salvo…" : "Aggiungi gita"}
                 </button>
@@ -527,11 +529,11 @@ export default function V2OutingUpload({}: Props) {
             </div>
           ) : null}
 
-          {err ? <p className="text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+          {err ? <p className="text-[13px] text-[color:var(--hmr-danger)]" role="alert">{err}</p> : null}
         </aside>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="relative min-h-[40vh] flex-1">
+          <div className="relative min-h-[40dvh] flex-1">
             <V2PlanMap
               waypoints={[]}
               routeCoords={null}

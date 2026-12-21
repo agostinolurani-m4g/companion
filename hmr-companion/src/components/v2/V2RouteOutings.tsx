@@ -44,7 +44,7 @@ function RatingChip({ rating }: { rating: string | null }) {
   const tone = ratingTone(rating);
   if (!rating || !tone) return null;
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${TONE_CLASS[tone]}`}>
+    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${TONE_CLASS[tone]}`}>
       condizioni {RATING_LABEL[rating] ?? rating}
     </span>
   );
@@ -72,7 +72,7 @@ function OutingItem({ o }: { o: C2cOutingDto }) {
     <li className="border-t border-[color:var(--hmr-border)] py-2 first:border-t-0">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[11px] font-semibold text-[color:var(--hmr-text)]">{fmtDate(o.date)}</span>
-        {ago ? <span className="text-[10px] text-[color:var(--hmr-muted)]">{ago}</span> : null}
+        {ago ? <span className="text-[11px] text-[color:var(--hmr-muted)]">{ago}</span> : null}
         <RatingChip rating={o.condition_rating} />
       </div>
       <p className="mt-0.5 truncate text-[11px] text-[color:var(--hmr-muted)]" title={o.title}>
@@ -80,13 +80,13 @@ function OutingItem({ o }: { o: C2cOutingDto }) {
         {o.author ? <> · {o.author}</> : null}
       </p>
       {warn ? (
-        <p className="mt-1 text-[10px] font-medium text-[color:var(--hmr-danger)]">
+        <p className="mt-1 text-[11px] font-medium text-[color:var(--hmr-danger)]">
           ⚠ {o.avalanche_signs.filter((s) => s !== "no").map((s) => AVALANCHE_SIGN_LABEL[s] ?? s).join(", ")}
         </p>
       ) : o.avalanche_signs.includes("no") ? (
-        <p className="mt-1 text-[10px] text-[color:var(--hmr-muted)]">{AVALANCHE_SIGN_LABEL.no}</p>
+        <p className="mt-1 text-[11px] text-[color:var(--hmr-muted)]">{AVALANCHE_SIGN_LABEL.no}</p>
       ) : null}
-      {facts.length ? <p className="mt-0.5 text-[10px] text-[color:var(--hmr-muted)]">{facts.join(" · ")}</p> : null}
+      {facts.length ? <p className="mt-0.5 text-[11px] text-[color:var(--hmr-muted)]">{facts.join(" · ")}</p> : null}
       {texts.map((t) => (
         <p
           key={t.label}
@@ -98,7 +98,7 @@ function OutingItem({ o }: { o: C2cOutingDto }) {
           {t.text}
         </p>
       ))}
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 text-[10px]">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 text-[11px]">
         <a href={o.url} target="_blank" rel="noopener noreferrer" className="text-[color:var(--hmr-accent-2)] underline">
           Leggi su camptocamp{o.lang && o.lang !== "it" ? ` (${o.lang.toUpperCase()})` : ""}
         </a>
@@ -133,10 +133,10 @@ export default function V2RouteOutings({ c2cRouteId }: Props) {
 
   if (failed) return null;
   if (!data) {
-    return <p className="mt-2 text-[10px] text-[color:var(--hmr-faint)]">Cerco le ultime uscite…</p>;
+    return <p className="mt-2 text-[11px] text-[color:var(--hmr-faint)]">Cerco le ultime uscite…</p>;
   }
   if (!data.outings.length) {
-    return <p className="mt-2 text-[10px] text-[color:var(--hmr-muted)]">Nessuna uscita registrata su camptocamp.</p>;
+    return <p className="mt-2 text-[11px] text-[color:var(--hmr-muted)]">Nessuna uscita registrata su camptocamp.</p>;
   }
 
   const last = data.outings[0];
@@ -156,7 +156,7 @@ export default function V2RouteOutings({ c2cRouteId }: Props) {
           <span className="block text-[12px] font-semibold text-[color:var(--hmr-text)]">
             Ultime uscite · {data.total}
           </span>
-          <span className="flex flex-wrap items-center gap-1.5 text-[10px] text-[color:var(--hmr-muted)]">
+          <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-[color:var(--hmr-muted)]">
             ultima {lastAgo ?? fmtDate(last.date)}
             <RatingChip rating={last.condition_rating} />
             {anyWarn ? <span className="font-medium text-[color:var(--hmr-danger)]">⚠ segnali di valanga recenti</span> : null}
@@ -167,13 +167,13 @@ export default function V2RouteOutings({ c2cRouteId }: Props) {
         </span>
       </button>
       {open ? (
-        <div className="max-h-[40vh] overflow-y-auto px-2.5 pb-2">
+        <div className="max-h-[40dvh] overflow-y-auto px-2.5 pb-2">
           <ul>
             {data.outings.map((o) => (
               <OutingItem key={o.id} o={o} />
             ))}
           </ul>
-          <p className="mt-1 text-[9px] text-[color:var(--hmr-faint)]">
+          <p className="mt-1 text-[11px] text-[color:var(--hmr-faint)]">
             Relazioni degli utenti di{" "}
             <a href="https://www.camptocamp.org" target="_blank" rel="noopener noreferrer" className="underline">
               camptocamp.org

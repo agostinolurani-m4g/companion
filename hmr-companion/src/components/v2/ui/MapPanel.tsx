@@ -77,7 +77,7 @@ export default function MapPanel({ header, children, footer, snap, onSnapChange,
   const onPointerDown = (e: React.PointerEvent) => {
     if (isDesktop) return;
     dragRef.current = { startY: e.clientY, startH: height };
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const d = dragRef.current;
@@ -108,6 +108,21 @@ export default function MapPanel({ header, children, footer, snap, onSnapChange,
     onSnapChange(best);
   };
 
+  // Tastiera / tecnologie assistive: Invio o Spazio cambiano altezza a rotazione, frecce su/giù la alzano o abbassano.
+  const onHandleKey = (e: React.KeyboardEvent) => {
+    const idx = SNAP_ORDER.indexOf(snap);
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSnapChange(SNAP_ORDER[(idx + 1) % SNAP_ORDER.length]);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      onSnapChange(SNAP_ORDER[Math.min(SNAP_ORDER.length - 1, idx + 1)]);
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      onSnapChange(SNAP_ORDER[Math.max(0, idx - 1)]);
+    }
+  };
+
   if (isDesktop) {
     return (
       <div
@@ -130,16 +145,21 @@ export default function MapPanel({ header, children, footer, snap, onSnapChange,
       }`}
       style={{ height }}
     >
+      {/* Maniglia: area di presa alta 44px, solo qui il trascinamento (touch-none) così il resto scrolla. */}
       <div
-        className="shrink-0 touch-none px-4 pb-2.5 pt-3"
+        role="button"
+        tabIndex={0}
+        aria-label={`Altezza del pannello: ${snap === "peek" ? "ridotto" : snap === "half" ? "metà" : "esteso"}`}
+        className="flex h-11 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded-t-xl active:cursor-grabbing"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onKeyDown={onHandleKey}
       >
-        <div className="mx-auto mb-1.5 h-1.5 w-10 rounded-full bg-[color:var(--hmr-faint)] opacity-60" aria-hidden />
-        <div onPointerDown={(e) => e.stopPropagation()}>{header}</div>
+        <span className="h-1.5 w-10 rounded-full bg-[color:var(--hmr-faint)] opacity-70" aria-hidden />
       </div>
+      <div className="shrink-0 px-4 pb-2.5">{header}</div>
       <div className="ui-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,var(--safe-bottom))]">{children}</div>
     </div>
   );

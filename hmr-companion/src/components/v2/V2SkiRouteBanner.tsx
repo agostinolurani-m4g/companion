@@ -37,6 +37,9 @@ const SOURCE_LABELS: Record<string, string> = {
   user: "Utente",
 };
 
+const DURATION_HINT = "Tempo in movimento stimato, senza soste";
+const ELEV_DEM_HINT = "Quota dal modello del terreno";
+
 export default function V2SkiRouteBanner({
   name,
   lengthKm,
@@ -66,10 +69,10 @@ export default function V2SkiRouteBanner({
             <span>{lengthKm.toFixed(1)} km</span>
             {elevGainM != null && elevGainM > 0 ? <span>D+ {Math.round(elevGainM)} m</span> : null}
             {elevLossM != null && elevLossM > 0 ? <span>D− {Math.round(elevLossM)} m</span> : null}
-            {facts?.durationLabel ? <span title="Tempo in movimento stimato, senza soste">≈ {facts.durationLabel}</span> : null}
+            {facts?.durationLabel ? <span title={DURATION_HINT}>≈ {facts.durationLabel}</span> : null}
             {facts?.daysLabel ? <span>· {facts.daysLabel}</span> : null}
             {facts?.elevation.max != null ? (
-              <span title={facts.elevation.source === "dem" ? "Quota dal modello del terreno" : undefined}>
+              <span title={facts.elevation.source === "dem" ? ELEV_DEM_HINT : undefined}>
                 max {Math.round(facts.elevation.max)} m
               </span>
             ) : null}
@@ -77,7 +80,7 @@ export default function V2SkiRouteBanner({
             {owner ? <span>· {owner}</span> : null}
           </p>
           {facts && (facts.difficulty.length > 0 || facts.orientations.length > 0 || wm || facts.from || facts.to) ? (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
               {facts.difficulty.map((d) => (
                 <span
                   key={`${d.scale}-${d.value}`}
@@ -111,24 +114,50 @@ export default function V2SkiRouteBanner({
           {avalancheNote?.text ? (
             <p
               title={avalancheNote.text}
-              className={`mt-1 line-clamp-1 text-[10px] ${avalancheNote.status === "match" ? "text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-muted)]"}`}
+              className={`mt-1 line-clamp-1 text-[11px] ${avalancheNote.status === "match" ? "text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-muted)]"}`}
             >
               {avalancheNote.text}
             </p>
           ) : null}
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {source ? (
-              <span className="rounded-full bg-[color:var(--hmr-accent-2)]/15 px-2 py-0.5 text-[10px] text-[color:var(--hmr-accent-2)]">
+              <span className="rounded-full bg-[color:var(--hmr-accent-2)]/15 px-2 py-0.5 text-[11px] text-[color:var(--hmr-accent-2)]">
                 {SOURCE_LABELS[source] ?? source}
                 {license ? ` · ${license}` : null}
               </span>
+            ) : null}
+            {facts && (facts.difficulty.length > 0 || facts.durationLabel || facts.elevation.source === "dem") ? (
+              <InfoButton label="Legenda" title="Come leggere i dati" className="ui-chip !text-[11px]">
+                <dl className="space-y-3">
+                  {facts.difficulty.map((d) => (
+                    <div key={`${d.scale}-${d.value}`}>
+                      <dt className="font-medium">
+                        {d.scaleName}: {d.value} · {d.label}
+                      </dt>
+                      <dd className="mt-0.5 text-[12px] text-[color:var(--hmr-muted)]">{d.explanation}</dd>
+                    </div>
+                  ))}
+                  {facts.durationLabel ? (
+                    <div>
+                      <dt className="font-medium">≈ {facts.durationLabel}</dt>
+                      <dd className="mt-0.5 text-[12px] text-[color:var(--hmr-muted)]">{DURATION_HINT}</dd>
+                    </div>
+                  ) : null}
+                  {facts.elevation.source === "dem" && facts.elevation.max != null ? (
+                    <div>
+                      <dt className="font-medium">max {Math.round(facts.elevation.max)} m</dt>
+                      <dd className="mt-0.5 text-[12px] text-[color:var(--hmr-muted)]">{ELEV_DEM_HINT}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </InfoButton>
             ) : null}
             {c2cRouteId || start || text || avalancheNote?.text || sourceUrl ? (
               <InfoButton
                 label="Dettagli"
                 title={name}
                 subtitle={source ? `${SOURCE_LABELS[source] ?? source}${license ? ` · ${license}` : ""}` : undefined}
-                className="ui-chip !min-h-8 !px-2.5 !text-[11px]"
+                className="ui-chip !text-[11px]"
                 wide
               >
                 <div className="space-y-3">
@@ -171,7 +200,7 @@ export default function V2SkiRouteBanner({
                 </div>
               </InfoButton>
             ) : null}
-            <span className="inline-flex items-center gap-2 text-[10px] text-[color:var(--hmr-muted)]">
+            <span className="inline-flex items-center gap-2 text-[11px] text-[color:var(--hmr-muted)]">
               <span className="inline-flex items-center gap-1">
                 <span className="inline-block h-2 w-2 rounded-full bg-[#22c55e]" />
                 Partenza
@@ -191,7 +220,7 @@ export default function V2SkiRouteBanner({
           <button
             type="button"
             onClick={onDismiss}
-            className="shrink-0 rounded-lg px-2 py-1 text-xs text-[color:var(--hmr-muted)] hover:bg-white/10 hover:text-white"
+            className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-xs text-[color:var(--hmr-muted)] hover:bg-[color:var(--hmr-elev)] hover:text-[color:var(--hmr-text)]"
             aria-label="Chiudi"
           >
             ✕

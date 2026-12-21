@@ -227,7 +227,7 @@ export default function V2PoiBanner({
   const showExtract = descriptionText && summary?.source !== "llm";
 
   const linkCls =
-    "inline-flex items-center gap-1 rounded-md border border-[color:var(--hmr-border)] px-2 py-1 text-[11px] text-[color:var(--hmr-accent)] hover:bg-[color:var(--hmr-elev)]";
+    "inline-flex min-h-[40px] items-center gap-1 rounded-md border border-[color:var(--hmr-border)] px-2.5 py-1 text-[12px] text-[color:var(--hmr-accent)] hover:bg-[color:var(--hmr-elev)] active:bg-[color:var(--hmr-elev)]";
 
   return (
     <div
@@ -240,11 +240,11 @@ export default function V2PoiBanner({
           <button
             type="button"
             onClick={() => setZoomed(null)}
-            className="relative block shrink-0 bg-black"
+            className="relative block min-h-[44px] shrink-0 bg-black"
             aria-label="Chiudi foto"
           >
             <img src={zoomed} alt="" className="mx-auto max-h-[45dvh] w-full object-contain" />
-            <span className="absolute right-2 top-2 rounded-md bg-black/60 px-2 py-0.5 text-[10px] text-white">
+            <span className="absolute right-2 top-2 rounded-md bg-black/60 px-2 py-0.5 text-[11px] text-white">
               Chiudi
             </span>
           </button>
@@ -272,7 +272,7 @@ export default function V2PoiBanner({
               ))}
             </div>
             {loadingDetails ? (
-              <div className="absolute right-3 top-3 rounded-md bg-black/50 px-2 py-0.5 text-[10px] text-white/90">
+              <div className="absolute right-3 top-3 rounded-md bg-black/50 px-2 py-0.5 text-[11px] text-white/90">
                 Foto…
               </div>
             ) : null}
@@ -288,13 +288,13 @@ export default function V2PoiBanner({
             <div className="min-w-0">
               <div className="mb-1 flex items-center gap-2">
                 <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: target.kindColor }} />
-                <span className="text-[10px] font-medium uppercase tracking-wide text-[color:var(--hmr-muted)]">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-muted)]">
                   {target.kindLabel}
                   {target.ele != null ? ` · ${Math.round(target.ele)} m` : null}
                 </span>
               </div>
               <h3 className="text-base font-semibold leading-snug">{title}</h3>
-              <p className="mt-0.5 text-[10px] text-[color:var(--hmr-faint)]">
+              <p className="mt-0.5 break-words text-[11px] tabular-nums text-[color:var(--hmr-faint)]">
                 {target.subtitle ? `${target.subtitle} · ` : null}
                 {target.lat.toFixed(5)}, {target.lng.toFixed(5)}
               </p>
@@ -327,15 +327,15 @@ export default function V2PoiBanner({
 
           <section className="mb-3 rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)]/60 p-3">
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <h4 className="text-[10px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">
                 {sportLabel ? `In breve · ${sportLabel}` : "In breve"}
               </h4>
               {summary?.source === "llm" ? (
-                <span className="rounded border border-[color:var(--hmr-accent-2)]/40 bg-[color:var(--hmr-accent-2)]/15 px-1.5 py-0.5 text-[9px] font-medium text-[color:var(--hmr-accent-2)]">
+                <span className="rounded border border-[color:var(--hmr-accent-2)]/40 bg-[color:var(--hmr-accent-2)]/15 px-1.5 py-0.5 text-[11px] font-medium text-[color:var(--hmr-accent-2)]">
                   AI
                 </span>
               ) : summary ? (
-                <span className="text-[9px] text-[color:var(--hmr-faint)]">automatico</span>
+                <span className="text-[11px] text-[color:var(--hmr-faint)]">automatico</span>
               ) : null}
             </div>
             {loadingSummary ? (
@@ -413,7 +413,7 @@ export default function V2PoiBanner({
                 <button
                   type="button"
                   onClick={onInsertInRoute}
-                  className="rounded-lg bg-[color:var(--hmr-accent)] px-3 py-2 text-xs font-medium text-[color:var(--hmr-bg)]"
+                  className="min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-3 py-2 text-xs font-semibold text-[color:var(--hmr-accent-ink)] active:opacity-80"
                 >
                   Inserisci nel percorso
                 </button>
@@ -422,7 +422,7 @@ export default function V2PoiBanner({
                 <button
                   type="button"
                   onClick={onSetDestination}
-                  className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-2 text-xs"
+                  className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 py-2 text-xs active:bg-[color:var(--hmr-elev)]"
                 >
                   {destinationLabel}
                 </button>
@@ -431,7 +431,7 @@ export default function V2PoiBanner({
                 <button
                   type="button"
                   onClick={onSleepHere}
-                  className="rounded-lg border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-400"
+                  className="rounded-lg min-h-[44px] border border-[color:var(--hmr-warn)]/60 bg-[color:var(--hmr-warn)]/10 px-3 py-2 text-xs font-medium text-[color:var(--hmr-warn)]"
                 >
                   🌙 Dormo qui
                 </button>
@@ -440,7 +440,7 @@ export default function V2PoiBanner({
                 <button
                   type="button"
                   onClick={onEatHere}
-                  className="rounded-lg border border-emerald-500/60 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-400"
+                  className="rounded-lg min-h-[44px] border border-[color:var(--hmr-safe)]/60 bg-[color:var(--hmr-safe)]/10 px-3 py-2 text-xs font-medium text-[color:var(--hmr-safe)]"
                 >
                   🍽 Mangio qui
                 </button>
@@ -449,7 +449,7 @@ export default function V2PoiBanner({
                 <button
                   type="button"
                   onClick={onAddToOuting}
-                  className="rounded-lg border border-[color:var(--hmr-accent)]/60 px-3 py-2 text-xs text-[color:var(--hmr-accent)]"
+                  className="min-h-[44px] rounded-lg border border-[color:var(--hmr-accent)]/60 px-3 py-2 text-xs text-[color:var(--hmr-accent)]"
                 >
                   + Sosta gita
                 </button>

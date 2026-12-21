@@ -74,7 +74,7 @@ function ToggleRow({
       role="switch"
       aria-checked={on}
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[color:var(--hmr-elev)]"
+      className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[color:var(--hmr-elev)] active:bg-[color:var(--hmr-elev)]"
     >
       {swatch ? (
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: swatch }} aria-hidden />
@@ -83,12 +83,12 @@ function ToggleRow({
         <span className="flex items-center gap-1.5 text-[13px] font-semibold">
           {label}
           {badge ? (
-            <span className="rounded-full bg-[color:var(--hmr-accent-dim)] px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide text-[color:var(--hmr-accent)]">
+            <span className="rounded-full bg-[color:var(--hmr-accent-dim)] px-1.5 py-px text-[11px] font-bold uppercase tracking-wide text-[color:var(--hmr-accent)]">
               {badge}
             </span>
           ) : null}
         </span>
-        {hint ? <span className="block truncate text-[11.5px] text-[color:var(--hmr-muted)]">{hint}</span> : null}
+        {hint ? <span className="block text-[11.5px] leading-snug text-[color:var(--hmr-muted)]">{hint}</span> : null}
       </span>
       <Switch on={on} />
     </button>
@@ -145,11 +145,11 @@ export default function MapLayersPanel({
       <div
         role="dialog"
         aria-label="Livelli mappa"
-        className="ui-glass v2-anim-in ui-scroll absolute inset-x-2 top-2 z-50 max-h-[calc(100%-1rem)] overflow-y-auto rounded-lg p-3 sm:inset-x-auto sm:right-[3.75rem] sm:top-3 sm:max-h-[calc(100%-1.5rem)] sm:w-[340px]"
+        className="ui-glass v2-anim-in ui-scroll absolute inset-x-2 top-2 z-50 max-h-[calc(100%-1rem)] overflow-y-auto overscroll-contain rounded-lg p-3 sm:inset-x-auto sm:right-[3.75rem] sm:top-3 sm:max-h-[calc(100%-1.5rem)] sm:w-[340px]"
       >
         <div className="mb-2 flex items-center justify-between px-1">
           <h2 className="text-[15px] font-bold tracking-tight">Mappa</h2>
-          <button type="button" className="ui-icon-btn !h-8 !w-8" onClick={onClose} aria-label="Chiudi">
+          <button type="button" className="ui-icon-btn" onClick={onClose} aria-label="Chiudi">
             <Icon name="x" size={18} />
           </button>
         </div>
@@ -200,8 +200,8 @@ export default function MapLayersPanel({
         <p className="ui-eyebrow px-1 pb-1.5">Aspetto</p>
         <div className="space-y-2 px-1">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[13px]">Mappa</span>
-            <div className="flex gap-1" role="radiogroup" aria-label="Aspetto mappa">
+            <span className="shrink-0 text-[13px]">Mappa</span>
+            <div className="flex flex-wrap justify-end gap-1" role="radiogroup" aria-label="Aspetto mappa">
               {(["auto", "light", "dark"] as const).map((m) => (
                 <button
                   key={m}
@@ -210,7 +210,7 @@ export default function MapLayersPanel({
                   aria-checked={mapMode === m}
                   onClick={() => onMapModeChange(m)}
                   disabled={!baseSupportsDark && m !== "auto"}
-                  className="ui-chip !min-h-[28px] !px-2.5 !text-[12px]"
+                  className="ui-chip !px-2.5 !text-[12px]"
                 >
                   {m === "auto" ? "Come l'app" : m === "light" ? "Chiara" : "Scura"}
                 </button>
@@ -218,8 +218,8 @@ export default function MapLayersPanel({
             </div>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[13px]">App</span>
-            <div className="flex gap-1" role="radiogroup" aria-label="Tema app">
+            <span className="shrink-0 text-[13px]">App</span>
+            <div className="flex flex-wrap justify-end gap-1" role="radiogroup" aria-label="Tema app">
               {(["light", "dark"] as const).map((t) => (
                 <button
                   key={t}
@@ -227,7 +227,7 @@ export default function MapLayersPanel({
                   role="radio"
                   aria-checked={appTheme === t}
                   onClick={() => onAppThemeChange(t)}
-                  className="ui-chip !min-h-[28px] !px-2.5 !text-[12px]"
+                  className="ui-chip !px-2.5 !text-[12px]"
                 >
                   {t === "light" ? "Chiaro" : "Scuro"}
                 </button>
@@ -257,7 +257,7 @@ export default function MapLayersPanel({
         <div className="px-2.5 pb-1">
           <div className="flex items-center justify-between gap-3">
             <span className="text-[13px] font-semibold">Neve</span>
-            <div role="radiogroup" aria-label="Neve" className="flex gap-1.5">
+            <div role="radiogroup" aria-label="Neve" className="flex flex-wrap justify-end gap-1.5">
               {(
                 [
                   ["off", "Off"],
@@ -271,7 +271,7 @@ export default function MapLayersPanel({
                   role="radio"
                   aria-checked={prefs.snow3d === v}
                   onClick={() => onPrefsChange(v === "off" ? { snow3d: v, snowLast: prefs.snow3d === "off" ? prefs.snowLast : prefs.snow3d } : { snow3d: v, snowLast: v })}
-                  className="ui-chip !min-h-[28px] !px-2.5 !text-[12px]"
+                  className="ui-chip !px-2.5 !text-[12px]"
                 >
                   {l}
                 </button>

@@ -225,10 +225,10 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
 
   return (
     <section className="space-y-2.5 rounded-lg border border-[color:var(--hmr-border)] p-2.5 text-xs">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <p className="font-medium">Terreno valanghivo</p>
         {overall ? (
-          <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-white" style={{ background: RISK_COLORS[overall] }}>
+          <span className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ background: RISK_COLORS[overall], color: overall <= 3 ? "#111" : "#fff" }}>
             Pericolo traccia {overall}/5 · {RISK_LABELS[overall]}
           </span>
         ) : null}
@@ -241,10 +241,10 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
         </p>
         <div className="flex h-3 overflow-hidden rounded-full" role="img" aria-label="Distribuzione della pendenza del terreno">
           {SLOPE_CLASSES.map((c, i) => (
-            <div key={c.label} style={{ width: `${(summary.slope_km[i] / total) * 100}%`, background: c.color }} title={`${c.label}: ${summary.slope_km[i].toFixed(2)} km`} />
+            <div key={c.label} style={{ width: `${(summary.slope_km[i] / total) * 100}%`, background: c.color }} title={`${c.label}: ${summary.slope_km[i].toFixed(2)} km`} aria-label={`${c.label}: ${summary.slope_km[i].toFixed(2)} km`} />
           ))}
         </div>
-        <ul className="flex flex-wrap gap-x-3 text-[10.5px] text-[color:var(--hmr-muted)]">
+        <ul className="flex flex-wrap gap-x-3 text-[11px] text-[color:var(--hmr-muted)]">
           {SLOPE_CLASSES.map((c, i) => (
             <li key={c.label} className="flex items-center gap-1">
               <span className="inline-block h-2 w-2 rounded-sm" style={{ background: c.color }} />
@@ -252,9 +252,22 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
             </li>
           ))}
         </ul>
+        <InfoButton label="Legenda pendenze" title="Classi di pendenza" subtitle="Pendenza del terreno (linea di caduta) lungo la traccia">
+          <ul className="space-y-2">
+            {SLOPE_CLASSES.map((c, i) => (
+              <li key={c.label} className="flex items-center gap-2.5 text-[13px]">
+                <span aria-hidden="true" className="inline-block h-4 w-4 shrink-0 rounded-sm border border-[color:var(--hmr-border)]" style={{ background: c.color }} />
+                <span className="font-medium">{c.label}</span>
+                <span className="ml-auto text-right text-[color:var(--hmr-muted)]">
+                  {((summary.slope_km[i] / total) * 100).toFixed(0)}% · {summary.slope_km[i].toFixed(2)} km
+                </span>
+              </li>
+            ))}
+          </ul>
+        </InfoButton>
         {legs.map((l) => (
           <div key={l.name}>
-            {legs.length > 1 ? <div className="text-[10.5px] text-[color:var(--hmr-muted)]">{l.name}</div> : null}
+            {legs.length > 1 ? <div className="text-[11px] text-[color:var(--hmr-muted)]">{l.name}</div> : null}
             <V2SlopeProfile points={l.pts} compact />
           </div>
         ))}
@@ -284,6 +297,35 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
           </li>
         ) : null}
       </ul>
+
+      <InfoButton label="Cosa significano" title="Esposizione al terreno valanghivo">
+        <dl className="space-y-2.5 text-[13px]">
+          <div>
+            <dt className="font-semibold">Sotto pendii ripidi a monte</dt>
+            <dd className="text-[color:var(--hmr-muted)]">
+              {summary.modelled
+                ? "Tratti raggiunti dallo scorrimento simulato da una zona di distacco più ripida a monte"
+                : "Tratti in piano o poco ripidi sotto un pendio ≥ 30° da cui una valanga può arrivare (angolo ≥ 22°)"}
+            </dd>
+          </div>
+          {summary.modelled && summary.max_runout_m > 0 ? (
+            <div>
+              <dt className="font-semibold">Corsa a valle più lunga</dt>
+              <dd className="text-[color:var(--hmr-muted)]">Se il pendio si stacca sotto gli sci: corsa simulata più lunga da un punto della traccia</dd>
+            </div>
+          ) : null}
+          {summary.modelled ? (
+            <div>
+              <dt className="font-semibold">Con trappole a valle</dt>
+              <dd className="text-[color:var(--hmr-muted)]">Pendii ripidi con canale, salto di roccia o arresto brusco sul percorso di una valanga staccata dalla traccia</dd>
+            </div>
+          ) : null}
+          <div>
+            <dt className="font-semibold">In canali o conche</dt>
+            <dd className="text-[color:var(--hmr-muted)]">Canali e conche: la neve si accumula e il seppellimento è più profondo</dd>
+          </div>
+        </dl>
+      </InfoButton>
 
       <InfoButton
         label={`Profilo, ${steep.length} ${steep.length === 1 ? "tratto ripido" : "tratti ripidi"} ed esposizioni`}
@@ -400,13 +442,13 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
       </InfoButton>
 
       {model?.image ? (
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={modelOn} onChange={(e) => setModelOn(e.target.checked)} />
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" className="h-5 w-5 accent-[color:var(--hmr-accent)]" checked={modelOn} onChange={(e) => setModelOn(e.target.checked)} />
           Mostra distacchi e scorrimento sulla mappa
         </label>
       ) : null}
       {modelOn && model?.image ? (
-        <ul className="flex flex-wrap gap-x-3 text-[10.5px] text-[color:var(--hmr-muted)]">
+        <ul className="flex flex-wrap gap-x-3 text-[11px] text-[color:var(--hmr-muted)]">
           <li className="flex items-center gap-1">
             <span className="inline-block h-2 w-2 rounded-sm" style={{ border: "1.5px solid #fff", outline: "1px solid #0f172a" }} />
             zona di distacco (contorno)
@@ -429,7 +471,7 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
             Bollettino: {bulletin.label}
             {wind ? ` · vento da ${ASPECT_IT[ASPECT_ORDER[Math.round(wind.fromDeg / 45) % 8]]} fino a ${Math.round(wind.kmh / 5) * 5} km/h a 3000 m: pendii sottovento caricati` : " · vento in quota debole o non disponibile"}
           </p>
-          <ul className="flex flex-wrap gap-x-2.5 text-[10.5px] text-[color:var(--hmr-muted)]" aria-label="Livelli di pericolo della traccia">
+          <ul className="flex flex-wrap gap-x-2.5 text-[11px] text-[color:var(--hmr-muted)]" aria-label="Livelli di pericolo della traccia">
             {([1, 2, 3, 4, 5] as RiskLevel[]).map((l) => (
               <li key={l} className="flex items-center gap-1">
                 <span className="inline-block h-2 w-2 rounded-full" style={{ background: RISK_COLORS[l] }} />
@@ -447,15 +489,15 @@ export default function V2SkiTerrainPanel({ ascentCoords, descentCoords, onRiskS
           ) : (
             <p className="text-[11px]">Nessun tratto da livello 3 in su con il bollettino di oggi.</p>
           )}
-          <label className="flex items-center gap-1.5">
-            <input type="checkbox" checked={colorOn} onChange={(e) => setColorOn(e.target.checked)} />
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" className="h-5 w-5 accent-[color:var(--hmr-accent)]" checked={colorOn} onChange={(e) => setColorOn(e.target.checked)} />
             Colora la traccia per pericolo (5 livelli)
           </label>
         </>
       ) : (
         <p className="text-[11px] text-[color:var(--hmr-muted)]">Nessun bollettino per la zona oggi: mostro solo pendenze ed esposizioni.</p>
       )}
-      <p className="text-[10px] leading-snug text-[color:var(--hmr-faint)]">
+      <p className="text-[11px] leading-snug text-[color:var(--hmr-faint)]">
         Calcolo indicativo (pendenza del terreno dal DEM, metodo di riduzione semplificato sul bollettino del punto di partenza;
         {model ? ` zone di distacco e scorrimento simulati su griglia di ${Math.round(model.cellM)} m, ${model.zones} zone nell'area` : " pendii a monte entro 500 m"}).
         Il modello conosce il terreno, non il manto nevoso né il bosco. Non sostituisce la valutazione sul posto né la formazione.

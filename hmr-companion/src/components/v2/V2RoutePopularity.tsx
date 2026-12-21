@@ -91,7 +91,7 @@ export default function V2RoutePopularity({
               key={i}
               type="button"
               onClick={() => onPickAlternative(a)}
-              className="ui-chip !min-h-[28px] !px-2.5 !text-[11.5px]"
+              className="ui-chip !px-2.5 !text-[12px]"
               title="Variante più frequentata secondo la heatmap"
             >
               Variante più battuta · {a.length_km.toFixed(1)} km · {a.popularity!.community_pct}%

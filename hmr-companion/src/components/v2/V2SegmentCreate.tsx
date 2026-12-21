@@ -204,12 +204,12 @@ export default function V2SegmentCreate({ source }: { source: Source | null }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col lg:flex-row">
-      <aside className="order-2 min-h-0 flex-1 space-y-4 overflow-y-auto p-4 lg:order-1 lg:w-[400px] lg:flex-none">
+      <aside className="order-2 min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 lg:order-1 lg:w-[400px] lg:flex-none">
         <div>
-          <Link href="/v2/segmenti" className="text-[12px] text-[color:var(--hmr-muted)]">
+          <Link href="/v2/segmenti" className="-ml-2 inline-flex min-h-[44px] items-center px-2 text-[13px] text-[color:var(--hmr-muted)] active:text-[color:var(--hmr-text)]">
             ← Segmenti
           </Link>
-          <h1 className="mt-1 text-xl font-semibold">Nuovo segmento</h1>
+          <h1 className="text-xl font-semibold">Nuovo segmento</h1>
           <p className="text-[12px] text-[color:var(--hmr-muted)]">
             {loaded ? `Da: ${loaded.name}` : "Caricamento traccia…"} · tocca la mappa vicino alla traccia per spostare
             partenza o arrivo.
@@ -219,11 +219,11 @@ export default function V2SegmentCreate({ source }: { source: Source | null }) {
         {samples ? (
           <>
             <Profile km={samples.km} ele={ele} a={range[0]} b={range[1]} />
-            <label className="block text-[12px]">
+            <label className="block text-[12px] tabular-nums">
               Partenza · km {kmA.toFixed(2)}
               <input
                 type="range"
-                className="w-full"
+                className="h-11 w-full accent-[color:var(--hmr-accent)]"
                 min={0}
                 max={n - 2}
                 value={range[0]}
@@ -233,11 +233,11 @@ export default function V2SegmentCreate({ source }: { source: Source | null }) {
                 }}
               />
             </label>
-            <label className="block text-[12px]">
+            <label className="block text-[12px] tabular-nums">
               Arrivo · km {kmB.toFixed(2)}
               <input
                 type="range"
-                className="w-full"
+                className="h-11 w-full accent-[color:var(--hmr-accent)]"
                 min={1}
                 max={n - 1}
                 value={range[1]}
@@ -287,7 +287,7 @@ export default function V2SegmentCreate({ source }: { source: Source | null }) {
             ) : null}
 
             {stats ? (
-              <div className="grid grid-cols-4 gap-2 text-center">
+              <div className="grid grid-cols-2 gap-2 text-center min-[420px]:grid-cols-4">
                 {[
                   [formatDistance(stats.length_m), "lunghezza"],
                   stats.avg_grade_pct < -2 ? [`${stats.elev_loss_m} m`, "D−"] : [`${stats.elev_gain_m} m`, "D+"],
@@ -295,8 +295,8 @@ export default function V2SegmentCreate({ source }: { source: Source | null }) {
                   [`${stats.max_grade_pct}%`, "max"],
                 ].map(([v, l]) => (
                   <div key={l} className="ui-card px-1 py-2">
-                    <div className="text-[14px] font-semibold">{v}</div>
-                    <div className="text-[10.5px] text-[color:var(--hmr-muted)]">{l}</div>
+                    <div className="text-[14px] font-semibold tabular-nums">{v}</div>
+                    <div className="text-[11px] text-[color:var(--hmr-muted)]">{l}</div>
                   </div>
                 ))}
               </div>
@@ -304,7 +304,7 @@ export default function V2SegmentCreate({ source }: { source: Source | null }) {
 
             <label className="block text-[12px]">
               Nome
-              <input className="ui-input mt-1 w-full" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+              <input className="ui-input mt-1 w-full" value={name} maxLength={120} autoComplete="off" enterKeyHint="done" onChange={(e) => setName(e.target.value)} />
             </label>
             <label className="block text-[12px]">
               Sport
@@ -320,12 +320,12 @@ export default function V2SegmentCreate({ source }: { source: Source | null }) {
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2 text-[12.5px]">
-              <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} />
+            <label className="flex min-h-[44px] items-center gap-2 text-[12.5px]">
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[color:var(--hmr-accent)]" checked={priv} onChange={(e) => setPriv(e.target.checked)} />
               Privato (classifica visibile solo a me)
             </label>
 
-            {err ? <p className="text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
+            {err ? <p role="alert" className="text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
             <button
               type="button"
               className="ui-btn ui-btn-primary w-full"
@@ -335,7 +335,7 @@ export default function V2SegmentCreate({ source }: { source: Source | null }) {
               {busy ? "Creo e cerco i passaggi…" : "Crea segmento"}
             </button>
             {stats && stats.length_m < 200 ? (
-              <p className="text-[11.5px] text-[color:var(--hmr-muted)]">Serve almeno 200 m.</p>
+              <p className="text-[12px] text-[color:var(--hmr-muted)]">Serve almeno 200 m.</p>
             ) : null}
           </>
         ) : err ? (
@@ -345,7 +345,7 @@ export default function V2SegmentCreate({ source }: { source: Source | null }) {
         )}
       </aside>
 
-      <div className="relative order-1 h-[40vh] shrink-0 lg:order-2 lg:h-auto lg:flex-1">
+      <div className="relative order-1 h-[40dvh] shrink-0 lg:order-2 lg:h-auto lg:flex-1">
         <V2PlanMap
           waypoints={[]}
           routeCoords={samples ? (samples.pts.map((p) => [p[0], p[1]]) as [number, number][]) : null}

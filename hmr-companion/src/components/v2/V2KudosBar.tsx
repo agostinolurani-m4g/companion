@@ -37,7 +37,7 @@ function Avatar({ p, size = 22 }: { p: FeedPerson; size?: number }) {
     <img src={p.avatar_url} alt="" width={size} height={size} className="rounded-full object-cover" style={{ width: size, height: size }} />
   ) : (
     <span
-      className="grid shrink-0 place-items-center rounded-full bg-[color:var(--hmr-elev)] text-[10px] font-semibold"
+      className="grid shrink-0 place-items-center rounded-full bg-[color:var(--hmr-elev)] text-[11px] font-semibold"
       style={{ width: size, height: size }}
       aria-hidden
     >
@@ -242,7 +242,7 @@ export default function V2KudosBar({ itemType, itemId, initial }: Props) {
         <button
           type="button"
           onClick={() => void showPeople()}
-          className="mt-1.5 block text-left text-[12px] text-[color:var(--hmr-muted)] hover:text-[color:var(--hmr-text)]"
+          className="-mb-1 mt-0.5 flex min-h-[44px] items-center text-left text-[12px] text-[color:var(--hmr-muted)] hover:text-[color:var(--hmr-text)] active:text-[color:var(--hmr-text)]"
         >
           Complimenti da {summary}
         </button>
@@ -253,7 +253,7 @@ export default function V2KudosBar({ itemType, itemId, initial }: Props) {
             <li key={p.username}>
               <Link
                 href={`/v2/u/${encodeURIComponent(p.username)}`}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--hmr-border)] py-0.5 pl-0.5 pr-2 text-[11.5px] hover:border-[color:var(--hmr-faint)]"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[color:var(--hmr-border)] py-0.5 pl-0.5 pr-2.5 text-[12px] hover:border-[color:var(--hmr-faint)]"
               >
                 <Avatar p={p} size={18} />
                 {p.display_name}
@@ -268,7 +268,7 @@ export default function V2KudosBar({ itemType, itemId, initial }: Props) {
           {hidden > 0 ? (
             <button
               type="button"
-              className="text-[12px] text-[color:var(--hmr-accent)] hover:underline"
+              className="flex min-h-[44px] items-center text-[12px] text-[color:var(--hmr-accent)] hover:underline active:underline"
               onClick={() => {
                 setExpanded(true);
                 if (!full) void loadAll();
@@ -282,18 +282,18 @@ export default function V2KudosBar({ itemType, itemId, initial }: Props) {
               <li key={c.id} className="flex items-start gap-2">
                 <Avatar p={c.user} />
                 <div className="min-w-0 flex-1 leading-snug">
-                  <Link href={`/v2/u/${encodeURIComponent(c.user.username)}`} className="font-semibold hover:underline">
+                  <Link href={`/v2/u/${encodeURIComponent(c.user.username)}`} className="font-semibold hover:underline active:underline">
                     {c.user.display_name} <V2CertBadge username={c.user.username} />
                   </Link>{" "}
                   {editId === c.id ? (
-                    <span className="mt-1 flex items-end gap-2">
+                    <span className="mt-1 flex flex-wrap items-end gap-2">
                       <textarea
                         value={editDraft}
                         onChange={(e) => setEditDraft(e.target.value.slice(0, COMMENT_MAX_LEN))}
                         rows={2}
                         autoFocus
                         aria-label="Modifica commento"
-                        className="min-h-[44px] flex-1 resize-y rounded-md border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-2.5 py-1.5 text-[13px] outline-none focus:border-[color:var(--hmr-accent)]"
+                        className="min-h-[44px] min-w-0 basis-full resize-y rounded-md border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-2.5 py-1.5 text-[16px] sm:text-[13px] outline-none focus:border-[color:var(--hmr-accent)]"
                       />
                       <button type="button" disabled={busy || !editDraft.trim()} onClick={() => void saveEdit()} className="ui-btn ui-btn-sm ui-btn-primary">
                         Salva
@@ -305,7 +305,7 @@ export default function V2KudosBar({ itemType, itemId, initial }: Props) {
                   ) : (
                     <>
                       <CommentText text={c.body} />
-                      <span className="ml-1.5 text-[10.5px] text-[color:var(--hmr-faint)]">
+                      <span className="ml-1.5 text-[11px] tabular-nums text-[color:var(--hmr-faint)]">
                         {timeAgoIt(c.created_at)}
                         {c.edited ? " · modificato" : ""}
                       </span>
@@ -316,7 +316,7 @@ export default function V2KudosBar({ itemType, itemId, initial }: Props) {
                             setEditId(c.id);
                             setEditDraft(c.body);
                           }}
-                          className="ml-1.5 inline-flex min-h-[24px] items-center text-[11px] text-[color:var(--hmr-faint)] hover:text-[color:var(--hmr-text)]"
+                          className="ml-1.5 inline-flex min-h-[44px] items-center px-1.5 text-[12px] text-[color:var(--hmr-muted)] hover:text-[color:var(--hmr-text)] active:text-[color:var(--hmr-text)]"
                         >
                           Modifica
                         </button>
@@ -326,7 +326,7 @@ export default function V2KudosBar({ itemType, itemId, initial }: Props) {
                         <button
                           type="button"
                           onClick={() => void remove(c.id)}
-                          className="ml-1.5 inline-flex min-h-[24px] items-center text-[11px] text-[color:var(--hmr-faint)] hover:text-[color:var(--hmr-danger)]"
+                          className="ml-1.5 inline-flex min-h-[44px] items-center px-1.5 text-[12px] text-[color:var(--hmr-muted)] hover:text-[color:var(--hmr-danger)] active:text-[color:var(--hmr-danger)]"
                           aria-label="Elimina commento"
                         >
                           Elimina
@@ -361,16 +361,17 @@ export default function V2KudosBar({ itemType, itemId, initial }: Props) {
             }}
             rows={1}
             maxLength={COMMENT_MAX_LEN}
+            enterKeyHint="send"
             placeholder="Scrivi un commento… usa @nome per citare"
             aria-label="Scrivi un commento"
-            className="min-h-[34px] flex-1 resize-y rounded-md border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-2.5 py-1.5 text-[12.5px] outline-none focus:border-[color:var(--hmr-accent)]"
+            className="min-h-[44px] min-w-0 flex-1 resize-y rounded-md border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-2.5 py-2 text-[16px] sm:text-[12.5px] outline-none focus:border-[color:var(--hmr-accent)]"
           />
           <button type="submit" disabled={busy || !draft.trim()} className="ui-btn ui-btn-sm ui-btn-primary">
             Invia
           </button>
         </form>
       ) : null}
-      {err ? <p className="mt-1 text-[11.5px] text-[color:var(--hmr-danger)]">{err}</p> : null}
+      {err ? <p className="mt-1 text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
     </div>
   );
 }

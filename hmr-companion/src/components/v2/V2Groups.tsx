@@ -239,10 +239,10 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
   const totalUnread = groups.reduce((n, g) => n + (g.muted ? 0 : (g.unread ?? 0)), 0);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
       <div className="mx-auto w-full max-w-3xl flex-1 p-4">
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-xl font-semibold">Gruppi</h1>
             <p className="mt-1 text-sm text-[color:var(--hmr-muted)]">
               Cerchi di amici, sezioni CAI o gruppi per una gita.
@@ -311,17 +311,19 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
               <div className="mt-4 hmr-panel rounded-lg border border-[color:var(--hmr-border)]/80 p-4">
                 <h2 className="text-sm font-medium">Crea un gruppo</h2>
                 <div className="mt-3 grid gap-3">
-                  <label className="grid gap-1 text-xs">
+                  <label className="grid gap-1 text-[12px]">
                     Nome
                     <input
                       value={form.name}
                       maxLength={80}
                       onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                       placeholder="es. Scialpinisti del bar"
+                      autoComplete="off"
+                      enterKeyHint="next"
                       className={INPUT}
                     />
                   </label>
-                  <label className="grid gap-1 text-xs">
+                  <label className="grid gap-1 text-[12px]">
                     Tipo
                     <select
                       value={form.type}
@@ -335,7 +337,7 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
                       ))}
                     </select>
                   </label>
-                  <label className="grid gap-1 text-xs">
+                  <label className="grid gap-1 text-[12px]">
                     Descrizione (opzionale)
                     <textarea
                       value={form.description}
@@ -346,7 +348,7 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
                     />
                   </label>
 
-                  <div className="grid gap-1 text-xs">
+                  <div className="grid gap-1 text-[12px]">
                     <span>Visibilità</span>
                     <div className="grid grid-cols-2 gap-2" role="group" aria-label="Visibilità del gruppo">
                       {(
@@ -363,7 +365,7 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
                           className={`ui-btn min-h-[44px] flex-col !items-start text-left ${form.visibility === o.v ? "ui-btn-primary" : ""}`}
                         >
                           <span>{o.label}</span>
-                          <span className="text-[10.5px] font-normal opacity-80">{o.hint}</span>
+                          <span className="text-[11px] font-normal opacity-80">{o.hint}</span>
                         </button>
                       ))}
                     </div>
@@ -386,7 +388,7 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
                   </div>
 
                   {following.length > 0 ? (
-                    <div className="grid gap-1 text-xs">
+                    <div className="grid gap-1 text-[12px]">
                       <span>Invita chi segui</span>
                       <div className="flex flex-wrap gap-2">
                         {following.map((p) => (
@@ -404,7 +406,7 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
                     </div>
                   ) : null}
 
-                  <div className="grid gap-1 text-xs">
+                  <div className="grid gap-1 text-[12px]">
                     <span>Aggiungi per username</span>
                     <div className="flex gap-2">
                       <input
@@ -413,6 +415,8 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
                         placeholder="es. ale"
                         autoCapitalize="none"
                         autoCorrect="off"
+                        autoComplete="off"
+                        enterKeyHint="done"
                         className={`${INPUT} min-w-0 flex-1`}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
@@ -432,6 +436,7 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
                     ) : null}
                   </div>
 
+                  {err ? <p role="alert" className="text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
                   <div className="flex gap-2">
                     <button type="button" disabled={creating} onClick={() => void createGroup()} className="ui-btn ui-btn-primary min-h-[44px] flex-1 disabled:opacity-50">
                       {creating ? "Creo…" : "Crea gruppo"}
@@ -480,21 +485,21 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className={`truncate ${badge ? "font-semibold" : "font-medium"}`}>{g.name}</span>
-                            <span className="shrink-0 rounded-full bg-[color:var(--hmr-faint)]/20 px-2 py-0.5 text-[10px] text-[color:var(--hmr-muted)]">
+                            <span className={`min-w-0 truncate ${badge ? "font-semibold" : "font-medium"}`}>{g.name}</span>
+                            <span className="shrink-0 rounded-full bg-[color:var(--hmr-faint)]/20 px-2 py-0.5 text-[11px] text-[color:var(--hmr-muted)]">
                               {g.type_label}
                             </span>
                             {g.visibility === "public" ? (
-                              <span className="shrink-0 rounded-full bg-[color:var(--hmr-faint)]/20 px-2 py-0.5 text-[10px] text-[color:var(--hmr-muted)]">Pubblico</span>
+                              <span className="shrink-0 rounded-full bg-[color:var(--hmr-faint)]/20 px-2 py-0.5 text-[11px] text-[color:var(--hmr-muted)]">Pubblico</span>
                             ) : null}
                           </div>
-                          <p className="mt-0.5 truncate text-xs text-[color:var(--hmr-muted)]">
+                          <p className="mt-0.5 truncate text-[12px] text-[color:var(--hmr-muted)]">
                             {g.last_message
                               ? `${g.last_message.from_user}: ${g.last_message.body}`
                               : `${g.member_count} membri · nessun messaggio`}
                           </p>
                         </div>
-                        <span className="flex shrink-0 flex-col items-end gap-1 text-[10px] text-[color:var(--hmr-muted)]">
+                        <span className="flex shrink-0 flex-col items-end gap-1 text-[11px] tabular-nums text-[color:var(--hmr-muted)]">
                           {formatTime(g.last_message?.created_at ?? g.updated_at)}
                           {badge ? (
                             <span aria-label={`${g.unread} messaggi non letti`} className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[color:var(--hmr-accent)] px-1.5 text-[11px] font-semibold text-[color:var(--hmr-bg)]">
@@ -536,7 +541,7 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
             </div>
 
             {joinMsg ? <p role="status" className="mt-3 text-[12.5px] text-[color:var(--hmr-muted)]">{joinMsg}</p> : null}
-            {discErr ? <p role="alert" className="mt-3 text-xs text-[color:var(--hmr-danger)]">{discErr}</p> : null}
+            {discErr ? <p role="alert" className="mt-3 text-[12px] text-[color:var(--hmr-danger)]">{discErr}</p> : null}
 
             {found === null ? (
               <div className="mt-4 animate-pulse space-y-3" aria-hidden>
@@ -566,7 +571,7 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">{g.name}</p>
-                        <p className="text-xs text-[color:var(--hmr-muted)]">
+                        <p className="text-[12px] text-[color:var(--hmr-muted)]">
                           {g.type_label} · {g.member_count} {g.member_count === 1 ? "membro" : "membri"}
                         </p>
                         {g.description ? <p className="mt-1 line-clamp-2 text-[12.5px] text-[color:var(--hmr-muted)]">{g.description}</p> : null}
@@ -596,7 +601,7 @@ export default function V2Groups({ username: _username, isAdmin: _isAdmin = fals
           </section>
         )}
 
-        {err ? <p role="alert" className="mt-4 text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+        {err && !showCreate ? <p role="alert" className="mt-4 text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
       </div>
     </div>
   );

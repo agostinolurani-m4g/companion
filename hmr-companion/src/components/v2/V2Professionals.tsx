@@ -42,7 +42,7 @@ export default function V2Professionals() {
   const sel = "min-h-[44px] w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-elev)] px-3 text-[16px]";
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4">
-      <h1 className="text-xl font-semibold">Professionisti verificati</h1>
+      <h1 className="break-words text-xl font-semibold">Professionisti verificati</h1>
       <p className="text-[12.5px] text-[color:var(--hmr-muted)]">HMR verifica il titolo dichiarato, non la qualit&agrave; del servizio: accordati direttamente con il professionista.</p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <select value={kind} onChange={(e) => setKind(e.target.value)} className={sel} aria-label="Tipo di titolo">
@@ -62,18 +62,18 @@ export default function V2Professionals() {
           ))}
         </select>
       </div>
-      {err ? <p className="text-[13px] text-[color:var(--hmr-danger)]">{err}</p> : null}
+      {err ? <p role="alert" className="text-[13px] text-[color:var(--hmr-danger)]">{err}</p> : null}
       {data && !data.professionals.length ? <p className="ui-card p-4 text-[13px] text-[color:var(--hmr-muted)]">Nessun professionista verificato con questi filtri.</p> : null}
       <ul className="space-y-2">
         {(data?.professionals ?? []).map((p) => (
           <li key={p.username}>
-            <Link href={`/v2/u/${encodeURIComponent(p.username)}`} className="ui-card block min-h-[44px] space-y-1 p-3.5 text-[13px]">
+            <Link href={`/v2/u/${encodeURIComponent(p.username)}`} className="ui-card block min-h-[44px] space-y-1 p-3.5 text-[13px] active:border-[color:var(--hmr-faint)]">
               <span className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
                 {p.display_name}
                 <V2CertBadge username={p.username} />
               </span>
               {p.certs.map((c) => (
-                <span key={c.id} className="block text-[12.5px] text-[color:var(--hmr-muted)]">
+                <span key={c.id} className="block break-words text-[12.5px] text-[color:var(--hmr-muted)]">
                   {c.title_label} · {c.issuer} ({c.region})
                   {c.reviewed_at ? ` · verificato il ${formatDateIt(c.reviewed_at)}` : ""}
                   {c.valid_until ? ` · scade il ${formatDateIt(c.valid_until)}` : ""}

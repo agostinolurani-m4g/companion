@@ -147,7 +147,7 @@ export default function V2GroupRsvp({ groupId, username, outings, groupName = ""
           const canEdit = o.owner === username || myRole === "owner" || myRole === "admin";
           return (
             <li key={o.id} className="ui-card p-3">
-              <Link href={`/v2/gite/${o.id}`} className="block text-[14px] font-semibold leading-snug hover:underline">
+              <Link href={`/v2/gite/${o.id}`} className="block break-words text-[14px] font-semibold leading-snug hover:underline active:underline">
                 {o.title}
               </Link>
               <p className="flex items-center gap-1.5 text-[12px] text-[color:var(--hmr-muted)]">
@@ -155,7 +155,7 @@ export default function V2GroupRsvp({ groupId, username, outings, groupName = ""
                 {dateLabel(o.outing_date, o.start_time)}
               </p>
               {editing === o.id ? (
-                <div className="mt-1.5 flex gap-2">
+                <div className="mt-1.5 flex flex-wrap gap-2">
                   <input
                     value={draft}
                     maxLength={160}
@@ -167,12 +167,14 @@ export default function V2GroupRsvp({ groupId, username, outings, groupName = ""
                     }}
                     placeholder="Ritrovo (es. parcheggio funivia)"
                     aria-label="Punto di ritrovo"
-                    className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 text-base"
+                    className="min-h-[44px] min-w-0 basis-full rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 text-base"
+                    enterKeyHint="done"
+                    autoComplete="off"
                   />
-                  <button type="button" onClick={() => void saveMeeting(o.id)} className="ui-btn ui-btn-primary ui-btn-sm min-h-[44px]">
+                  <button type="button" onClick={() => void saveMeeting(o.id)} className="ui-btn ui-btn-primary ui-btn-sm min-h-[44px] flex-1">
                     Salva
                   </button>
-                  <button type="button" onClick={() => setEditing(null)} className="ui-btn ui-btn-sm ui-btn-ghost min-h-[44px]">
+                  <button type="button" onClick={() => setEditing(null)} className="ui-btn ui-btn-sm ui-btn-ghost min-h-[44px] flex-1">
                     Annulla
                   </button>
                 </div>
@@ -187,7 +189,7 @@ export default function V2GroupRsvp({ groupId, username, outings, groupName = ""
                         setDraft(mp ?? "");
                         setEditing(o.id);
                       }}
-                      className="min-h-[44px] text-[color:var(--hmr-accent)]"
+                      className="min-h-[44px] px-1 text-[color:var(--hmr-accent)]"
                     >
                       {mp ? "Modifica" : "Imposta"}
                     </button>
@@ -219,14 +221,14 @@ export default function V2GroupRsvp({ groupId, username, outings, groupName = ""
                 )}
               </p>
               {by("yes").length || by("maybe").length ? (
-                <p className="mt-0.5 text-[12px]">
+                <p className="mt-0.5 flex flex-wrap text-[12px]">
                   {by("yes").map((e) => (
-                    <Link key={e.username} href={`/v2/u/${encodeURIComponent(e.username)}`} className="mr-2 font-medium hover:underline">
+                    <Link key={e.username} href={`/v2/u/${encodeURIComponent(e.username)}`} className="mr-2 inline-flex min-h-[44px] items-center font-medium hover:underline active:underline">
                       @{e.username}
                     </Link>
                   ))}
                   {by("maybe").map((e) => (
-                    <Link key={e.username} href={`/v2/u/${encodeURIComponent(e.username)}`} className="mr-2 text-[color:var(--hmr-muted)] hover:underline">
+                    <Link key={e.username} href={`/v2/u/${encodeURIComponent(e.username)}`} className="mr-2 inline-flex min-h-[44px] items-center text-[color:var(--hmr-muted)] hover:underline active:underline">
                       @{e.username}?
                     </Link>
                   ))}
@@ -241,7 +243,7 @@ export default function V2GroupRsvp({ groupId, username, outings, groupName = ""
           );
         })}
       </ul>
-      {err ? <p className="mt-1 text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
+      {err ? <p role="alert" className="mt-1 text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
     </section>
   );
 }

@@ -107,7 +107,7 @@ export default function V2ExploreAside({ explore }: Props) {
           })}
         </div>
         {scope.startsWith("group:") ? (
-          <p className="mt-1 text-[10px] text-[color:var(--hmr-muted)]">
+          <p className="mt-1 text-[11px] text-[color:var(--hmr-muted)]">
             Tracce = percorsi con almeno una gita registrata nel gruppo.
           </p>
         ) : null}
@@ -154,7 +154,7 @@ export default function V2ExploreAside({ explore }: Props) {
               setReportMode(false);
               setHighlightMode(!highlightMode);
             }}
-            className={`ui-btn ui-btn-sm col-span-2 ${highlightMode ? "!border-amber-500/50 !bg-amber-500/10 !text-amber-700" : ""}`}
+            className={`ui-btn ui-btn-sm col-span-2 ${highlightMode ? "!border-[color:var(--hmr-warn)]/50 !bg-[color:var(--hmr-warn)]/10 !text-[color:var(--hmr-warn)]" : ""}`}
           >
             <Icon name="star" size={15} />
             {highlightMode ? "Tocca il punto sulla mappa…" : "Consiglia un posto (highlight)"}

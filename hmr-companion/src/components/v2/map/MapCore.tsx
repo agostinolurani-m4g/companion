@@ -93,7 +93,7 @@ function CompassButton({
   return (
     <button
       type="button"
-      className="ui-glass pointer-events-auto grid h-10 w-10 place-items-center rounded-full text-[color:var(--hmr-danger)]"
+      className="ui-glass pointer-events-auto grid h-11 w-11 place-items-center rounded-full text-[color:var(--hmr-danger)]"
       onClick={onReset}
       aria-label="Orienta a nord"
       title="Orienta a nord"
@@ -925,12 +925,16 @@ export default function MapCore({
     >
       <div ref={containerRef} className="h-full w-full min-h-0" />
       {busy || tilesLoading ? <div className="v2-progress" aria-hidden /> : null}
-      <DataOverlayLegend overlays={sportOverlays} />
+      <div
+        className="pointer-events-none absolute left-2.5 z-20 flex flex-col items-start gap-1.5"
+        style={{ bottom: "calc(var(--v2-pad-b, 0px) + 2rem)" }}
+      >
+        <DataOverlayLegend overlays={sportOverlays} stacked />
       {criticalAvalancheVisible && criticalAvalancheRules ? (
-        <div className="ui-glass pointer-events-none absolute bottom-20 left-2.5 z-20 max-w-[260px] space-y-1 rounded-lg px-2.5 py-2 text-[10.5px]">
+        <div className="ui-glass pointer-events-none max-w-[min(260px,calc(100vw-5rem))] space-y-1 rounded-lg px-2.5 py-2 text-[11px]">
           <p className="font-semibold">Zone critiche oggi (EAWS × DEM)</p>
           {criticalAvalancheLabel ? (
-            <p className="text-[10px] text-[color:var(--hmr-muted)]">{criticalAvalancheLabel}</p>
+            <p className="text-[11px] text-[color:var(--hmr-muted)]">{criticalAvalancheLabel}</p>
           ) : null}
           <div className="mt-0.5 flex flex-col gap-0.5">
             {CRITICAL_AVALANCHE_LEGEND.map((item) => (
@@ -942,6 +946,7 @@ export default function MapCore({
           </div>
         </div>
       ) : null}
+      </div>
 
       {placeSearch ? (
         <div

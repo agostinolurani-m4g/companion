@@ -121,7 +121,7 @@ export default function V2AdminUsers() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
       <div className="mx-auto w-full max-w-3xl flex-1 p-4">
         <h1 className="text-xl font-semibold">Admin utenti</h1>
         <p className="mt-1 text-sm text-[color:var(--hmr-muted)]">
@@ -133,32 +133,38 @@ export default function V2AdminUsers() {
           className="hmr-panel mt-4 grid gap-3 rounded-lg border border-[color:var(--hmr-border)]/80 p-4 sm:grid-cols-2"
         >
           <h2 className="sm:col-span-2 text-sm font-medium">Nuovo utente</h2>
-          <label className="text-xs">
+          <label className="text-[12px]">
             <span className="text-[color:var(--hmr-muted)]">Username</span>
             <input
               required
               value={username}
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              enterKeyHint="next"
               onChange={(e) => setUsername(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-elev)] px-2 py-2 text-sm"
+              className="ui-input mt-1 w-full"
             />
           </label>
-          <label className="text-xs">
+          <label className="text-[12px]">
             <span className="text-[color:var(--hmr-muted)]">Password</span>
             <input
               required
               type="password"
               minLength={6}
+              autoComplete="new-password"
+              enterKeyHint="done"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-elev)] px-2 py-2 text-sm"
+              className="ui-input mt-1 w-full"
             />
           </label>
-          <label className="text-xs">
+          <label className="text-[12px]">
             <span className="text-[color:var(--hmr-muted)]">Ruolo</span>
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as AppUserRole)}
-              className="mt-1 w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-elev)] px-2 py-2 text-sm"
+              className="ui-input mt-1 w-full"
             >
               <option value="user">user</option>
               <option value="admin">admin</option>
@@ -167,14 +173,15 @@ export default function V2AdminUsers() {
           <button
             type="submit"
             disabled={creating}
-            className="self-end rounded-lg bg-[color:var(--hmr-warn)]/100/90 px-4 py-2 text-sm font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
+            className="ui-btn ui-btn-primary min-h-[44px] self-end disabled:opacity-50"
           >
             {creating ? "Creo…" : "Crea utente"}
           </button>
+          {err ? <p role="alert" className="text-[12px] text-[color:var(--hmr-danger)] sm:col-span-2">{err}</p> : null}
         </form>
 
         <section className="mt-6">
-          <h2 className="mb-3 text-xs font-medium uppercase tracking-wide text-[color:var(--hmr-muted)]">
+          <h2 className="mb-3 text-[12px] font-medium uppercase tracking-wide text-[color:var(--hmr-muted)]">
             Utenti ({users.length})
           </h2>
           {busy ? (
@@ -187,8 +194,8 @@ export default function V2AdminUsers() {
                   className="hmr-panel flex flex-col gap-2 rounded-xl border border-[color:var(--hmr-border)]/80 p-3 sm:flex-row sm:items-center"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium">{u.username}</p>
-                    <p className="text-xs text-[color:var(--hmr-muted)]">
+                    <p className="truncate font-medium">{u.username}</p>
+                    <p className="text-[12px] text-[color:var(--hmr-muted)]">
                       {u.role} · {u.active ? "attivo" : "disabilitato"}
                     </p>
                   </div>
@@ -196,28 +203,28 @@ export default function V2AdminUsers() {
                     <button
                       type="button"
                       onClick={() => void patchUser(u, { role: u.role === "admin" ? "user" : "admin" })}
-                      className="rounded-lg border border-[color:var(--hmr-border)] px-2 py-1 text-[11px]"
+                      className="ui-btn ui-btn-sm min-h-[44px] flex-1 sm:flex-none"
                     >
                       {u.role === "admin" ? "→ user" : "→ admin"}
                     </button>
                     <button
                       type="button"
                       onClick={() => void patchUser(u, { active: !u.active })}
-                      className="rounded-lg border border-[color:var(--hmr-border)] px-2 py-1 text-[11px]"
+                      className="ui-btn ui-btn-sm min-h-[44px] flex-1 sm:flex-none"
                     >
                       {u.active ? "Disabilita" : "Abilita"}
                     </button>
                     <button
                       type="button"
                       onClick={() => void resetPassword(u)}
-                      className="rounded-lg border border-[color:var(--hmr-border)] px-2 py-1 text-[11px]"
+                      className="ui-btn ui-btn-sm min-h-[44px] flex-1 sm:flex-none"
                     >
                       Reset pwd
                     </button>
                     <button
                       type="button"
                       onClick={() => void deleteUser(u)}
-                      className="rounded-lg border border-[color:var(--hmr-danger)]/40 px-2 py-1 text-[11px] text-[color:var(--hmr-danger)]"
+                      className="ui-btn ui-btn-sm min-h-[44px] flex-1 border-[color:var(--hmr-danger)]/40 text-[color:var(--hmr-danger)] sm:flex-none"
                     >
                       Elimina
                     </button>
@@ -233,7 +240,7 @@ export default function V2AdminUsers() {
         <section className="mt-6">
           <V2CertificationQueue />
         </section>
-        {err ? <p className="mt-4 text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+        {err ? <p role="alert" className="mt-4 text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
         {confirmDialog}
       </div>
     </div>

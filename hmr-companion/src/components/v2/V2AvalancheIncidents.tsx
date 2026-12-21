@@ -45,7 +45,7 @@ function IncidentItem({ i }: { i: AvalancheIncidentDto }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[11px] font-semibold text-[color:var(--hmr-text)]">{fmtDate(i.date)}</span>
         {i.danger_level ? (
-          <span className="rounded-full bg-[color:var(--hmr-warn)]/15 px-2 py-0.5 text-[10px] font-medium text-[color:var(--hmr-warn)]">
+          <span className="rounded-full bg-[color:var(--hmr-warn)]/15 px-2 py-0.5 text-[11px] font-medium text-[color:var(--hmr-warn)]">
             pericolo {i.danger_level} · {DANGER_LABEL[i.danger_level]}
           </span>
         ) : null}
@@ -55,10 +55,10 @@ function IncidentItem({ i }: { i: AvalancheIncidentDto }) {
           {i.place}
         </p>
       ) : null}
-      {facts.length ? <p className="mt-0.5 text-[10px] text-[color:var(--hmr-muted)]">{facts.join(" · ")}</p> : null}
+      {facts.length ? <p className="mt-0.5 text-[11px] text-[color:var(--hmr-muted)]">{facts.join(" · ")}</p> : null}
       {pe ? (
         <p
-          className={`mt-0.5 text-[10px] ${fatal ? "font-medium text-[color:var(--hmr-danger)]" : "text-[color:var(--hmr-muted)]"}`}
+          className={`mt-0.5 text-[11px] ${fatal ? "font-medium text-[color:var(--hmr-danger)]" : "text-[color:var(--hmr-muted)]"}`}
         >
           {pe}
         </p>
@@ -68,7 +68,7 @@ function IncidentItem({ i }: { i: AvalancheIncidentDto }) {
           {i.description}
         </p>
       ) : null}
-      <div className="mt-1 text-[10px]">
+      <div className="mt-1 text-[11px]">
         <a href={i.url} target="_blank" rel="noopener noreferrer" className="text-[color:var(--hmr-accent-2)] underline">
           Fonte: {i.source === "slf" ? "SLF" : i.source === "c2c" ? "camptocamp" : i.source}
         </a>
@@ -108,10 +108,10 @@ export default function V2AvalancheIncidents({ lat, lng, radiusKm = 10, bbox }: 
 
   if (failed) return null;
   if (!data) {
-    return <p className="mt-2 text-[10px] text-[color:var(--hmr-faint)]">Cerco gli incidenti da valanga…</p>;
+    return <p className="mt-2 text-[11px] text-[color:var(--hmr-faint)]">Cerco gli incidenti da valanga…</p>;
   }
   if (!data.incidents.length) {
-    return <p className="mt-2 text-[10px] text-[color:var(--hmr-muted)]">Nessun incidente da valanga storico registrato nei dintorni.</p>;
+    return <p className="mt-2 text-[11px] text-[color:var(--hmr-muted)]">Nessun incidente da valanga storico registrato nei dintorni.</p>;
   }
 
   const s = data.summary;
@@ -133,7 +133,7 @@ export default function V2AvalancheIncidents({ lat, lng, radiusKm = 10, bbox }: 
           <span className="block text-[12px] font-semibold text-[color:var(--hmr-text)]">
             Incidenti valanghe nei dintorni · {data.total}
           </span>
-          <span className="flex flex-wrap items-center gap-1.5 text-[10px] text-[color:var(--hmr-muted)]">
+          <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-[color:var(--hmr-muted)]">
             {thisSeason} in questa stagione · {s.caught} travolti · {s.killed} morti
             {s.killed > 0 ? <span className="font-medium text-[color:var(--hmr-danger)]">⚠ anche mortali</span> : null}
           </span>
@@ -149,7 +149,7 @@ export default function V2AvalancheIncidents({ lat, lng, radiusKm = 10, bbox }: 
               <IncidentItem key={i.id} i={i} />
             ))}
           </ul>
-          <p className="mt-1 text-[9px] text-[color:var(--hmr-faint)]">
+          <p className="mt-1 text-[11px] text-[color:var(--hmr-faint)]">
             Fonti: {attributions.join(" · ")}. Dati storici, non predittivi: l&apos;assenza di incidenti non indica sicurezza.
             Valuta sempre bollettino, neve e terreno.
           </p>

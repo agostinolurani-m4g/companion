@@ -73,7 +73,7 @@ export default function V2RouteAccess({ c2cRouteId }: Props) {
           ) : null}
         </p>
       ))}
-      <p className="text-[9px] text-[color:var(--hmr-faint)]">{data.attribution}</p>
+      <p className="text-[11px] text-[color:var(--hmr-faint)]">{data.attribution}</p>
     </div>
   );
 }

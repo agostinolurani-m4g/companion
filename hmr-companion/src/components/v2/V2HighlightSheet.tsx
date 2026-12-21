@@ -72,7 +72,7 @@ export function V2HighlightSheet({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
       <div
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-panel)] sm:rounded-2xl"
+        className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl pb-[var(--safe-bottom,0px)] border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={h?.name ?? "Highlight"}
@@ -202,7 +202,7 @@ export function V2HighlightCreateSheet({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
       <div
-        className="max-h-[85vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-panel)] p-4 sm:rounded-2xl"
+        className="max-h-[85dvh] w-full max-w-lg space-y-3 overflow-y-auto overscroll-contain rounded-t-2xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] p-4 pb-[max(1rem,var(--safe-bottom,0px))] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label="Nuovo highlight"
@@ -223,7 +223,9 @@ export function V2HighlightCreateSheet({
           onChange={(e) => setName(e.target.value)}
           placeholder="Nome (es. Belvedere sul lago)"
           maxLength={100}
-          className="w-full rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm"
+          enterKeyHint="next"
+          autoComplete="off"
+          className="ui-input"
         />
         <textarea
           value={tip}
@@ -231,14 +233,14 @@ export function V2HighlightCreateSheet({
           placeholder="Il tuo consiglio (quando andarci, cosa vedere, a cosa fare attenzione)"
           rows={3}
           maxLength={600}
-          className="w-full rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm"
+          className="w-full rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-base sm:text-sm"
         />
-        <label className="grid gap-1 text-xs">
+        <label className="grid gap-1 text-[12px]">
           Per quale sport
           <select
             value={sport}
             onChange={(e) => setSport(e.target.value)}
-            className="rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm"
+            className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-base sm:text-sm"
           >
             <option value="">Tutti gli sport</option>
             {USER_ROUTE_ACTIVITIES.map((a) => (
@@ -250,7 +252,7 @@ export function V2HighlightCreateSheet({
         </label>
         {photos.length ? (
           <div>
-            <p className="mb-1 text-xs">Foto di copertina (dalle foto vicine)</p>
+            <p className="mb-1 text-[12px]">Foto di copertina (dalle foto vicine)</p>
             <div className="ui-no-scrollbar flex gap-1.5 overflow-x-auto">
               {photos.map((p) => (
                 <button
@@ -267,7 +269,7 @@ export function V2HighlightCreateSheet({
             </div>
           </div>
         ) : (
-          <p className="text-[11px] text-[color:var(--hmr-faint)]">
+          <p className="text-[11.5px] text-[color:var(--hmr-faint)]">
             Nessuna foto qui vicino: aggiungine una con &quot;Aggiungi foto&quot; e diventerà la copertina.
           </p>
         )}
@@ -275,7 +277,7 @@ export function V2HighlightCreateSheet({
           type="button"
           onClick={submit}
           disabled={busy || name.trim().length < 3}
-          className="w-full rounded-lg bg-[color:var(--hmr-accent)] py-2.5 text-xs font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
+          className="min-h-[44px] w-full rounded-lg bg-[color:var(--hmr-accent)] py-2.5 text-[13px] font-semibold text-[color:var(--hmr-accent-ink)] disabled:opacity-50 active:opacity-80"
         >
           {busy ? "Salvo…" : "Pubblica highlight"}
         </button>

@@ -21,7 +21,7 @@ const rowCls =
 
 export function DemoBadge() {
   return (
-    <span className="rounded-full bg-[color:var(--hmr-accent-dim)] px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide text-[color:var(--hmr-accent)]">
+    <span className="rounded-full bg-[color:var(--hmr-accent-dim)] px-1.5 py-px text-[11px] font-bold uppercase tracking-wide text-[color:var(--hmr-accent)]">
       Demo
     </span>
   );
@@ -74,13 +74,13 @@ export default function V2MoreSheet({ open, onClose, profileHref, isAdmin, unrea
   return (
     <>
       <div className="fixed inset-0 z-[60] lg:hidden" role="presentation">
-        <div className="absolute inset-0 bg-black/55" onClick={onClose} aria-hidden />
+        <div className="absolute inset-0 bg-black/55" onPointerDown={onClose} aria-hidden />
         <div
           ref={panelRef}
           role="dialog"
           aria-modal="true"
           aria-label="Altro"
-          className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-2xl border-t border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-2 pt-2"
+          className="absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-2xl border-t border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-2 pt-2"
           style={{ paddingBottom: "calc(var(--safe-bottom) + 12px)" }}
         >
           <div className="mx-auto mb-1 h-1 w-10 rounded-full bg-[color:var(--hmr-border)]" aria-hidden />
@@ -107,7 +107,7 @@ export default function V2MoreSheet({ open, onClose, profileHref, isAdmin, unrea
             <Icon name={showNotes ? "chevronUp" : "chevronDown"} size={18} />
           </button>
           {showNotes ? (
-            <div className="mx-1 mb-1 max-h-[45dvh] overflow-y-auto rounded-lg border border-[color:var(--hmr-border)]">
+            <div className="mx-1 mb-1 max-h-[45dvh] overflow-y-auto overscroll-contain rounded-lg border border-[color:var(--hmr-border)]">
               <V2NotificationsList onNavigate={onClose} />
             </div>
           ) : null}

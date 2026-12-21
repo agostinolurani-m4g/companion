@@ -10,7 +10,7 @@ export default function ErrorState({
 }) {
   return (
     <div role="alert" className="flex flex-col items-center gap-2 px-4 py-6 text-center">
-      <span className="text-red-500">
+      <span className="text-[color:var(--hmr-danger)]">
         <Icon name="alert" size={28} />
       </span>
       <p className="text-sm">{message}</p>

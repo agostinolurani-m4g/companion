@@ -114,21 +114,21 @@ export default function V2SkiOutingPanel({
       className={`rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)] p-2.5 ${className}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
+        <p className="text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
           Gite su questo percorso
         </p>
         {canRegister ? (
           <button
             type="button"
             onClick={() => setShowForm((v) => !v)}
-            className="rounded-lg border border-[color:var(--hmr-accent)]/50 px-2 py-0.5 text-[10px] text-[color:var(--hmr-accent)]"
+            className="min-h-11 rounded-lg border border-[color:var(--hmr-accent)]/50 px-3 py-1 text-[12px] text-[color:var(--hmr-accent)]"
           >
             {showForm ? "Annulla" : "+ Aggiungi gita"}
           </button>
         ) : null}
       </div>
 
-      <p className="mt-1 text-[10px] text-[color:var(--hmr-muted)]">
+      <p className="mt-1 text-[11px] text-[color:var(--hmr-muted)]">
         Il percorso è la traccia riusabile; ogni gita registra data, neve e compagni.
       </p>
 
@@ -145,17 +145,17 @@ export default function V2SkiOutingPanel({
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-xs font-medium">{o.title}</span>
-                <span className="shrink-0 text-[10px] text-[color:var(--hmr-muted)]">
+                <span className="shrink-0 text-[11px] text-[color:var(--hmr-muted)]">
                   {formatOutingDate(o.outing_date)}
                 </span>
               </div>
               {o.story ? (
-                <p className="mt-0.5 line-clamp-2 text-[10px] text-[color:var(--hmr-muted)]">
+                <p className="mt-0.5 line-clamp-2 text-[11px] text-[color:var(--hmr-muted)]">
                   {o.story}
                 </p>
               ) : null}
               {o.participants.length > 0 ? (
-                <p className="mt-0.5 text-[10px] text-[color:var(--hmr-faint)]">
+                <p className="mt-0.5 text-[11px] text-[color:var(--hmr-faint)]">
                   {o.participants.join(", ")}
                 </p>
               ) : null}
@@ -171,27 +171,27 @@ export default function V2SkiOutingPanel({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={`Titolo gita (default: ${routeName})`}
-            className="w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-2 py-1.5 text-xs"
+            className="ui-input"
           />
           <input
             type="date"
             value={outingDate}
             onChange={(e) => setOutingDate(e.target.value)}
-            className="w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-2 py-1.5 text-xs"
+            className="ui-input"
           />
           <textarea
             value={snowNotes}
             onChange={(e) => setSnowNotes(e.target.value)}
             rows={2}
             placeholder="Condizioni neve, valanghe, note…"
-            className="w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-2 py-1.5 text-xs"
+            className="ui-input py-2"
           />
           <input
             type="text"
             value={participantsText}
             onChange={(e) => setParticipantsText(e.target.value)}
             placeholder="Compagni (username separati da virgola)"
-            className="w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-2 py-1.5 text-xs"
+            className="ui-input"
           />
           {groups.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
@@ -208,8 +208,8 @@ export default function V2SkiOutingPanel({
                     }
                     className={
                       on
-                        ? "rounded-lg bg-[color:var(--hmr-accent)] px-2 py-0.5 text-[10px] text-[color:var(--hmr-bg)]"
-                        : "rounded-lg border border-[color:var(--hmr-border)] px-2 py-0.5 text-[10px] text-[color:var(--hmr-muted)]"
+                        ? "min-h-11 rounded-lg bg-[color:var(--hmr-accent)] px-3 py-1 text-[12px] text-[color:var(--hmr-bg)]"
+                        : "min-h-11 rounded-lg border border-[color:var(--hmr-border)] px-3 py-1 text-[12px] text-[color:var(--hmr-muted)]"
                     }
                   >
                     {g.name}
@@ -222,7 +222,7 @@ export default function V2SkiOutingPanel({
             type="button"
             disabled={saveBusy}
             onClick={() => void submitOuting()}
-            className="w-full rounded-lg bg-[color:var(--hmr-accent)] px-3 py-1.5 text-xs font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
+            className="min-h-11 w-full rounded-lg bg-[color:var(--hmr-accent)] px-3 py-1.5 text-xs font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
           >
             {saveBusy ? "Salvo…" : "Aggiungi gita"}
           </button>

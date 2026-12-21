@@ -39,13 +39,13 @@ function sheetHeightStyle(snap: SheetSnap, reserveProfileStrip: boolean): CSSPro
   const maxH = mobileSheetMaxHeight(reserveProfileStrip);
   if (snap === "peek") {
     return {
-      height: "max(6.25rem, calc(10vh + var(--safe-bottom)))",
+      height: "max(6.25rem, calc(10dvh + var(--safe-bottom)))",
       maxHeight: maxH,
     };
   }
   if (snap === "half") {
     return {
-      height: `min(calc(36vh + var(--safe-bottom)), ${maxH})`,
+      height: `min(calc(36dvh + var(--safe-bottom)), ${maxH})`,
       maxHeight: maxH,
     };
   }
@@ -172,7 +172,7 @@ export default function BottomSheet({
     >
       <div className="flex min-h-0 shrink-0 flex-col border-b border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-surface)]">
         <div
-          className="hmr-grab flex touch-none flex-col items-center gap-1 px-3 pt-1.5 pb-0.5 select-none"
+          className="hmr-grab flex min-h-9 touch-none flex-col items-center justify-center gap-1 px-3 select-none"
           onPointerDown={onGrabPointerDown}
           onPointerMove={onGrabPointerMove}
           onPointerUp={onGrabPointerUp}
@@ -189,7 +189,7 @@ export default function BottomSheet({
                 title="Espandi pannello"
                 aria-label="Espandi pannello"
                 onClick={expandSheet}
-                className="hmr-btn hmr-tap !min-h-[2rem] !min-w-[2rem] touch-manipulation px-2 py-1 text-sm leading-none"
+                className="hmr-btn hmr-tap !min-h-[2rem] !min-w-[2rem] touch-manipulation px-2 py-1 text-sm leading-none pointer-coarse:!min-h-11 pointer-coarse:!min-w-11"
               >
                 ↑
               </button>
@@ -200,7 +200,7 @@ export default function BottomSheet({
                 title="Riduci pannello"
                 aria-label="Riduci pannello"
                 onClick={collapseSheet}
-                className="hmr-btn hmr-tap !min-h-[2rem] !min-w-[2rem] touch-manipulation px-2 py-1 text-sm leading-none"
+                className="hmr-btn hmr-tap !min-h-[2rem] !min-w-[2rem] touch-manipulation px-2 py-1 text-sm leading-none pointer-coarse:!min-h-11 pointer-coarse:!min-w-11"
               >
                 ↓
               </button>

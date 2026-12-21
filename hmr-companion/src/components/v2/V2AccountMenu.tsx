@@ -27,7 +27,7 @@ export function useLogout(): [() => Promise<void>, React.ReactNode] {
 }
 
 const itemCls =
-  "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[14px] text-[color:var(--hmr-text)] hover:bg-[color:var(--hmr-elev)]";
+  "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[14px] text-[color:var(--hmr-text)] hover:bg-[color:var(--hmr-elev)] active:bg-[color:var(--hmr-elev)]";
 
 type Props = { initial: string; username?: string; profileHref: string; active: boolean };
 

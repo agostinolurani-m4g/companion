@@ -117,8 +117,8 @@ export default function V2GroupMembers({ groupId, username, myRole, members, onC
     });
 
   return (
-    <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
-      {notice ? <p role="status" className="mb-2 text-xs text-[color:var(--hmr-muted)]">{notice}</p> : null}
+    <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      {notice ? <p role="status" className="mb-2 text-[12px] text-[color:var(--hmr-muted)]">{notice}</p> : null}
 
       {canApprove && requests.length > 0 ? (
         <section className="mb-4" aria-label="Richieste di ingresso">
@@ -126,11 +126,11 @@ export default function V2GroupMembers({ groupId, username, myRole, members, onC
           <ul className="space-y-1.5">
             {requests.map((r) => (
               <li key={r.username} className="ui-card p-3 text-[13px]">
-                <p>
-                  <Link href={`/v2/u/${encodeURIComponent(r.username)}`} className="font-medium hover:underline">
+                <p className="flex flex-wrap items-center gap-x-1">
+                  <Link href={`/v2/u/${encodeURIComponent(r.username)}`} className="inline-flex min-h-[44px] items-center font-medium hover:underline active:underline">
                     @{r.username}
                   </Link>{" "}
-                  <span className="text-[11.5px] text-[color:var(--hmr-muted)]">· {timeAgoIt(r.created_at)}</span>
+                  <span className="text-[12px] text-[color:var(--hmr-muted)]">· {timeAgoIt(r.created_at)}</span>
                 </p>
                 {r.message ? <p className="mt-0.5 text-[12.5px] text-[color:var(--hmr-muted)]">&ldquo;{r.message}&rdquo;</p> : null}
                 <div className="mt-2 flex gap-2">
@@ -158,6 +158,8 @@ export default function V2GroupMembers({ groupId, username, myRole, members, onC
               aria-label="Username da invitare"
               autoCapitalize="none"
               autoCorrect="off"
+              autoComplete="off"
+              enterKeyHint="send"
               className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 text-base"
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -184,13 +186,13 @@ export default function V2GroupMembers({ groupId, username, myRole, members, onC
           const asking = confirm?.target === m.username ? confirm.kind : null;
           return (
             <li key={m.username} className="ui-card p-3">
-              <div className="flex min-h-[32px] items-center gap-2">
-                <Link href={`/v2/u/${encodeURIComponent(m.username)}`} className="min-w-0 truncate text-sm font-medium hover:text-[color:var(--hmr-accent)]">
+              <div className="flex min-h-[44px] items-center gap-2">
+                <Link href={`/v2/u/${encodeURIComponent(m.username)}`} className="flex min-h-[44px] min-w-0 items-center truncate text-sm font-medium hover:text-[color:var(--hmr-accent)] active:text-[color:var(--hmr-accent)]">
                   @{m.username}
                 </Link>
                 <V2CertBadge username={m.username} />
-                {isMe ? <span className="text-[10.5px] text-[color:var(--hmr-muted)]">(tu)</span> : null}
-                <span className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-[10.5px] ${m.role === "member" ? "text-[color:var(--hmr-muted)]" : "bg-[color:var(--hmr-accent)]/15 text-[color:var(--hmr-accent)]"}`}>
+                {isMe ? <span className="shrink-0 text-[11px] text-[color:var(--hmr-muted)]">(tu)</span> : null}
+                <span className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] ${m.role === "member" ? "text-[color:var(--hmr-muted)]" : "bg-[color:var(--hmr-accent)]/15 text-[color:var(--hmr-accent)]"}`}>
                   {ROLE_LABEL[m.role]}
                 </span>
               </div>
@@ -218,7 +220,7 @@ export default function V2GroupMembers({ groupId, username, myRole, members, onC
                   </div>
                 </div>
               ) : canRemove || canLeave || ownerActions ? (
-                <div className="mt-1 flex flex-wrap gap-x-1 gap-y-0">
+                <div className="flex flex-wrap gap-x-1 gap-y-0">
                   {ownerActions && m.role === "member" ? (
                     <button type="button" disabled={!!busy} onClick={() => void patchMember(m.username, "promote")} className="ui-btn ui-btn-sm ui-btn-ghost min-h-[44px]">
                       Rendi admin

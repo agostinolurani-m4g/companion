@@ -125,7 +125,7 @@ export default function V2GroupInviteLinks({ groupId }: { groupId: string }) {
           {links.map((l) => (
             <li key={l.id} className="ui-card flex min-h-[44px] items-center gap-2 px-3 py-1.5 text-[13px]">
               <span className="min-w-0 flex-1 truncate">
-                Link di @{l.created_by} <span className="text-[11.5px] text-[color:var(--hmr-muted)]">· {expiresLabel(l.expires_at)}</span>
+                Link di @{l.created_by} <span className="text-[12px] text-[color:var(--hmr-muted)]">· {expiresLabel(l.expires_at)}</span>
               </span>
               <button type="button" onClick={() => void revoke(l.id)} className="ui-btn ui-btn-sm ui-btn-ghost min-h-[44px] text-[color:var(--hmr-danger)]">
                 Revoca

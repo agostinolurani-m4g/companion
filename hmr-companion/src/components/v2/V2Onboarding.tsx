@@ -114,7 +114,7 @@ export default function V2Onboarding() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="onb-title"
-        className="v2-onb relative w-full max-w-md rounded-t-2xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] p-5 shadow-2xl sm:rounded-2xl"
+        className="v2-onb relative max-h-[100dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] p-5 shadow-2xl sm:rounded-2xl"
         style={{ paddingBottom: "calc(var(--safe-bottom) + 20px)" }}
       >
         <div className="flex items-center justify-between">

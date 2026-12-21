@@ -60,10 +60,10 @@ function FeedCard({ item }: { item: FeedItem }) {
           </span>
         )}
         <div className="min-w-0 flex-1 leading-tight">
-          <Link href={`/v2/u/${encodeURIComponent(item.owner.username)}`} className="text-[13px] font-semibold hover:underline">
+          <Link href={`/v2/u/${encodeURIComponent(item.owner.username)}`} className="-my-2 block truncate py-2 text-[13px] font-semibold hover:underline active:underline">
             {item.owner.display_name} <V2CertBadge username={item.owner.username} />
           </Link>
-          <p className="text-[11.5px] text-[color:var(--hmr-muted)]">
+          <p className="truncate text-[12px] text-[color:var(--hmr-muted)]">
             {item.kind_label}
             {isUserRouteActivity(item.sport) ? ` · ${activityLabel(item.sport)}` : ""} · {timeAgoIt(item.at)}
           </p>
@@ -71,15 +71,15 @@ function FeedCard({ item }: { item: FeedItem }) {
       </div>
 
       <Link href={item.href} className="mt-2 block px-3.5">
-        <h2 className="text-[16px] font-bold leading-snug tracking-tight">{item.title}</h2>
-        {stats.length ? <p className="mt-0.5 text-[12.5px] font-medium" style={{ color: sportColor }}>{stats.join(" · ")}</p> : null}
+        <h2 className="break-words text-[16px] font-bold leading-snug tracking-tight">{item.title}</h2>
+        {stats.length ? <p className="mt-0.5 text-[12.5px] font-medium tabular-nums" style={{ color: sportColor }}>{stats.join(" · ")}</p> : null}
         {item.subtitle ? <p className="mt-1 line-clamp-3 text-[13px] text-[color:var(--hmr-muted)]">{item.subtitle}</p> : null}
       </Link>
 
       {item.cover_url ? (
         <Link href={item.href} className="mt-2.5 block">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={item.cover_url} alt="" loading="lazy" className="h-48 w-full object-cover" />
+          <img src={item.cover_url} alt="" loading="lazy" className="aspect-[16/9] w-full bg-[color:var(--hmr-elev)] object-cover" />
         </Link>
       ) : item.preview ? (
         <Link href={item.href} className="mt-2.5 block bg-[color:var(--hmr-elev)] p-3" aria-label={`Apri ${item.title}`}>
@@ -148,7 +148,7 @@ function Suggestions() {
       <ul className="mt-2 divide-y divide-[color:var(--hmr-border)]">
         {people.map((p) => (
           <li key={p.username} className="flex items-center gap-2.5 py-2">
-            <Link href={`/v2/u/${encodeURIComponent(p.username)}`} className="flex min-w-0 flex-1 items-center gap-2.5">
+            <Link href={`/v2/u/${encodeURIComponent(p.username)}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5">
               {p.avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.avatar_url} alt="" className="h-9 w-9 rounded-full object-cover" />
@@ -157,9 +157,9 @@ function Suggestions() {
                   {(p.display_name || p.username).slice(0, 1).toUpperCase()}
                 </span>
               )}
-              <span className="min-w-0 leading-tight">
+              <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate text-[13px] font-semibold">{p.display_name}</span>
-                <span className="block text-[11.5px] text-[color:var(--hmr-muted)]">
+                <span className="block truncate text-[12px] text-[color:var(--hmr-muted)]">
                   {p.activity_count} attività · {timeAgoIt(p.last_at)}
                 </span>
               </span>
@@ -232,10 +232,10 @@ export default function V2Feed() {
   }, [cursor, loading, load]);
 
   return (
-    <div ref={scroller} className="h-full overflow-y-auto">
+    <div ref={scroller} className="h-full overflow-y-auto overscroll-contain">
       <div className="mx-auto w-full max-w-[620px] px-4 py-5">
         <div className="flex items-start justify-between gap-2">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-[20px] font-bold tracking-tight">Attività</h1>
             <p className="mt-0.5 text-[12.5px] text-[color:var(--hmr-muted)]">Le uscite di chi segui e dei tuoi gruppi.</p>
           </div>
@@ -266,7 +266,7 @@ export default function V2Feed() {
             value={sport}
             onChange={(e) => setSport(e.target.value)}
             aria-label="Sport"
-            className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-2.5 text-[12.5px]"
+            className="min-h-[44px] min-w-0 max-w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-2.5 text-[16px] sm:text-[12.5px]"
           >
             <option value="">Tutti gli sport</option>
             {USER_ROUTE_ACTIVITIES.map((a) => (
@@ -290,7 +290,7 @@ export default function V2Feed() {
           {err ? (
             <p className="text-[13px] text-[color:var(--hmr-danger)]">
               {err}{" "}
-              <button type="button" className="underline" onClick={() => void load(null)}>
+              <button type="button" className="inline-flex min-h-[44px] items-center underline" onClick={() => void load(null)}>
                 Riprova
               </button>
             </p>

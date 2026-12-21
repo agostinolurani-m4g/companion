@@ -148,22 +148,22 @@ export default function V2HelpNearby() {
       <div className="grid gap-2">
         <a
           href={`tel:${emergency.number}`}
-          className="flex min-h-[64px] w-full items-center justify-center gap-3 rounded-xl px-4 text-[22px] font-extrabold text-white active:opacity-90"
+          className="flex min-h-[64px] w-full items-center justify-center gap-3 rounded-xl px-4 text-[22px] font-extrabold text-white active:opacity-90 active:scale-[0.99]"
           style={{ background: "#c62828" }}
         >
           Chiama {emergency.number}
         </a>
-        <p className="text-[12.5px] text-[color:var(--hmr-muted)]">
+        <p className="text-[13px] text-[color:var(--hmr-muted)]">
           {emergency.country}: {emergency.label}. In emergenza chiama prima, poi cerca qui.{" "}
           <Link href="/v2/sos" className="inline-flex min-h-[44px] items-center font-semibold text-[color:var(--hmr-accent)] underline">
             Apri SOS
           </Link>
         </p>
         {allNumbers.length > 1 ? (
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+          <ul className="flex flex-wrap gap-x-4 text-[13px]">
             {allNumbers.flatMap((g) => g.numbers.map((n) => ({ ...n, g: g.name }))).filter((n, i, a) => a.findIndex((x) => x.number === n.number) === i).map((n) => (
-              <li key={n.number}>
-                <a href={`tel:${n.number}`} className="font-mono font-bold text-[color:var(--hmr-accent)]">{n.number}</a> <span className="text-[color:var(--hmr-muted)]">{n.g}</span>
+              <li key={n.number} className="flex items-center gap-1">
+                <a href={`tel:${n.number}`} className="inline-flex min-h-[44px] items-center pr-1 font-mono text-[16px] font-bold text-[color:var(--hmr-accent)]">{n.number}</a> <span className="text-[color:var(--hmr-muted)]">{n.g}</span>
               </li>
             ))}
           </ul>

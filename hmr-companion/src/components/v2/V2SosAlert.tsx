@@ -152,7 +152,7 @@ export default function V2SosAlert({ fix }: { fix: SosFix | null }) {
           ) : (
             <p className="mt-2 text-[13px] text-[color:var(--hmr-muted)]">Nessun destinatario nell&apos;app: avvisa i contatti con SMS.</p>
           )}
-          <button type="button" className="ui-btn ui-btn-primary mt-3 !min-h-[44px]" disabled={busy} onClick={() => void act(mine.id, "resolve")}>
+          <button type="button" className="ui-btn ui-btn-primary mt-3 !min-h-[52px] w-full" disabled={busy} onClick={() => void act(mine.id, "resolve")}>
             Sto bene / risolto
           </button>
         </div>
@@ -163,6 +163,7 @@ export default function V2SosAlert({ fix }: { fix: SosFix | null }) {
           </p>
           <input
             className="ui-input !min-h-[44px] w-full !text-[16px]"
+            enterKeyHint="send"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Messaggio facoltativo (cosa è successo)"
@@ -179,7 +180,7 @@ export default function V2SosAlert({ fix }: { fix: SosFix | null }) {
               ))}
             </select>
           ) : null}
-          <button type="button" className="ui-btn ui-btn-danger !min-h-[44px]" disabled={busy || !fix} onClick={() => void create()}>
+          <button type="button" className="ui-btn ui-btn-danger !min-h-[52px] w-full" disabled={busy || !fix} onClick={() => void create()}>
             {fix ? "Invia allerta in app" : "Attendo la posizione…"}
           </button>
         </div>
@@ -192,14 +193,14 @@ export default function V2SosAlert({ fix }: { fix: SosFix | null }) {
             {state.incoming.map((a) => (
               <li key={a.id} className="rounded-lg border border-[color:var(--hmr-danger)] p-3 text-[13.5px]">
                 <p className="font-semibold">{a.author} ha bisogno di aiuto</p>
-                <p className="text-[12.5px] text-[color:var(--hmr-muted)]">
+                <p className="text-[13px] tabular-nums text-[color:var(--hmr-muted)]">
                   {toDecimal(a.lat, a.lng)} · {formatFixAge(a.updated_at, now)}
                 </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Link href={`/v2/sos/alert/${a.id}`} className="ui-btn !min-h-[44px]">
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <Link href={`/v2/sos/alert/${a.id}`} className="ui-btn !min-h-[48px]">
                     Apri
                   </Link>
-                  <button type="button" className="ui-btn ui-btn-primary !min-h-[44px]" disabled={busy || !!a.acked_at} onClick={() => void act(a.id, "ack")}>
+                  <button type="button" className="ui-btn ui-btn-primary !min-h-[48px]" disabled={busy || !!a.acked_at} onClick={() => void act(a.id, "ack")}>
                     {a.acked_at ? "Ti sei attivato" : "Ho visto, mi attivo"}
                   </button>
                 </div>

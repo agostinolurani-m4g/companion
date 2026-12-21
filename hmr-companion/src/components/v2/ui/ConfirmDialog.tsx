@@ -82,7 +82,7 @@ export default function ConfirmDialog({
   return (
     <div
       className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
-      onMouseDown={(e) => {
+      onPointerDown={(e) => {
         if (e.target === e.currentTarget) cancel();
       }}
     >
@@ -92,8 +92,8 @@ export default function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={message ? descId : undefined}
-        className="w-full max-w-md rounded-t-2xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface,var(--hmr-bg))] p-4 shadow-2xl sm:rounded-2xl"
-        style={{ paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface,var(--hmr-bg))] p-4 shadow-2xl sm:rounded-2xl"
+        style={{ paddingBottom: "max(16px, var(--safe-bottom))" }}
       >
         <h2 id={titleId} className="text-[16px] font-semibold leading-snug">
           {title}

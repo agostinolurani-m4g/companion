@@ -327,7 +327,7 @@ export default function ElevationProfile({
       ) : null}
       {zoomRange && zoomStats ? (
         <div
-          className="absolute left-12 top-1 flex items-center gap-2 rounded-md border border-[color:var(--hmr-accent)]/60 bg-[color:var(--hmr-surface)]/95 px-2 py-0.5 text-[11px] font-medium shadow-sm"
+          className="absolute left-12 right-2 top-1 flex flex-wrap items-center gap-x-2 rounded-md border border-[color:var(--hmr-accent)]/60 bg-[color:var(--hmr-surface)]/95 px-2 py-0.5 text-[11px] font-medium shadow-sm"
           onPointerDown={(e) => e.stopPropagation()}
         >
           <span className="tabular-nums">
@@ -336,7 +336,7 @@ export default function ElevationProfile({
           <button
             type="button"
             onClick={resetZoom}
-            className="rounded bg-[color:var(--hmr-elev)] px-1.5 py-0.5 text-[10px] font-bold text-[color:var(--hmr-accent)] hover:opacity-80"
+            className="rounded bg-[color:var(--hmr-elev)] px-2 py-0.5 text-[11px] font-bold text-[color:var(--hmr-accent)] hover:opacity-80 active:opacity-80 pointer-coarse:min-h-9"
           >
             Reset zoom
           </button>

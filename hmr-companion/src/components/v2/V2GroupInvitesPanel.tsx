@@ -42,7 +42,7 @@ export default function V2GroupInvitesPanel({ groupId, refreshKey }: { groupId: 
         {items.map((i) => (
           <li key={i.username} className="ui-card flex min-h-[44px] items-center gap-2 px-3 py-1.5 text-[13px]">
             <span className="min-w-0 flex-1 truncate">
-              @{i.username} <span className="text-[11.5px] text-[color:var(--hmr-muted)]">· invitato {timeAgoIt(i.created_at)}</span>
+              @{i.username} <span className="text-[12px] text-[color:var(--hmr-muted)]">· invitato {timeAgoIt(i.created_at)}</span>
             </span>
             <button type="button" onClick={() => void cancel(i.username)} className="ui-btn ui-btn-sm ui-btn-ghost min-h-[44px]">
               Annulla
