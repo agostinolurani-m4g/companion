@@ -77,7 +77,7 @@ const BTN_SECONDARY =
   "min-h-11 w-full rounded-xl border border-[color:var(--hmr-border)] px-4 text-sm font-medium disabled:opacity-50";
 const BTN_CLOSE = "min-h-11 min-w-11 rounded-lg px-2 text-sm text-[color:var(--hmr-muted)]";
 const FIELD =
-  "w-full rounded-xl border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm";
+  "w-full rounded-xl border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-base";
 
 function newId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -111,7 +111,7 @@ function DetailsFields({
     <div className="mt-3 space-y-3">
       {fields.map((f) => (
         <div key={f.key}>
-          <p className="text-xs font-medium text-[color:var(--hmr-muted)]">{f.label}</p>
+          <p className="text-[13px] font-medium text-[color:var(--hmr-muted)]">{f.label}</p>
           {f.type === "enum" ? (
             <div className="mt-1 flex flex-wrap gap-1.5">
               {f.options.map((o) => {
@@ -124,8 +124,8 @@ function DetailsFields({
                     onClick={() => set(f.key, on ? null : o.value)}
                     className={
                       on
-                        ? "min-h-11 rounded-full bg-[color:var(--hmr-accent)] px-3.5 text-xs font-semibold text-[color:var(--hmr-accent-ink)]"
-                        : "min-h-11 rounded-full border border-[color:var(--hmr-border)] px-3.5 text-xs"
+                        ? "min-h-11 rounded-full bg-[color:var(--hmr-accent)] px-3.5 text-[13px] font-semibold text-[color:var(--hmr-accent-ink)]"
+                        : "min-h-11 rounded-full border border-[color:var(--hmr-border)] px-3.5 text-[13px]"
                     }
                   >
                     {o.label}
@@ -144,7 +144,7 @@ function DetailsFields({
                 onChange={(e) => set(f.key, e.target.value === "" ? null : Number(e.target.value))}
                 className={`${FIELD} !w-32 min-h-11`}
               />
-              {f.unit ? <span className="text-xs text-[color:var(--hmr-muted)]">{f.unit}</span> : null}
+              {f.unit ? <span className="text-[13px] text-[color:var(--hmr-muted)]">{f.unit}</span> : null}
             </div>
           )}
         </div>
@@ -372,7 +372,7 @@ export function V2ReportCreateSheet({
           </button>
         </div>
 
-        <div className="mt-1 flex items-center justify-between gap-2 text-xs text-[color:var(--hmr-muted)]">
+        <div className="mt-1 flex items-center justify-between gap-2 text-[13px] text-[color:var(--hmr-muted)]">
           <p>
             {contextLabel ? `${contextLabel} · ` : ""}
             {pos.lat.toFixed(5)}, {pos.lng.toFixed(5)}
@@ -391,7 +391,7 @@ export function V2ReportCreateSheet({
         {nearby ? (
           <div className="mt-3 rounded-xl border border-[color:var(--hmr-warn)] p-3">
             <p className="text-sm font-semibold">Già segnalato qui vicino</p>
-            <p className="mt-0.5 text-xs text-[color:var(--hmr-muted)]">
+            <p className="mt-0.5 text-[13px] text-[color:var(--hmr-muted)]">
               Confermare quella esistente la tiene attiva ed evita duplicati.
             </p>
             <ul className="mt-2 space-y-2">
@@ -402,7 +402,7 @@ export function V2ReportCreateSheet({
                     <p className="text-sm">
                       {REPORT_KIND_EMOJI[n.kind]} {n.kind_label} · a {n.distance_m} m
                     </p>
-                    <p className="text-xs text-[color:var(--hmr-muted)]">
+                    <p className="text-[13px] text-[color:var(--hmr-muted)]">
                       {st.label} · {n.confirmation_count} conferme
                       {n.description ? ` · ${n.description.slice(0, 80)}` : ""}
                     </p>
@@ -424,7 +424,7 @@ export function V2ReportCreateSheet({
           </div>
         ) : (
           <>
-            <p className="mt-3 text-xs font-medium text-[color:var(--hmr-muted)]">Cosa hai trovato?</p>
+            <p className="mt-3 text-[13px] font-medium text-[color:var(--hmr-muted)]">Cosa hai trovato?</p>
             <div className="mt-1.5 grid grid-cols-3 gap-2">
               {kinds.map((k) => {
                 const on = kind === k;
@@ -479,8 +479,8 @@ export function V2ReportCreateSheet({
               <div className="mt-2 flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={photoPreview} alt="Anteprima foto" className="h-16 w-16 rounded-lg object-cover" />
-                <div className="flex flex-col items-start text-xs">
-                  <button type="button" onClick={() => fileRef.current?.click()} className="min-h-11 text-[color:var(--hmr-accent)]">
+                <div className="flex flex-col items-start text-[13px]">
+                  <button type="button" onClick={() => fileRef.current?.click()} className="min-h-11 px-2 text-[color:var(--hmr-accent)]">
                     Cambia foto
                   </button>
                   <button type="button" onClick={() => setPhoto(null)} className="min-h-11 text-[color:var(--hmr-muted)]">
@@ -492,7 +492,7 @@ export function V2ReportCreateSheet({
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="mt-2 min-h-11 w-full rounded-xl border border-dashed border-[color:var(--hmr-border)] text-xs text-[color:var(--hmr-muted)]"
+                className="mt-2 min-h-11 w-full rounded-xl border border-dashed border-[color:var(--hmr-border)] text-[13px] text-[color:var(--hmr-muted)]"
               >
                 📷 Aggiungi una foto (opzionale)
               </button>
@@ -509,7 +509,7 @@ export function V2ReportCreateSheet({
           </>
         )}
         {err ? (
-          <p role="alert" className="mt-2 text-xs text-[color:var(--hmr-danger)]">
+          <p role="alert" className="mt-2 text-[13px] text-[color:var(--hmr-danger)]">
             {err}
           </p>
         ) : null}
@@ -608,7 +608,7 @@ export default function V2ReportSheet({
           </button>
         </div>
 
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px]">
           <span className={`rounded-full px-2.5 py-1 font-semibold ${STATUS_STYLE[st.key]}`}>{st.label}</span>
           {st.expiresLabel ? <span className="text-[color:var(--hmr-muted)]">{st.expiresLabel}</span> : null}
           <span className="text-[color:var(--hmr-muted)]">di @{report.author}</span>
@@ -678,9 +678,9 @@ export default function V2ReportSheet({
           </a>
         ) : null}
 
-        <p className="mt-3 text-xs text-[color:var(--hmr-muted)]">{stat}</p>
+        <p className="mt-3 text-[13px] text-[color:var(--hmr-muted)]">{stat}</p>
         {active && (report.resolve_votes ?? 0) > 0 ? (
-          <p className="text-xs text-[color:var(--hmr-muted)]">
+          <p className="text-[13px] text-[color:var(--hmr-muted)]">
             {report.resolve_votes} {report.resolve_votes === 1 ? "persona dice" : "persone dicono"} che non c&apos;è più
           </p>
         ) : null}
@@ -763,9 +763,9 @@ export default function V2ReportSheet({
             </button>
           ) : null}
         </div>
-        {note ? <p className="mt-2 text-xs text-[color:var(--hmr-muted)]">{note}</p> : null}
+        {note ? <p className="mt-2 text-[13px] text-[color:var(--hmr-muted)]">{note}</p> : null}
         {err ? (
-          <p role="alert" className="mt-2 text-xs text-[color:var(--hmr-danger)]">
+          <p role="alert" className="mt-2 text-[13px] text-[color:var(--hmr-danger)]">
             {err}
           </p>
         ) : null}

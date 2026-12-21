@@ -23,7 +23,7 @@ function Arrow({ deg }: { deg: number }) {
   );
 }
 
-const ACTION = "ui-btn !min-h-[44px] !text-[13px]";
+const ACTION = "ui-btn !min-h-[44px] !text-[14px]";
 
 export default function HelpItemRow({ item }: { item: HelpItem }) {
   const title = item.name?.trim() || item.kindLabel;
@@ -39,18 +39,18 @@ export default function HelpItemRow({ item }: { item: HelpItem }) {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[15px] font-semibold">{title}</span>
             <span
-              className={`rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${openPillClass(item.open.state)}`}
+              className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${openPillClass(item.open.state)}`}
               title={item.openingHours ?? undefined}
             >
               {item.open.label || "Orari da verificare"}
             </span>
           </div>
-          <p className="text-[12.5px] text-[color:var(--hmr-muted)]">
+          <p className="text-[13px] text-[color:var(--hmr-muted)]">
             {item.name ? `${item.kindLabel} · ` : ""}
             {bearingLabel(item.bearingDeg)}
             {item.ele != null ? ` · ${Math.round(item.ele)} m s.l.m.` : ""}
           </p>
-          {item.notes.length ? <p className="mt-0.5 text-[12.5px] text-[color:var(--hmr-muted)]">{item.notes.join(" · ")}</p> : null}
+          {item.notes.length ? <p className="mt-0.5 text-[13px] text-[color:var(--hmr-muted)]">{item.notes.join(" · ")}</p> : null}
           <div className="mt-2 flex flex-wrap gap-2">
             {phoneHref ? (
               <a href={phoneHref} className={ACTION}>

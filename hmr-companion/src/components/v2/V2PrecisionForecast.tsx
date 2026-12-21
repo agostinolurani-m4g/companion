@@ -118,7 +118,7 @@ function PointRow({ point, w }: { point: PlanPointForecast; w: WindowSummary | n
         </span>
         {agreement && w ? (
           <span
-            className={`text-[10.5px] font-medium ${agreement === "high" ? "text-[color:var(--hmr-safe)]" : agreement === "medium" ? "text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-danger)]"}`}
+            className={`text-[11px] font-medium ${agreement === "high" ? "text-[color:var(--hmr-safe)]" : agreement === "medium" ? "text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-danger)]"}`}
             title={`${w.models_n} modelli a confronto`}
           >
             {MODEL_AGREEMENT_LABELS[agreement]} (±{((w.spread_t_c ?? 0) / 2).toFixed(1)} °C)
@@ -213,7 +213,7 @@ function StageCard({ stage: s, data, startTime }: StageCardProps) {
     <section className="rounded-lg border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-elev)]/40 px-2.5 py-2">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">{dayLabel}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">{dayLabel}</p>
           <p className="text-[11.5px] tabular-nums text-[color:var(--hmr-muted)]">
             {s.length_km.toFixed(1)} km · +{s.gain_m} m · {formatDuration(s.duration_min)}
             {light?.sunrise && light.sunset ? ` · luce ${localTime(light.sunrise)}–${sunsetLocal}` : ""}
@@ -283,7 +283,7 @@ function StageCard({ stage: s, data, startTime }: StageCardProps) {
               type="button"
               aria-pressed={p.id === sel?.id}
               onClick={() => setSelId(p.id)}
-              className="ui-chip !min-h-8 !px-2.5 !text-[11.5px]"
+              className="ui-chip"
             >
               {p.label}
               {p.model_elevation_m != null ? ` · ${p.model_elevation_m} m` : ""}
@@ -299,7 +299,7 @@ function StageCard({ stage: s, data, startTime }: StageCardProps) {
 
       {agreement && selWindow ? (
         <p
-          className={`mt-1 text-[10.5px] font-medium ${agreement === "high" ? "text-[color:var(--hmr-safe)]" : agreement === "medium" ? "text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-danger)]"}`}
+          className={`mt-1 text-[11px] font-medium ${agreement === "high" ? "text-[color:var(--hmr-safe)]" : agreement === "medium" ? "text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-danger)]"}`}
         >
           {MODEL_AGREEMENT_LABELS[agreement]} (±{((selWindow.spread_t_c ?? 0) / 2).toFixed(1)} °C, {selWindow.models_n} modelli)
         </p>
@@ -412,7 +412,7 @@ export default function V2PrecisionForecast({ activity, date, startTime = null, 
         <StageCard key={s.day} stage={s} data={data} startTime={startTime} />
       ))}
 
-      <div className="flex items-center justify-between gap-2 text-[10px] text-[color:var(--hmr-faint)]">
+      <div className="flex items-center justify-between gap-2 text-[11px] text-[color:var(--hmr-faint)]">
         <span>Open-Meteo · stime da modello, non misure</span>
         <InfoButton label="Fonti e limiti" icon="info" title="Fonti e limiti del meteo">
           <p className="text-[12.5px] leading-snug text-[color:var(--hmr-muted)]">

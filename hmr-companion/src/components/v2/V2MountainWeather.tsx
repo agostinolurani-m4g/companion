@@ -23,7 +23,7 @@ function Warning({ w }: { w: MeteoAlarmWarningDto }) {
   return (
     <li className={`mt-1.5 rounded-md border px-2 py-1.5 ${LEVEL_CLS[w.color]}`}>
       <p className="text-[11px] font-semibold">{w.title}</p>
-      <p className="text-[10px] text-[color:var(--hmr-muted)]">
+      <p className="text-[11px] text-[color:var(--hmr-muted)]">
         {w.area_name}
         {w.onset || w.expires ? <> · {fmtDateTime(w.onset)} → {fmtDateTime(w.expires)}</> : null}
       </p>
@@ -33,7 +33,7 @@ function Warning({ w }: { w: MeteoAlarmWarningDto }) {
         </p>
       ) : null}
       {w.web ? (
-        <a href={w.web} target="_blank" rel="noopener noreferrer" className="text-[10px] underline">
+        <a href={w.web} target="_blank" rel="noopener noreferrer" className="text-[11px] underline">
           {w.sender ?? "fonte"}
         </a>
       ) : null}
@@ -65,7 +65,7 @@ export default function V2MountainWeather({ lat, lng }: Props) {
 
   if (failed) return null;
   if (!data) {
-    return <p className="mt-2 text-[10px] text-[color:var(--hmr-faint)]">Cerco il bollettino meteo montagna…</p>;
+    return <p className="mt-2 text-[11px] text-[color:var(--hmr-faint)]">Cerco il bollettino meteo montagna…</p>;
   }
   if (!data.bulletins.length && !data.warnings.length) return null;
 
@@ -85,12 +85,12 @@ export default function V2MountainWeather({ lat, lng }: Props) {
           <span className="block text-[12px] font-semibold text-[color:var(--hmr-text)]">
             Bollettino meteo montagna{b ? ` · ${b.area_name}` : ""}
           </span>
-          <span className="block truncate text-[10px] text-[color:var(--hmr-muted)]">
+          <span className="block truncate text-[11px] text-[color:var(--hmr-muted)]">
             {b?.issued_at != null ? `emesso ${fmtDateTime(b.issued_at)}` : "testo ufficiale"}
           </span>
         </span>
         {top ? (
-          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${LEVEL_CLS[top.color]}`}>
+          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${LEVEL_CLS[top.color]}`}>
             {nWarn} {nWarn === 1 ? "allerta" : "allerte"}
           </span>
         ) : null}
@@ -118,7 +118,7 @@ export default function V2MountainWeather({ lat, lng }: Props) {
                   <p className="mt-0.5 whitespace-pre-line text-[12px] text-[color:var(--hmr-text)]">{s.text}</p>
                 </div>
               ))}
-              <p className="mt-1 text-[10px] text-[color:var(--hmr-faint)]">
+              <p className="mt-1 text-[11px] text-[color:var(--hmr-faint)]">
                 Fonte:{" "}
                 <a href={bb.url} target="_blank" rel="noopener noreferrer" className="underline">
                   {bb.attribution}
@@ -128,7 +128,7 @@ export default function V2MountainWeather({ lat, lng }: Props) {
             </section>
           ))}
           {data.warnings_source ? (
-            <p className="mt-1 text-[10px] text-[color:var(--hmr-faint)]">
+            <p className="mt-1 text-[11px] text-[color:var(--hmr-faint)]">
               Allerte:{" "}
               <a href={data.warnings_source.url} target="_blank" rel="noopener noreferrer" className="underline">
                 {data.warnings_source.attribution}

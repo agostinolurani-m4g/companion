@@ -124,29 +124,31 @@ ${mapLink}`;
             spostati più in alto o in un punto aperto e prova comunque a chiamare. L&apos;app non chiama i soccorsi al posto tuo.
           </p>
         </div>
-        <a href="tel:112" className="ui-btn !min-h-[44px] !border-[#c62828] !bg-[#c62828] !text-white">
-          Chiama 112
-        </a>
-        <Link href="/v2/sos" className="ui-btn !min-h-[44px]">
-          Pagina SOS completa
-        </Link>
+        <div className="grid w-full grid-cols-2 gap-2">
+          <a href="tel:112" className="ui-btn !min-h-[52px] !border-[#c62828] !bg-[#c62828] !text-white">
+            Chiama 112
+          </a>
+          <Link href="/v2/sos" className="ui-btn !min-h-[52px]">
+            Pagina SOS completa
+          </Link>
+        </div>
       </div>
       <div className="border-t border-[color:var(--hmr-border)] px-4 py-3">
         {fix ? (
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="font-mono text-[14px] font-semibold tabular-nums">
+              <p className="break-words font-mono text-[16px] font-semibold tabular-nums">
                 {fix.lat.toFixed(5)}, {fix.lng.toFixed(5)}
               </p>
-              <p className="text-[11.5px] text-[color:var(--hmr-muted)]">
+              <p className="text-[12px] text-[color:var(--hmr-muted)]">
                 {toDMSPair(fix.lat, fix.lng)}
                 {fix.alt != null ? ` · ${Math.round(fix.alt)} m` : ""} · ±{fix.acc} m
               </p>
             </div>
-            <button type="button" onClick={() => void share()} className="ui-btn ui-btn-sm">
+            <button type="button" onClick={() => void share()} className="ui-btn">
               Condividi posizione
             </button>
-            <button type="button" onClick={() => void copy()} className="ui-btn ui-btn-sm">
+            <button type="button" onClick={() => void copy()} className="ui-btn">
               {copied ? "Copiata ✓" : "Copia posizione"}
             </button>
             <button type="button" onClick={locate} className="ui-btn ui-btn-sm ui-btn-ghost" aria-label="Aggiorna posizione">
@@ -174,7 +176,7 @@ function InfoSection({ title, children, defaultOpen = false }: { title: string; 
     <details className="ui-card group p-0" open={defaultOpen}>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-[15px] font-semibold">
         {title}
-        <span className="text-[color:var(--hmr-faint)] transition-transform group-open:rotate-180">⌄</span>
+        <span className="text-[color:var(--hmr-muted)] transition-transform group-open:rotate-180">⌄</span>
       </summary>
       <div className="border-t border-[color:var(--hmr-border)] px-4 py-3 text-[13px]">{children}</div>
     </details>
@@ -187,7 +189,7 @@ function CallGuide() {
       <ul className="grid gap-1.5 sm:grid-cols-2">
         {EMERGENCY_NUMBERS.map((n) => (
           <li key={`${n.number}-${n.where}`} className="flex gap-2.5">
-            <a href={`tel:${n.number}`} className="font-mono text-[15px] font-bold text-[color:var(--hmr-accent)]">
+            <a href={`tel:${n.number}`} className="inline-flex min-h-[44px] min-w-[56px] items-center font-mono text-[16px] font-bold text-[color:var(--hmr-accent)]">
               {n.number}
             </a>
             <span className="min-w-0">
@@ -273,7 +275,7 @@ function DangerScale() {
                 <span className="block text-[12.5px] text-[color:var(--hmr-muted)]">
                   {d.snowpack} {d.triggering}
                 </span>
-                <span className="block text-[12.5px]">{d.advice}</span>
+                <span className="block text-[13px]">{d.advice}</span>
               </span>
             </li>
           );
@@ -317,7 +319,7 @@ function SafetyInfo() {
       <CallGuide />
       <GearChecklist />
       <DangerScale />
-      <p className="text-[11.5px] text-[color:var(--hmr-faint)]">
+      <p className="text-[12px] text-[color:var(--hmr-muted)]">
         Indicazioni generali, non sostituiscono formazione e bollettini ufficiali. Fonti:{" "}
         {SAFETY_SOURCES.map((src, i) => (
           <span key={src.url}>
@@ -392,7 +394,7 @@ export default function V2Safety(_props: Props) {
 
         <div className="mt-8 flex items-center justify-between gap-2">
           <h2 className="text-[16px] font-bold">Le tue segnalazioni</h2>
-          <Link href="/v2/plan?mode=explore" className="ui-btn ui-btn-sm">
+          <Link href="/v2/plan?mode=explore" className="ui-btn ui-btn-sm shrink-0">
             <Icon name="alert" size={15} />
             Segnala sulla mappa
           </Link>
@@ -441,7 +443,7 @@ export default function V2Safety(_props: Props) {
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-[14px] font-semibold">{r.kind_label}</span>
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide ${
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
                         r.status === "active"
                           ? "bg-[color:var(--hmr-warn)]/10 text-[color:var(--hmr-warn)]"
                           : "bg-[color:var(--hmr-elev)] text-[color:var(--hmr-muted)]"
@@ -451,7 +453,7 @@ export default function V2Safety(_props: Props) {
                     </span>
                   </div>
                   {r.description ? <p className="mt-0.5 text-[13px] text-[color:var(--hmr-muted)]">{r.description}</p> : null}
-                  <p className="mt-1 text-[11.5px] text-[color:var(--hmr-faint)]">
+                  <p className="mt-1 text-[12px] text-[color:var(--hmr-muted)]">
                     {relTime(r.created_at)} · {r.verified ? "✓ Verificata" : `${r.confirmation_count} conferme`}
                   </p>
                 </div>

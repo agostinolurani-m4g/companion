@@ -22,7 +22,7 @@ export default function V2PhotoPage({ isAdmin = false, username }: Props) {
           <button
             type="button"
             onClick={() => setShowCapture(true)}
-            className="mt-4 rounded-lg bg-[color:var(--hmr-accent)] px-4 py-2 text-xs font-medium text-[color:var(--hmr-bg)]"
+            className="mt-4 min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-4 py-2 text-sm font-medium text-[color:var(--hmr-bg)]"
           >
             Apri caricamento
           </button>

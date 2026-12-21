@@ -1184,6 +1184,19 @@ export default function V2RouteBuilder({ username }: Props) {
     if (!routeCoords || routeCoords.length < 2) return;
     const title = name.trim() || "Percorso HMR";
     const hasProf = profileCoords.length >= 2;
+  const bikeProfileActive = isBikeActivity(activity);
+  const trekProfileActive = isTrekActivity(activity);
+  const techSegments = routeTech?.segments;
+  const techSurfacePct = routeTech?.summary.surface_pct;
+  const routeClimbs = useMemo(
+    () => (profileCoords.length >= 2 ? extractClimbs(profileCoords, techSegments) : []),
+    [profileCoords, techSegments],
+  );
+  const routeHikeABike = useMemo(
+    () => (bikeProfileActive && profileCoords.length >= 2 ? detectHikeABike(profileCoords, techSegments, bikeLoad) : []),
+    [bikeProfileActive, profileCoords, techSegments, bikeLoad],
+  );
+
     let gpx: string;
     if (hasProf) {
       const wps: ExportWaypoint[] = [];
@@ -1265,19 +1278,9 @@ export default function V2RouteBuilder({ username }: Props) {
   /* ─────────────── Gita su questa traccia ─────────────── */
   // La bozza segue la traccia anche non salvata: giorni, tappe e meteo si vedono subito, salvare serve solo per tenerla.
   const outingDraft = useOutingDraft(routeCoords, outingId, searchParams.get("group"));
-  const bikeProfileActive = isBikeActivity(activity);
-  const trekProfileActive = isTrekActivity(activity);
-  const routeClimbs = useMemo(
-    () => (profileCoords.length >= 2 ? extractClimbs(profileCoords, routeTech?.segments) : []),
-    [profileCoords, routeTech?.segments],
-  );
-  const routeHikeABike = useMemo(
-    () => (bikeProfileActive && profileCoords.length >= 2 ? detectHikeABike(profileCoords, routeTech?.segments, bikeLoad) : []),
-    [bikeProfileActive, profileCoords, routeTech?.segments, bikeLoad],
-  );
   const routeTrailScale = useMemo(
-    () => (profileCoords.length >= 2 ? analyzeTrailScale(profileCoords, routeTech?.segments) : null),
-    [profileCoords, routeTech?.segments],
+    () => (profileCoords.length >= 2 ? analyzeTrailScale(profileCoords, techSegments) : null),
+    [profileCoords, techSegments],
   );
   const handleProfileRangeSelect = useCallback(
     (range: ElevationRangeSelection | null) => {
@@ -1298,13 +1301,13 @@ export default function V2RouteBuilder({ username }: Props) {
   const bikeDuration = useMemo(
     () =>
       bikeProfileActive && lengthKm > 0
-        ? estimateBikepackingDuration(lengthKm, elevGainM, routeTech?.summary.surface_pct, routeHikeABike, bikeLoad)
+        ? estimateBikepackingDuration(lengthKm, elevGainM, techSurfacePct, routeHikeABike, bikeLoad)
         : null,
-    [bikeProfileActive, lengthKm, elevGainM, routeTech?.summary.surface_pct, routeHikeABike, bikeLoad],
+    [bikeProfileActive, lengthKm, elevGainM, techSurfacePct, routeHikeABike, bikeLoad],
   );
   const trekAnalysis = useMemo(
-    () => (trekProfileActive && profileCoords.length >= 2 ? analyzeTrekkingTech(profileCoords, routeTech?.segments, trekPack) : null),
-    [trekProfileActive, profileCoords, routeTech?.segments, trekPack],
+    () => (trekProfileActive && profileCoords.length >= 2 ? analyzeTrekkingTech(profileCoords, techSegments, trekPack) : null),
+    [trekProfileActive, profileCoords, techSegments, trekPack],
   );
   const profileBands = useMemo<ElevationBand[]>(() => {
     const out: ElevationBand[] = [];
@@ -1642,7 +1645,7 @@ export default function V2RouteBuilder({ username }: Props) {
   const planBody = (
     <div>
       <div
-        className="ui-seg sticky top-0 z-10 mb-3 mt-0.5 backdrop-blur"
+        className="ui-seg sticky top-0 z-10 mb-3 mt-0.5 bg-[color:var(--hmr-surface)]"
         role="tablist"
         aria-label="Sezioni planner"
       >
@@ -1739,7 +1742,7 @@ export default function V2RouteBuilder({ username }: Props) {
               <span title="Usa il profilo BRouter trekking/bici carica per evitare singletrack S2+/S3+, scalini e sterrate impraticabili (con fallback automatico su ORS)">
                 Bici carica · BRouter (evita S2+/portage)
                 {routeEngine === "brouter" && hasRoute ? (
-                  <span className="ml-1.5 rounded bg-[color:var(--hmr-accent-dim)] px-1.5 py-px text-[10px] font-bold text-[color:var(--hmr-accent)]">
+                  <span className="ml-1.5 rounded bg-[color:var(--hmr-accent-dim)] px-1.5 py-px text-[11px] font-bold text-[color:var(--hmr-accent)]">
                     attivo
                   </span>
                 ) : null}
@@ -2354,8 +2357,8 @@ export default function V2RouteBuilder({ username }: Props) {
         ) : null}
 
         {!isExplore && mapAction && mapAction.kind !== "poi" ? (
-          <div className="absolute inset-x-2 bottom-[calc(var(--v2-sheet-b,0px)+0.5rem)] flex justify-center sm:bottom-[calc(var(--v2-sheet-b,0px)+0.75rem)]">
-            <div className="ui-glass v2-anim-in pointer-events-auto w-full max-w-[420px] rounded-lg p-3">
+          <div className="absolute inset-x-2 bottom-2 flex justify-center sm:bottom-3">
+            <div className="ui-glass v2-anim-in pointer-events-auto max-h-[calc(100dvh-14rem)] w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-lg p-3">
               {mapAction.kind === "new_point" ? (
                 <>
                   <div className="flex items-center justify-between gap-2">
@@ -2408,7 +2411,7 @@ export default function V2RouteBuilder({ username }: Props) {
                   </div>
                   {hasRoute ? (
                     <div className="mt-2 border-t border-[color:var(--hmr-border)]/60 pt-2">
-                      <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">
+                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">
                         Aggiungi alla gita (non cambia la traccia)
                       </p>
                       <div className="grid grid-cols-3 gap-1.5">
@@ -2420,7 +2423,7 @@ export default function V2RouteBuilder({ username }: Props) {
                             setTimeout(() => setNotice(null), 2200);
                             dismissAction();
                           }}
-                          className="ui-btn ui-btn-sm !border-amber-500/60 !bg-amber-500/10 !text-amber-400"
+                          className="ui-btn ui-btn-sm !border-[color:var(--hmr-warn)]/60 !bg-[color:var(--hmr-warn)]/10 !px-1.5 !text-[color:var(--hmr-warn)]"
                         >
                           🌙 Dormo qui
                         </button>
@@ -2432,7 +2435,7 @@ export default function V2RouteBuilder({ username }: Props) {
                             setTimeout(() => setNotice(null), 2200);
                             dismissAction();
                           }}
-                          className="ui-btn ui-btn-sm !border-emerald-500/60 !bg-emerald-500/10 !text-emerald-400"
+                          className="ui-btn ui-btn-sm !border-[color:var(--hmr-safe)]/60 !bg-[color:var(--hmr-safe)]/10 !px-1.5 !text-[color:var(--hmr-safe)]"
                         >
                           🍽 Mangio qui
                         </button>
@@ -2476,7 +2479,7 @@ export default function V2RouteBuilder({ username }: Props) {
                         setTimeout(() => setNotice(null), 2200);
                         dismissAction();
                       }}
-                      className="ui-btn ui-btn-sm !border-amber-500/60 !bg-amber-500/10 !text-amber-400"
+                      className="ui-btn ui-btn-sm !border-[color:var(--hmr-warn)]/60 !bg-[color:var(--hmr-warn)]/10 !px-1.5 !text-[color:var(--hmr-warn)]"
                     >
                       🌙 Dormo qui
                     </button>
@@ -2488,7 +2491,7 @@ export default function V2RouteBuilder({ username }: Props) {
                         setTimeout(() => setNotice(null), 2200);
                         dismissAction();
                       }}
-                      className="ui-btn ui-btn-sm !border-emerald-500/60 !bg-emerald-500/10 !text-emerald-400"
+                      className="ui-btn ui-btn-sm !border-[color:var(--hmr-safe)]/60 !bg-[color:var(--hmr-safe)]/10 !px-1.5 !text-[color:var(--hmr-safe)]"
                     >
                       🍽 Mangio qui
                     </button>
@@ -2712,7 +2715,7 @@ export default function V2RouteBuilder({ username }: Props) {
         ) : null}
 
         {!isExplore && selectedFeature ? (
-          <div className="absolute inset-x-2 bottom-[calc(var(--v2-sheet-b,0px)+0.5rem)] flex justify-center sm:bottom-[calc(var(--v2-sheet-b,0px)+0.75rem)]">
+          <div className="absolute inset-x-2 bottom-2 flex justify-center sm:bottom-3">
             <div className="pointer-events-auto max-h-[60dvh] w-full max-w-md overflow-y-auto">
               <V2FeatureSheet
                 pick={selectedFeature}
@@ -2775,7 +2778,7 @@ export default function V2RouteBuilder({ username }: Props) {
         ) : null}
 
         {isExplore && explore.selectedRoute ? (
-          <div className="absolute inset-x-2 bottom-[calc(var(--v2-sheet-b,0px)+0.5rem)] flex justify-center sm:bottom-[calc(var(--v2-sheet-b,0px)+0.75rem)]">
+          <div className="absolute inset-x-2 bottom-2 flex justify-center sm:bottom-3">
             <div className="pointer-events-auto relative w-full max-w-lg">
               <V2SkiRouteBanner
                 name={explore.selectedRoute.name}

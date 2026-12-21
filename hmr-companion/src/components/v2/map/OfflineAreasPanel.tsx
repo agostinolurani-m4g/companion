@@ -183,14 +183,14 @@ export default function OfflineAreasPanel({
       <div className="flex items-center justify-between gap-2 rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)]/60 px-2.5 py-1.5">
         <div className="min-w-0">
           <p className="text-[12px] font-semibold">Modalità offline da campo</p>
-          <p className="text-[10.5px] text-[color:var(--hmr-muted)]">Evita timeout bloccanti in valli senza rete</p>
+          <p className="text-[11px] text-[color:var(--hmr-muted)]">Evita timeout bloccanti in valli senza rete</p>
         </div>
         <button
           type="button"
           role="switch"
           aria-checked={offlineOn}
           onClick={toggleOfflineMode}
-          className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full transition-colors ${
+          className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full transition-colors after:absolute after:-inset-3 after:content-[''] ${
             offlineOn ? "bg-[color:var(--hmr-accent)]" : "bg-[color:var(--hmr-border)]"
           }`}
         >
@@ -209,13 +209,13 @@ export default function OfflineAreasPanel({
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[color:var(--hmr-muted)]">
-        <label className="flex cursor-pointer items-center gap-1.5">
-          <input type="checkbox" checked={includePois} onChange={(e) => setIncludePois(e.target.checked)} />
+      <div className="flex flex-wrap gap-x-3 gap-y-0 text-[12px] text-[color:var(--hmr-muted)]">
+        <label className="flex min-h-[40px] cursor-pointer items-center gap-2">
+          <input type="checkbox" className="h-5 w-5 shrink-0" checked={includePois} onChange={(e) => setIncludePois(e.target.checked)} />
           POI acqua / ripari / dirupi
         </label>
-        <label className="flex cursor-pointer items-center gap-1.5">
-          <input type="checkbox" checked={includeAvalanche} onChange={(e) => setIncludeAvalanche(e.target.checked)} />
+        <label className="flex min-h-[40px] cursor-pointer items-center gap-2">
+          <input type="checkbox" className="h-5 w-5 shrink-0" checked={includeAvalanche} onChange={(e) => setIncludeAvalanche(e.target.checked)} />
           Bollettino EAWS del giorno
         </label>
       </div>
@@ -232,7 +232,7 @@ export default function OfflineAreasPanel({
             <span>
               {progress.done}/{progress.total} file · {formatBytes(progress.bytes)}
             </span>
-            <button type="button" className="text-[color:var(--hmr-danger)]" onClick={cancelDownload}>
+            <button type="button" className="-my-2 min-h-[44px] px-3 text-[12px] font-semibold text-[color:var(--hmr-danger)]" onClick={cancelDownload}>
               Annulla
             </button>
           </div>
@@ -243,7 +243,9 @@ export default function OfflineAreasPanel({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Nome pacchetto (es. Adamello)"
-            className="min-w-0 flex-1 rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-2 py-1.5 text-[12px]"
+            className="ui-input min-w-0 flex-1"
+            enterKeyHint="done"
+            autoComplete="off"
           />
           <button type="button" className="ui-btn ui-btn-sm shrink-0" onClick={() => void download()}>
             <Icon name="download" size={14} /> Scarica
@@ -259,13 +261,13 @@ export default function OfflineAreasPanel({
             <li key={b.id} className="flex items-center gap-1.5 rounded-lg border border-[color:var(--hmr-border)]/50 px-2 py-1.5 hover:bg-[color:var(--hmr-elev)]">
               <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onFlyTo(b.bbox)}>
                 <span className="block truncate font-medium">{b.name}</span>
-                <span className="block text-[10.5px] text-[color:var(--hmr-faint)]">
+                <span className="block text-[11px] text-[color:var(--hmr-faint)]">
                   {formatBytes(b.bytes)} · z{b.maxZoom} · DEM
                   {b.includes.pois ? " · POI" : ""}
                   {b.includes.avalanche ? " · EAWS" : ""}
                 </span>
                 {b.avalancheValidUntil ? (
-                  <span className="block text-[10px] text-[color:var(--hmr-muted)]">
+                  <span className="block text-[11px] text-[color:var(--hmr-muted)]">
                     Bollettino valido fino al {new Date(b.avalancheValidUntil).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
                   </span>
                 ) : null}
@@ -284,7 +286,7 @@ export default function OfflineAreasPanel({
             <li key={a.id} className="flex items-center gap-1.5 rounded-lg px-1 py-1 hover:bg-[color:var(--hmr-elev)]">
               <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onFlyTo(a.bbox)}>
                 <span className="block truncate font-medium">{a.name}</span>
-                <span className="block text-[10.5px] text-[color:var(--hmr-faint)]">
+                <span className="block text-[11px] text-[color:var(--hmr-faint)]">
                   {formatBytes(a.bytes)} · z{a.maxZoom} · {new Date(a.createdAt).toLocaleDateString("it-IT")}
                 </span>
               </button>

@@ -70,18 +70,18 @@ function DaysTable({ start, summit, winter }: { start: PointForecast; summit: Po
     <div className="space-y-2">
       {rows.map((r) => (
         <div key={r.label}>
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">{r.label}</p>
-          <div className="grid grid-cols-3 gap-1">
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">{r.label}</p>
+          <div className="grid grid-cols-1 gap-1 tabular-nums sm:grid-cols-3">
             {r.days.slice(0, 3).map((d) => (
               <div key={d.date} className="rounded-lg border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-elev)]/50 px-2 py-1">
-                <p className="text-[10px] text-[color:var(--hmr-muted)]">{fmtDay(d.date)}</p>
+                <p className="text-[11px] text-[color:var(--hmr-muted)]">{fmtDay(d.date)}</p>
                 <p className="font-medium">{rangeLabel(d.temp_min_c, d.temp_max_c, "°")}</p>
-                <p className="text-[10px] text-[color:var(--hmr-muted)]">
+                <p className="text-[11px] text-[color:var(--hmr-muted)]">
                   {d.precipitation_mm > 0 ? `${d.precipitation_mm.toFixed(1)} mm` : "secco"}
                   {d.gust_max_kmh != null ? ` · raffiche ${Math.round(d.gust_max_kmh)} km/h` : ""}
                 </p>
                 {winter ? (
-                  <p className="text-[10px] text-[color:var(--hmr-muted)]">
+                  <p className="text-[11px] text-[color:var(--hmr-muted)]">
                     0 °C {rangeLabel(d.freezing_level_min_m, d.freezing_level_max_m, " m")}
                     {d.snowfall_cm != null ? ` · neve fresca ${d.snowfall_cm.toFixed(0)} cm` : ""}
                     {d.snow_depth_max_cm != null ? ` · al suolo ${d.snow_depth_max_cm} cm` : ""}
@@ -94,7 +94,7 @@ function DaysTable({ start, summit, winter }: { start: PointForecast; summit: Po
         </div>
       ))}
       {winter ? (
-        <p className="text-[10px] text-[color:var(--hmr-faint)]">
+        <p className="text-[11px] text-[color:var(--hmr-faint)]">
           Neve fresca e altezza neve sono stime del modello Open-Meteo, non misure: verifica con stazioni e bollettini locali.
         </p>
       ) : null}
@@ -113,7 +113,7 @@ export function AvalancheDetail({ data, subject = "percorso" }: { data: Avalanch
   return (
     <div className="flex items-center justify-between gap-2 rounded-lg border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-elev)]/40 px-2.5 py-2">
       <div className="min-w-0">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">Bollettino valanghe</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">Bollettino valanghe</p>
         <p className={`truncate font-semibold ${match ? "text-[color:var(--hmr-danger)]" : ""}`}>{headline}</p>
         {match ? <p className="text-[11px] text-[color:var(--hmr-danger)]">{subject === "punto" ? "Esposizione del punto tra quelle critiche" : "Esposizioni del percorso tra quelle critiche"}</p> : null}
       </div>
@@ -136,7 +136,7 @@ function AvalancheFull({ data }: { data: AvalanchePointPayload }) {
               Già pubblicato il prossimo bollettino: grado {dangerLabel(data.next.maxDanger)}, valido dal {fmtDateTime(data.next.validFrom)}.
             </p>
           ) : null}
-          <p className="text-[10px] text-[color:var(--hmr-faint)]">Assenza di bollettino non significa assenza di pericolo.</p>
+          <p className="text-[11px] text-[color:var(--hmr-faint)]">Assenza di bollettino non significa assenza di pericolo.</p>
         </>
       ) : (
         <>
@@ -168,7 +168,7 @@ function AvalancheFull({ data }: { data: AvalanchePointPayload }) {
           >
             {data.aspectCheck.text}
           </p>
-          <p className="text-[10px] text-[color:var(--hmr-faint)]">
+          <p className="text-[11px] text-[color:var(--hmr-faint)]">
             {b.provider.website ? (
               <a href={b.provider.website} target="_blank" rel="noreferrer" className="underline">
                 {b.provider.name}
@@ -341,9 +341,9 @@ function Loaded({ data, aval, widgets, wantAvalanche, activity, compact, startEl
           </InfoButton>
         </div>
       ) : alertsInfo?.status === "ok" ? (
-        <p className="text-[10px] text-[color:var(--hmr-muted)]">Nessuna allerta MeteoAlarm attiva per {alertsInfo.area}.</p>
+        <p className="text-[11px] text-[color:var(--hmr-muted)]">Nessuna allerta MeteoAlarm attiva per {alertsInfo.area}.</p>
       ) : alertsInfo?.message ? (
-        <p className="text-[10px] text-[color:var(--hmr-faint)]">{alertsInfo.message}</p>
+        <p className="text-[11px] text-[color:var(--hmr-faint)]">{alertsInfo.message}</p>
       ) : null}
 
       {!compact && data.summit ? (
@@ -354,7 +354,7 @@ function Loaded({ data, aval, widgets, wantAvalanche, activity, compact, startEl
               type="button"
               aria-pressed={pointRole === r}
               onClick={() => setPointRole(r)}
-              className="ui-chip !min-h-8 !px-2.5 !text-[11.5px]"
+              className="ui-chip"
             >
               {r === "start" ? "Partenza" : "Punto più alto"}
             </button>
@@ -373,7 +373,7 @@ function Loaded({ data, aval, widgets, wantAvalanche, activity, compact, startEl
       {wantAvalanche ? <AvalancheDetail data={aval} /> : null}
 
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] text-[color:var(--hmr-faint)]">
+        <p className="text-[11px] text-[color:var(--hmr-faint)]">
           Open-Meteo · {data.forecast_days ?? 2} giorni · agg. {fmtDateTime(new Date(data.fetched_at).toISOString())}
         </p>
         <InfoButton label="Dati in tabella" icon="ruler" title="Dati meteo" subtitle="Valori orari e giornalieri" wide>

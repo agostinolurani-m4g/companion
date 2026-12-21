@@ -223,7 +223,7 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
           onChange={(e) => patch({ title: e.target.value })}
           placeholder="Nome della gita (es. Pizzo Coppetto con Luca)"
           aria-label="Nome gita"
-          className="ui-input w-full !text-[13px]"
+          className="ui-input w-full"
         />
         <div className="flex gap-2">
           <input
@@ -231,14 +231,14 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
             value={draft.outing_date}
             onChange={(e) => patch({ outing_date: e.target.value })}
             aria-label="Data"
-            className="ui-input flex-1 !text-[13px]"
+            className="ui-input min-w-0 flex-1"
           />
           <input
             type="time"
             value={draft.start_time}
             onChange={(e) => patch({ start_time: e.target.value })}
             aria-label="Ora di partenza"
-            className="ui-input w-28 !text-[13px]"
+            className="ui-input w-28 shrink-0"
           />
         </div>
       </section>
@@ -257,11 +257,11 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
                 <button
                   type="button"
                   onClick={() => onFocusStop?.(s.lng, s.lat)}
-                  className="mt-0.5 w-11 shrink-0 text-right text-[11.5px] font-bold tabular-nums text-[color:var(--hmr-accent)]"
+                  className="mt-0.5 min-h-[44px] w-11 shrink-0 text-right text-[12px] font-bold tabular-nums text-[color:var(--hmr-accent)]"
                   title="Mostra sulla mappa"
                 >
                   {s.role === "start" ? "0" : s.along_km != null ? s.along_km.toFixed(1) : "—"}
-                  <span className="ml-0.5 text-[10px] font-semibold text-[color:var(--hmr-faint)]">km</span>
+                  <span className="ml-0.5 text-[11px] font-semibold text-[color:var(--hmr-faint)]">km</span>
                 </button>
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center gap-1.5">
@@ -271,7 +271,7 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
                         value={s.kind}
                         onChange={(e) => updateStop(i, { kind: e.target.value as OutingStopKind })}
                         aria-label="Tipo sosta"
-                        className="bg-transparent text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]"
+                        className="min-h-[36px] bg-transparent text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)] pointer-coarse:text-[16px]"
                       >
                         {OUTING_STOP_KINDS.map((k) => (
                           <option key={k} value={k}>
@@ -289,19 +289,19 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
                     value={s.name}
                     onChange={(e) => updateStop(i, { name: e.target.value })}
                     placeholder={s.role === "start" ? "Es. Parcheggio Montespluga" : s.role === "end" ? "Es. Stazione di Chiavenna" : "Nome"}
-                    className="w-full bg-transparent text-[13px] font-semibold outline-none placeholder:font-normal placeholder:text-[color:var(--hmr-faint)]"
+                    className="min-h-[36px] w-full bg-transparent text-[13px] font-semibold outline-none pointer-coarse:text-[16px] placeholder:font-normal placeholder:text-[color:var(--hmr-faint)]"
                   />
                   <input
                     value={s.note}
                     onChange={(e) => updateStop(i, { note: e.target.value })}
                     placeholder="Nota (orari, prenotazione, cosa comprare…)"
-                    className="w-full bg-transparent text-[11.5px] text-[color:var(--hmr-muted)] outline-none placeholder:text-[color:var(--hmr-faint)]"
+                    className="min-h-[36px] w-full bg-transparent text-[12px] text-[color:var(--hmr-muted)] outline-none pointer-coarse:text-[16px] placeholder:text-[color:var(--hmr-faint)]"
                   />
                   {s.role === "stop" && (s.overnight || SLEEP_KINDS.has(s.kind) || days > 1) ? (
-                    <label className="flex cursor-pointer items-center gap-1.5 text-[11.5px] text-[color:var(--hmr-muted)]">
+                    <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-[12px] text-[color:var(--hmr-muted)]">
                       <input
                         type="checkbox"
-                        className="h-3.5 w-3.5 accent-[color:var(--hmr-accent)]"
+                        className="h-5 w-5 accent-[color:var(--hmr-accent)]"
                         checked={s.overnight === true}
                         onChange={(e) => updateStop(i, { overnight: e.target.checked })}
                       />
@@ -310,7 +310,7 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
                   ) : null}
                 </div>
                 {s.role === "stop" ? (
-                  <button type="button" onClick={() => removeStop(i)} className="ui-icon-btn !h-7 !w-7" aria-label="Rimuovi sosta">
+                  <button type="button" onClick={() => removeStop(i)} className="ui-icon-btn" aria-label="Rimuovi sosta">
                     <Icon name="x" size={14} />
                   </button>
                 ) : null}
@@ -358,7 +358,7 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
                 value={splitDays}
                 onChange={(e) => setSplitDays(Number(e.target.value))}
                 aria-label="Numero di giorni"
-                className="ui-input !min-h-[34px] w-24 !text-[12px]"
+                className="ui-input w-auto min-w-[6.5rem]"
               >
                 {[2, 3, 4, 5, 6, 7].map((n) => (
                   <option key={n} value={n}>
@@ -371,7 +371,7 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
                 onChange={(e) => setMaxSleepEleM(Number(e.target.value))}
                 aria-label="Quota massima pernotto"
                 title="Evita di proporre pernotti troppo in alto"
-                className="ui-input !min-h-[34px] w-32 !text-[12px]"
+                className="ui-input w-auto max-w-full"
               >
                 <option value={1500}>Max notte 1500 m</option>
                 <option value={1800}>Max notte 1800 m</option>
@@ -433,7 +433,11 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
             });
           }}
           placeholder="Username separati da virgola"
-          className="ui-input w-full !text-[13px]"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="done"
+          className="ui-input w-full"
         />
         {groups.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
@@ -465,12 +469,12 @@ export default function V2OutingPlanPanel({ api, hasRoute, onFindAlong, onFocusS
           onChange={(e) => patch({ notes: e.target.value })}
           rows={3}
           placeholder="Materiale, auto condivise, piano B, orario di rientro…"
-          className="ui-input w-full !min-h-[72px] !py-2 !text-[13px]"
+          className="ui-input w-full !min-h-[72px] !py-2"
         />
-        <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-[color:var(--hmr-muted)]">
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[12.5px] text-[color:var(--hmr-muted)]">
           <input
             type="checkbox"
-            className="h-4 w-4 accent-[color:var(--hmr-accent)]"
+            className="h-5 w-5 shrink-0 accent-[color:var(--hmr-accent)]"
             checked={draft.visibility === "public"}
             onChange={(e) => patch({ visibility: e.target.checked ? "public" : "participants" })}
           />

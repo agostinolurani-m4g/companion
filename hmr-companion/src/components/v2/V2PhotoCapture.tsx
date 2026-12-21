@@ -87,10 +87,10 @@ export default function V2PhotoCapture({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
-      <div className="flex max-h-[95vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-panel)] sm:rounded-lg">
+      <div className="flex max-h-[95dvh] w-full max-w-lg flex-col overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] rounded-t-2xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] sm:rounded-lg">
         <div className="flex items-center justify-between border-b border-[color:var(--hmr-border)]/60 px-4 py-3">
-          <h2 className="text-sm font-medium">Carica foto</h2>
-          <button type="button" onClick={onClose} className="text-xs text-[color:var(--hmr-muted)]">
+          <h2 className="text-base font-medium">Carica foto</h2>
+          <button type="button" onClick={onClose} className="min-h-[44px] px-2 text-sm text-[color:var(--hmr-muted)]">
             Chiudi
           </button>
         </div>
@@ -102,8 +102,8 @@ export default function V2PhotoCapture({
             onClick={useHere}
             className={
               mode === "here"
-                ? "rounded-lg bg-[color:var(--hmr-accent)] px-3 py-1.5 text-xs text-[color:var(--hmr-bg)]"
-                : "rounded-lg border border-[color:var(--hmr-border)] px-3 py-1.5 text-xs"
+                ? "min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-4 text-sm text-[color:var(--hmr-bg)]"
+                : "min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-4 text-sm"
             }
           >
             {geoBusy ? "Localizzo…" : "Qui"}
@@ -113,8 +113,8 @@ export default function V2PhotoCapture({
             onClick={() => setMode("map")}
             className={
               mode === "map"
-                ? "rounded-lg bg-[color:var(--hmr-accent)] px-3 py-1.5 text-xs text-[color:var(--hmr-bg)]"
-                : "rounded-lg border border-[color:var(--hmr-border)] px-3 py-1.5 text-xs"
+                ? "min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-4 text-sm text-[color:var(--hmr-bg)]"
+                : "min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-4 text-sm"
             }
           >
             Tocca mappa
@@ -139,11 +139,11 @@ export default function V2PhotoCapture({
         </div>
 
         {point ? (
-          <p className="px-4 text-[10px] text-[color:var(--hmr-muted)]">
+          <p className="px-4 text-xs tabular-nums text-[color:var(--hmr-muted)]">
             {point.lat.toFixed(5)}, {point.lng.toFixed(5)}
           </p>
         ) : (
-          <p className="px-4 text-[10px] text-[color:var(--hmr-muted)]">
+          <p className="px-4 text-xs text-[color:var(--hmr-muted)]">
             Usa &quot;Qui&quot; o tocca la mappa per scegliere il punto.
           </p>
         )}
@@ -153,7 +153,7 @@ export default function V2PhotoCapture({
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
             placeholder="Didascalia (opzionale)"
-            className="rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm"
+            className="rounded-lg border border-[color:var(--hmr-border)] min-h-[44px] bg-transparent px-3 py-2 text-base"
           />
           <input
             ref={fileRef}
@@ -166,7 +166,7 @@ export default function V2PhotoCapture({
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="rounded-lg border border-dashed border-[color:var(--hmr-border)] px-3 py-4 text-xs text-[color:var(--hmr-muted)]"
+            className="rounded-lg border border-dashed border-[color:var(--hmr-border)] px-3 py-4 text-sm text-[color:var(--hmr-muted)]"
           >
             {file ? file.name : "Scegli foto o scatta"}
           </button>
@@ -174,11 +174,11 @@ export default function V2PhotoCapture({
             type="button"
             disabled={busy || !point || !file}
             onClick={() => void upload()}
-            className="rounded-lg bg-[color:var(--hmr-accent)] px-4 py-2.5 text-xs font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
+            className="min-h-[48px] rounded-lg bg-[color:var(--hmr-accent)] px-4 py-2.5 text-base font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
           >
             {busy ? "Carico…" : "Pubblica"}
           </button>
-          {err ? <p className="text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+          {err ? <p className="text-[13px] text-[color:var(--hmr-danger)]" role="alert">{err}</p> : null}
         </div>
       </div>
     </div>

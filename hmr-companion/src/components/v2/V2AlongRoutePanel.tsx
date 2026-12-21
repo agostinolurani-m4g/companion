@@ -114,7 +114,7 @@ export default function V2AlongRoutePanel({ routeCoords, onSelect, onItemsChange
               >
                 <span className="w-12 shrink-0 text-right text-[12px] font-bold tabular-nums text-[color:var(--hmr-accent)]">
                   {it.alongKm.toFixed(1)}
-                  <span className="ml-0.5 text-[10px] font-semibold text-[color:var(--hmr-faint)]">km</span>
+                  <span className="ml-0.5 text-[11px] font-semibold text-[color:var(--hmr-faint)]">km</span>
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-semibold">{it.name || it.kindLabel}</span>
@@ -123,8 +123,8 @@ export default function V2AlongRoutePanel({ routeCoords, onSelect, onItemsChange
                     {it.distM < 10 ? "sul percorso" : `a ${it.distM} m`}
                     {it.grp === "water" ? (() => {
                       const rel = classifyWaterReliability({ kindLabel: it.kindLabel, name: it.name });
-                      if (rel === "potable") return <span className="ml-1.5 rounded bg-sky-500/15 px-1.5 py-px text-[10px] font-semibold text-sky-400">Potabile</span>;
-                      if (rel === "seasonal_filter") return <span className="ml-1.5 rounded bg-amber-500/15 px-1.5 py-px text-[10px] font-semibold text-amber-400">Stagionale / filtrare</span>;
+                      if (rel === "potable") return <span className="ml-1.5 rounded bg-[color:var(--hmr-accent-dim)] px-1.5 py-px text-[11px] font-semibold text-[color:var(--hmr-accent)]">Potabile</span>;
+                      if (rel === "seasonal_filter") return <span className="ml-1.5 rounded bg-[color:var(--hmr-warn)]/15 px-1.5 py-px text-[11px] font-semibold text-[color:var(--hmr-warn)]">Stagionale / filtrare</span>;
                       return null;
                     })() : null}
                   </span>

@@ -23,7 +23,7 @@ type Props = {
 function Metric({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <span className="inline-flex items-baseline gap-1">
-      <span className="text-[10px] text-[color:var(--hmr-muted)]">{label}</span>
+      <span className="text-[11px] text-[color:var(--hmr-muted)]">{label}</span>
       <span className={strong ? "text-[12px] font-semibold text-[color:var(--hmr-text)]" : "text-[11px] text-[color:var(--hmr-text)]"}>
         {value}
       </span>
@@ -40,14 +40,14 @@ function StationItem({ s, refElevationM }: { s: SnowStationDto; refElevationM: n
         <span className="min-w-0 truncate text-[11px] font-semibold text-[color:var(--hmr-text)]" title={s.name}>
           {s.name}
         </span>
-        <span className="shrink-0 text-[10px] text-[color:var(--hmr-muted)]">
+        <span className="shrink-0 text-[11px] text-[color:var(--hmr-muted)]">
           {s.distance_km.toLocaleString("it-IT")} km
           {s.elevation_m != null ? <> · {Math.round(s.elevation_m)} m</> : null}
           {diff ? <> ({diff})</> : null}
         </span>
       </div>
       {s.hs_cm == null ? (
-        <p className="mt-0.5 text-[10px] text-[color:var(--hmr-muted)]">Nessuna lettura disponibile.</p>
+        <p className="mt-0.5 text-[11px] text-[color:var(--hmr-muted)]">Nessuna lettura disponibile.</p>
       ) : (
         <div className={`mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 ${stale ? "opacity-60" : ""}`}>
           <Metric label="HS" value={fmtCm(s.hs_cm)} strong />
@@ -62,14 +62,14 @@ function StationItem({ s, refElevationM }: { s: SnowStationDto; refElevationM: n
           title={s.name}
           subtitle={`${s.provider === "slf" ? "SLF IMIS" : s.provider} · storico di stagione, pericolo valanghe e previsione sperimentale`}
           wide
-          className="ui-chip !min-h-9 !text-[11px]"
+          className="ui-chip !text-[11px]"
         >
           <V2StationHistory stationId={s.id} />
         </InfoButton>
       </div>
       {s.observed_at != null ? (
         <p
-          className={`mt-0.5 text-[10px] ${stale ? "font-medium text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-faint)]"}`}
+          className={`mt-0.5 text-[11px] ${stale ? "font-medium text-[color:var(--hmr-warn)]" : "text-[color:var(--hmr-faint)]"}`}
           title={new Date(s.observed_at).toLocaleString("it-IT")}
         >
           {stale ? "dato non aggiornato · " : ""}lettura {fmtAge(s.observed_at)}
@@ -103,10 +103,10 @@ export default function V2SnowStations({ lat, lng, refElevationM = null }: Props
 
   if (failed) return null;
   if (!data) {
-    return <p className="mt-2 text-[10px] text-[color:var(--hmr-faint)]">Cerco le stazioni neve vicine…</p>;
+    return <p className="mt-2 text-[11px] text-[color:var(--hmr-faint)]">Cerco le stazioni neve vicine…</p>;
   }
   if (!data.stations.length) {
-    return <p className="mt-2 text-[10px] text-[color:var(--hmr-muted)]">Nessuna stazione neve automatica entro 25 km.</p>;
+    return <p className="mt-2 text-[11px] text-[color:var(--hmr-muted)]">Nessuna stazione neve automatica entro 25 km.</p>;
   }
 
   const first = data.stations.find((s) => s.hs_cm != null) ?? data.stations[0];
@@ -124,7 +124,7 @@ export default function V2SnowStations({ lat, lng, refElevationM = null }: Props
           <span className="block text-[12px] font-semibold text-[color:var(--hmr-text)]">
             Neve misurata · {data.stations.length} {data.stations.length === 1 ? "stazione" : "stazioni"}
           </span>
-          <span className="block truncate text-[10px] text-[color:var(--hmr-muted)]">
+          <span className="block truncate text-[11px] text-[color:var(--hmr-muted)]">
             {first.name}: HS {fmtCm(first.hs_cm)}
             {first.hn24_cm != null ? `, +${Math.round(first.hn24_cm)} cm in 24 h` : ""}
             {firstStale ? " · dato non aggiornato" : ""}
@@ -135,13 +135,13 @@ export default function V2SnowStations({ lat, lng, refElevationM = null }: Props
         </span>
       </button>
       {open ? (
-        <div className="max-h-[40vh] overflow-y-auto px-2.5 pb-2">
+        <div className="max-h-[40dvh] overflow-y-auto overscroll-contain px-2.5 pb-2">
           <ul>
             {data.stations.map((s) => (
               <StationItem key={s.id} s={s} refElevationM={refElevationM} />
             ))}
           </ul>
-          <p className="mt-1 text-[9px] text-[color:var(--hmr-faint)]">
+          <p className="mt-1 text-[11px] text-[color:var(--hmr-faint)]">
             Dati{" "}
             {data.providers.map((p, i) => (
               <span key={p.id}>

@@ -38,7 +38,7 @@ export default function V2Webcams({ lat, lng }: Props) {
       >
         <span className="min-w-0">
           <span className="block text-[12px] font-semibold text-[color:var(--hmr-text)]">Webcam vicine · {data.webcams.length}</span>
-          <span className="block truncate text-[10px] text-[color:var(--hmr-muted)]">
+          <span className="block truncate text-[11px] text-[color:var(--hmr-muted)]">
             {data.webcams[0].title} a {data.webcams[0].distance_km.toLocaleString("it-IT")} km
           </span>
         </span>
@@ -70,17 +70,17 @@ export default function V2Webcams({ lat, lng }: Props) {
                     <span className="mt-1 truncate text-[11px] font-semibold text-[color:var(--hmr-text)]" title={w.title}>
                       {w.title}
                     </span>
-                    <span className="text-[10px] text-[color:var(--hmr-muted)]">
+                    <span className="text-[11px] text-[color:var(--hmr-muted)]">
                       {w.distance_km.toLocaleString("it-IT")} km
                       {w.elevation_m != null ? <> · {Math.round(w.elevation_m)} m</> : null}
                     </span>
-                    {age ? <span className="text-[10px] text-[color:var(--hmr-faint)]">{age}</span> : null}
+                    {age ? <span className="text-[11px] text-[color:var(--hmr-faint)]">{age}</span> : null}
                   </a>
                 </li>
               );
             })}
           </ul>
-          <p className="mt-1 text-[9px] text-[color:var(--hmr-faint)]">
+          <p className="mt-1 text-[11px] text-[color:var(--hmr-faint)]">
             {data.providers.map((p, i) => (
               <span key={p.id}>
                 {i > 0 ? " · " : ""}

@@ -71,6 +71,27 @@ const MODE_LABELS: Record<SkiTrackMode, string> = {
   descent: "Discesa",
 };
 
+/** Regole critiche EAWS della micro-regione che contiene il punto (altrimenti la prima con regole). */
+function findCriticalRegion(geojson: GeoJSON.FeatureCollection | null, lng: number, lat: number): { rules: string; label: string } | null {
+  const features = geojson?.features ?? [];
+  if (features.length === 0) return null;
+  let fallback: { rules: string; label: string } | null = null;
+  for (const f of features) {
+    const props = (f.properties ?? {}) as {
+      regionName?: string;
+      criticalRulesParam?: string;
+      criticalSummary?: string | null;
+    };
+    if (!props.criticalRulesParam) continue;
+    const label = `${props.regionName ?? "Zona EAWS"}${props.criticalSummary ? ` · ${props.criticalSummary}` : ""}`;
+    if (!fallback) fallback = { rules: props.criticalRulesParam, label };
+    if (f.geometry && (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon") && pointInGeometry(lng, lat, f.geometry)) {
+      return { rules: props.criticalRulesParam, label };
+    }
+  }
+  return fallback;
+}
+
 export default function V2SkiTour({ isAdmin = false, username }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -196,26 +217,12 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
   }, [avalancheCheckUrl]);
 
   // Regole critiche del bollettino EAWS nella micro-regione della traccia (o al centro mappa).
-  const activeCriticalRegion = useMemo(() => {
-    const features = avalancheGeoJson?.features ?? [];
-    if (features.length === 0) return null;
-    const refPt: [number, number] = ascentCoords?.[0] ?? descentCoords?.[0] ?? [mapFocus.lng, mapFocus.lat];
-    let fallback: { rules: string; label: string } | null = null;
-    for (const f of features) {
-      const props = (f.properties ?? {}) as {
-        regionName?: string;
-        criticalRulesParam?: string;
-        criticalSummary?: string | null;
-      };
-      if (!props.criticalRulesParam) continue;
-      const label = `${props.regionName ?? "Zona EAWS"}${props.criticalSummary ? ` · ${props.criticalSummary}` : ""}`;
-      if (!fallback) fallback = { rules: props.criticalRulesParam, label };
-      if (f.geometry && (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon") && pointInGeometry(refPt[0], refPt[1], f.geometry)) {
-        return { rules: props.criticalRulesParam, label };
-      }
-    }
-    return fallback;
-  }, [avalancheGeoJson, ascentCoords, descentCoords, mapFocus]);
+  const criticalRefLng = (ascentCoords?.[0] ?? descentCoords?.[0])?.[0] ?? mapFocus.lng;
+  const criticalRefLat = (ascentCoords?.[0] ?? descentCoords?.[0])?.[1] ?? mapFocus.lat;
+  const activeCriticalRegion = useMemo(
+    () => findCriticalRegion(avalancheGeoJson, criticalRefLng, criticalRefLat),
+    [avalancheGeoJson, criticalRefLng, criticalRefLat],
+  );
 
   // Flag globale "Distacchi e scorrimento": calcola il modello Flow-Py sull'area visibile (senza bisogno di tracciare).
   useEffect(() => {
@@ -710,9 +717,9 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <aside className="hmr-panel z-10 flex max-h-[50vh] shrink-0 flex-col gap-3 overflow-y-auto border-b border-[color:var(--hmr-border)]/60 p-3 lg:max-h-none lg:w-80 lg:border-b-0 lg:border-r">
+        <aside className="hmr-panel z-10 flex max-h-[50dvh] shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain border-b border-[color:var(--hmr-border)]/60 p-3 lg:max-h-none lg:w-80 lg:border-b-0 lg:border-r">
           <div>
-            <p className="text-[10px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">Pianifica · traccia</p>
+            <p className="text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">Pianifica · traccia</p>
             <h1 className="text-base font-semibold">Scialpinismo</h1>
             <V2SportChips
               value="ski"
@@ -759,8 +766,8 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                 onClick={() => selectTrackMode(mode)}
                 className={
                   trackMode === mode
-                    ? "flex-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white"
-                    : "flex-1 rounded-lg border border-[color:var(--hmr-border)] px-2.5 py-1.5 text-xs text-[color:var(--hmr-muted)]"
+                    ? "min-h-11 flex-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white"
+                    : "min-h-11 flex-1 rounded-lg border border-[color:var(--hmr-border)] px-2.5 py-1.5 text-xs text-[color:var(--hmr-muted)]"
                 }
                 style={
                   trackMode === mode
@@ -774,19 +781,19 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
           </div>
           <div className="grid grid-cols-4 gap-2 text-center text-xs">
             <div className="rounded-lg bg-[color:var(--hmr-elev)] p-2">
-              <div className="text-[9px] uppercase text-[color:var(--hmr-faint)]">Km</div>
+              <div className="text-[11px] uppercase text-[color:var(--hmr-faint)]">Km</div>
               <div className="font-medium">{lengthKm.toFixed(1)}</div>
             </div>
             <div className="rounded-lg bg-[color:var(--hmr-elev)] p-2">
-              <div className="text-[9px] uppercase text-[color:var(--hmr-faint)]">D+</div>
+              <div className="text-[11px] uppercase text-[color:var(--hmr-faint)]">D+</div>
               <div className="font-medium">{Math.round(elevGainM)}</div>
             </div>
             <div className="rounded-lg bg-[color:var(--hmr-elev)] p-2">
-              <div className="text-[9px] uppercase text-[color:var(--hmr-faint)]">D-</div>
+              <div className="text-[11px] uppercase text-[color:var(--hmr-faint)]">D-</div>
               <div className="font-medium">{Math.round(elevLossM)}</div>
             </div>
             <div className="rounded-lg bg-[color:var(--hmr-elev)] p-2">
-              <div className="text-[9px] uppercase text-[color:var(--hmr-faint)]">Attiva</div>
+              <div className="text-[11px] uppercase text-[color:var(--hmr-faint)]">Attiva</div>
               <div className="font-medium">{activeWaypoints.length}</div>
             </div>
           </div>
@@ -843,24 +850,24 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
 
           <section className="space-y-2 rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)]/60 p-2.5 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">
                 Passo &amp; 3×3 (Key Spots)
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
                 <label className="flex items-center gap-1 text-[11px] text-[color:var(--hmr-muted)]">
                   <span>Partenza</span>
                   <input
                     type="time"
                     value={planStartTime}
                     onChange={(e) => setPlanStartTime(e.target.value)}
-                    className="rounded border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-1 py-0.5 text-[11px]"
+                    className="ui-input !w-auto !px-1.5"
                   />
                 </label>
                 <select
                   aria-label="Velocità ascensionale"
                   value={verticalSpeedMh}
                   onChange={(e) => setVerticalSpeedMh(Number(e.target.value))}
-                  className="rounded border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-1 py-0.5 text-[11px]"
+                  className="ui-input !w-auto !px-1.5"
                 >
                   <option value={250}>250 m/h</option>
                   <option value={300}>300 m/h</option>
@@ -904,7 +911,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                   <li key={k.id} className="flex items-center justify-between gap-1.5 rounded bg-[color:var(--hmr-bg)]/70 px-2 py-1 text-[11px]">
                     <button
                       type="button"
-                      className="min-w-0 flex-1 truncate text-left"
+                      className="min-h-11 min-w-0 flex-1 truncate text-left"
                       onClick={() => setFlyTo({ lng: k.lng, lat: k.lat, zoom: 15, key: Date.now() })}
                     >
                       <span className="font-medium">{k.label}</span>
@@ -914,7 +921,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                       type="button"
                       aria-label={`Rimuovi ${k.label}`}
                       onClick={() => setKeySpots((prev) => prev.filter((x) => x.id !== k.id))}
-                      className="text-[color:var(--hmr-muted)] hover:text-[color:var(--hmr-danger)]"
+                      className="grid min-h-11 min-w-11 place-items-center text-[color:var(--hmr-muted)] hover:text-[color:var(--hmr-danger)]"
                     >
                       ×
                     </button>
@@ -1108,10 +1115,10 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
 
           <div className="mt-auto space-y-2 border-t border-[color:var(--hmr-border)]/60 pt-3">
             <div className="flex items-center justify-between">
-              <p className="text-[10px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
                 Traccia ({visibility === "public" ? "pubblica" : "privata"})
               </p>
-              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[color:var(--hmr-muted)]">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[12px] text-[color:var(--hmr-muted)]">
                 <input
                   type="checkbox"
                   checked={visibility === "public"}
@@ -1121,11 +1128,12 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
               </label>
             </div>
             <input
+                  className="h-5 w-5 accent-[color:var(--hmr-accent)]"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Nome percorso"
-              className="w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-3 py-2 text-sm"
+              className="ui-input"
             />
 
             {routeId ? (
@@ -1134,10 +1142,10 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                 {outingPlanning ? (
                   <section className="rounded-lg border border-[color:var(--hmr-accent)]/40 p-2.5">
                     <div className="mb-2 flex items-center justify-between">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
                         {outingId ? "Modifica gita" : "Pianifica gita"}
                       </p>
-                      <button type="button" className="text-[11px] text-[color:var(--hmr-muted)]" onClick={closeOutingPlanner}>
+                      <button type="button" className="min-h-11 px-2 text-[12px] text-[color:var(--hmr-muted)]" onClick={closeOutingPlanner}>
                         Chiudi
                       </button>
                     </div>
@@ -1167,7 +1175,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
 
             {profileCoords.length >= 2 ? (
               <details className="rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)] p-2.5">
-                <summary className="cursor-pointer text-[10px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
+                <summary className="cursor-pointer text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
                   Meteo di precisione (temperatura, umidità, percepita)
                 </summary>
                 <div className="mt-2">
@@ -1196,7 +1204,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
         </aside>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="relative min-h-[45vh] flex-1 lg:min-h-0">
+          <div className="relative min-h-[45dvh] flex-1 lg:min-h-0">
             <V2PlanMap
               waypoints={mapWaypoints}
               routeCoords={null}
@@ -1237,7 +1245,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                         {outingPoint.lat.toFixed(5)}, {outingPoint.lng.toFixed(5)} · la traccia non cambia
                       </p>
                     </div>
-                    <button type="button" onClick={() => setOutingPoint(null)} className="ui-icon-btn !h-9 !w-9 shrink-0" aria-label="Annulla">
+                    <button type="button" onClick={() => setOutingPoint(null)} className="ui-icon-btn shrink-0" aria-label="Annulla">
                       ×
                     </button>
                   </div>
@@ -1273,7 +1281,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                 ) : viewportHazardStatus === "loading" ? (
                   <p className="text-[color:var(--hmr-muted)]">Calcolo distacchi e scorrimento…</p>
                 ) : (
-                  <div className="space-y-0.5 text-[10.5px]">
+                  <div className="space-y-0.5 text-[11px]">
                     <p className="font-semibold">Distacchi e scorrimento (Flow-Py)</p>
                     <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-[color:var(--hmr-muted)]">
                       <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-[#1e40af]" />&gt;30 kPa</span>

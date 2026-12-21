@@ -19,7 +19,7 @@ export default function BikeOnTrainBox({ rules }: { rules: BikeOnTrainRule[] }) 
           </li>
         ))}
       </ul>
-      <p className="text-[12.5px] font-semibold">Verifica sempre prima di partire.</p>
+      <p className="text-[13px] font-semibold">Verifica sempre prima di partire.</p>
     </div>
   );
 }

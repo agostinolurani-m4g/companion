@@ -121,7 +121,7 @@ function ConditionsView({ c }: { c: OutingConditions }) {
       ) : null}
       {rows.map((r) => (
         <div key={r.label}>
-          <dt className="text-[10.5px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">{r.label}</dt>
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">{r.label}</dt>
           <dd className="text-[13px]">
             {r.value || "—"}
             {r.note ? <span className="block text-[12px] text-[color:var(--hmr-muted)]">{r.note}</span> : null}
@@ -267,15 +267,15 @@ export default function V2OutingDetail({ outingId }: Props) {
             </p>
             <OutingStatusBadge outing={outing} />
           </div>
-          <h1 className="mt-1 text-[19px] font-bold tracking-tight">{outing.title}</h1>
-          <p className="mt-0.5 text-[12.5px] text-[color:var(--hmr-muted)]">
+          <h1 className="mt-1 break-words text-[19px] font-bold tracking-tight">{outing.title}</h1>
+          <p className="mt-0.5 text-[13px] text-[color:var(--hmr-muted)]">
             di{" "}
             <Link href={`/v2/u/${encodeURIComponent(outing.owner)}`} className="hover:underline">
               @{outing.owner}
             </Link>{" "}
             <V2CertBadge username={outing.owner} />
           </p>
-          <p className="mt-0.5 text-[12.5px] text-[color:var(--hmr-muted)]">
+          <p className="mt-0.5 text-[13px] text-[color:var(--hmr-muted)]">
             {formatOutingDate(outing.outing_date)}
             {outingDays(outing.stops) > 1 ? ` · ${outingDays(outing.stops)} giorni` : ""}
             {outing.start_time ? ` · partenza ${outing.start_time}` : ""}
@@ -294,20 +294,20 @@ export default function V2OutingDetail({ outingId }: Props) {
           ) : null}
           {coords.length >= 2 ? (
             <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" className="ui-btn ui-btn-sm ui-btn-primary" onClick={() => setNavOpen(true)}>
+              <button type="button" className="ui-btn ui-btn-primary" onClick={() => setNavOpen(true)}>
                 <Icon name="navigate" size={15} />
                 Naviga
               </button>
               <Link
                 href={`/v2/gite/${encodeURIComponent(outing.id)}/roadbook`}
-                className="ui-btn ui-btn-sm"
+                className="ui-btn"
                 title="Roadbook stampabile e offline, file per Garmin, Wahoo e Karoo"
               >
                 <Icon name="download" size={15} />
                 Roadbook e GPS
               </Link>
               {tripHref ? (
-                <Link href={tripHref} className="ui-btn ui-btn-sm" title="Piano di uscita e check-in di rientro per chi resta a casa">
+                <Link href={tripHref} className="ui-btn" title="Piano di uscita e check-in di rientro per chi resta a casa">
                   <Icon name="shield" size={15} />
                   Avvisa a casa
                 </Link>
@@ -315,7 +315,7 @@ export default function V2OutingDetail({ outingId }: Props) {
             </div>
           ) : null}
           {outing.participants.length ? (
-            <p className="mt-1 text-[12px] text-[color:var(--hmr-muted)]">
+            <p className="mt-1 text-[13px] text-[color:var(--hmr-muted)]">
               <Icon name="users" size={13} className="mr-1 inline" />
               {outing.participants.join(", ")}
             </p>
@@ -325,28 +325,28 @@ export default function V2OutingDetail({ outingId }: Props) {
         {canEdit ? (
           <div className="flex flex-wrap gap-2">
             {route ? (
-              <Link href={outingPlanHref(activity, route.id, outing.id)} className="ui-btn ui-btn-sm">
+              <Link href={outingPlanHref(activity, route.id, outing.id)} className="ui-btn">
                 <Icon name="route" size={15} />
                 Modifica piano
               </Link>
             ) : null}
             {!reporting ? (
-              <button type="button" className="ui-btn ui-btn-sm ui-btn-primary" onClick={() => setReporting(true)}>
+              <button type="button" className="ui-btn ui-btn-primary" onClick={() => setReporting(true)}>
                 <Icon name="flag" size={15} />
                 {outing.status === "done" ? "Modifica resoconto" : "Segna come fatta"}
               </button>
             ) : null}
             {confirmDelete ? (
               <>
-                <button type="button" disabled={deleting} className="ui-btn ui-btn-sm ui-btn-danger" onClick={() => void remove()}>
+                <button type="button" disabled={deleting} className="ui-btn ui-btn-danger" onClick={() => void remove()}>
                   {deleting ? "Elimino…" : "Conferma eliminazione"}
                 </button>
-                <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setConfirmDelete(false)}>
+                <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setConfirmDelete(false)}>
                   Annulla
                 </button>
               </>
             ) : (
-              <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setConfirmDelete(true)}>
+              <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setConfirmDelete(true)}>
                 <Icon name="trash" size={15} />
                 Elimina
               </button>
@@ -376,7 +376,7 @@ export default function V2OutingDetail({ outingId }: Props) {
             {outing.story ? (
               <p className="mt-3 whitespace-pre-line text-[13.5px] leading-relaxed">{outing.story}</p>
             ) : !outing.conditions ? (
-              <p className="text-[12.5px] text-[color:var(--hmr-muted)]">Nessun racconto.</p>
+              <p className="text-[13px] text-[color:var(--hmr-muted)]">Nessun racconto.</p>
             ) : null}
           </section>
         ) : null}
@@ -393,7 +393,7 @@ export default function V2OutingDetail({ outingId }: Props) {
             <div className="mb-2 flex items-center justify-between">
               <h2 className="ui-eyebrow">Foto</h2>
               {canAddPhotos ? (
-                <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setPhotoOpen(true)}>
+                <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setPhotoOpen(true)}>
                   <Icon name="camera" size={15} />
                   Aggiungi
                 </button>
@@ -414,7 +414,7 @@ export default function V2OutingDetail({ outingId }: Props) {
                 ))}
               </div>
             ) : (
-              <p className="text-[12.5px] text-[color:var(--hmr-muted)]">Nessuna foto.</p>
+              <p className="text-[13px] text-[color:var(--hmr-muted)]">Nessuna foto.</p>
             )}
           </section>
         ) : null}
@@ -428,16 +428,16 @@ export default function V2OutingDetail({ outingId }: Props) {
                 const label = s.role === "start" ? "Partenza" : s.role === "end" ? "Arrivo" : meta.label;
                 return (
                   <li key={i} className="flex gap-3 py-1">
-                    <span className="w-11 shrink-0 text-right text-[12px] font-bold tabular-nums text-[color:var(--hmr-accent)]">
+                    <span className="w-14 shrink-0 text-right text-[12px] font-bold tabular-nums text-[color:var(--hmr-accent)]">
                       {s.role === "start" ? "0" : s.along_km != null ? s.along_km.toFixed(1) : "—"}
-                      <span className="ml-0.5 text-[10px] text-[color:var(--hmr-faint)]">km</span>
+                      <span className="ml-0.5 text-[11px] text-[color:var(--hmr-muted)]">km</span>
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] font-semibold">
                         <span aria-hidden className="mr-1">{s.role === "start" ? "🟢" : s.role === "end" ? "🏁" : meta.icon}</span>
                         {s.name || label}
                       </span>
-                      <span className="block text-[11.5px] text-[color:var(--hmr-faint)]">
+                      <span className="block text-xs text-[color:var(--hmr-muted)]">
                         {s.overnight ? "🌙 Notte · " : ""}
                         {s.name ? label : ""}
                         {s.note ? `${s.name ? " · " : ""}${s.note}` : ""}
@@ -448,7 +448,7 @@ export default function V2OutingDetail({ outingId }: Props) {
               })}
             </ol>
           ) : (
-            <p className="text-[12.5px] text-[color:var(--hmr-muted)]">Nessuna sosta pianificata.</p>
+            <p className="text-[13px] text-[color:var(--hmr-muted)]">Nessuna sosta pianificata.</p>
           )}
           {outing.stops.length > PLAN_INLINE_STOPS ? (
             <div className="mt-1">
@@ -459,12 +459,12 @@ export default function V2OutingDetail({ outingId }: Props) {
                     const label = s.role === "start" ? "Partenza" : s.role === "end" ? "Arrivo" : meta.label;
                     return (
                       <li key={i} className="flex gap-3">
-                        <span className="w-11 shrink-0 text-right text-[12px] font-bold tabular-nums text-[color:var(--hmr-accent)]">
+                        <span className="w-14 shrink-0 text-right text-[12px] font-bold tabular-nums text-[color:var(--hmr-accent)]">
                           {s.role === "start" ? "0" : s.along_km != null ? s.along_km.toFixed(1) : "—"} km
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[13px] font-semibold">{s.name || label}</span>
-                          <span className="block text-[11.5px] text-[color:var(--hmr-faint)]">
+                          <span className="block text-xs text-[color:var(--hmr-muted)]">
                             {s.overnight ? "Notte · " : ""}
                             {s.name ? label : ""}
                             {s.note ? `${s.name ? " · " : ""}${s.note}` : ""}
@@ -530,7 +530,7 @@ export default function V2OutingDetail({ outingId }: Props) {
         {err ? <p className="text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
       </aside>
 
-      <div className="relative order-1 h-[42vh] shrink-0 lg:order-2 lg:h-auto lg:flex-1">
+      <div className="relative order-1 h-[42dvh] shrink-0 lg:order-2 lg:h-auto lg:flex-1">
         <V2PlanMap
           waypoints={[]}
           routeCoords={coords.length >= 2 ? coords : null}

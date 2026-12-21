@@ -74,7 +74,7 @@ export default function V2RouteAnalysisPanel({
     <section className="mt-3 space-y-2.5 rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)]/50 p-2.5 text-[12px]">
       {/* Selettore carico bici o peso zaino + durata calibrata */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-wide text-[color:var(--hmr-faint)]">
+        <span className="text-[11px] font-bold uppercase tracking-wide text-[color:var(--hmr-faint)]">
           {isBike ? "Assetto bici & analisi" : "Zaino & analisi tecnica"}
         </span>
         {isBike ? (
@@ -85,11 +85,7 @@ export default function V2RouteAnalysisPanel({
                 type="button"
                 aria-pressed={bikeLoad === p}
                 onClick={() => onBikeLoadChange(p)}
-                className={`rounded-md border px-1.5 py-0.5 text-[10.5px] font-medium ${
-                  bikeLoad === p
-                    ? "border-[color:var(--hmr-accent)] bg-[color:var(--hmr-accent-dim)] text-[color:var(--hmr-accent)]"
-                    : "border-[color:var(--hmr-border)] text-[color:var(--hmr-muted)]"
-                }`}
+                className="ui-chip !px-2.5 !text-[12px]"
               >
                 {p === "loaded" ? "Carica" : BIKE_LOAD_LABELS[p]}
               </button>
@@ -100,7 +96,7 @@ export default function V2RouteAnalysisPanel({
             aria-label="Peso zaino"
             value={trekPack}
             onChange={(e) => onTrekPackChange(e.target.value as TrekPackProfile)}
-            className="rounded-md border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-1.5 py-0.5 text-[11px]"
+            className="ui-input w-auto !text-[12px] pointer-coarse:!text-[16px]"
           >
             {(Object.keys(TREK_PACK_LABELS) as TrekPackProfile[]).map((p) => (
               <option key={p} value={p}>
@@ -127,9 +123,10 @@ export default function V2RouteAnalysisPanel({
       {isTrek && trekAnalysis && trekAnalysis.durationMin > 0 ? (
         <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[color:var(--hmr-muted)]">
           <span
-            className="rounded-md px-1.5 py-0.5 text-[10.5px] font-bold text-white"
+            className="rounded-md px-1.5 py-0.5 text-[11px] font-bold text-white"
             style={{ background: CAI_COLOR[trekAnalysis.caiGrade] }}
             title={trekAnalysis.caiLabel}
+            aria-label={`CAI ${trekAnalysis.caiGrade}: ${trekAnalysis.caiLabel}`}
           >
             CAI {trekAnalysis.caiGrade}
           </span>
@@ -207,7 +204,7 @@ export default function V2RouteAnalysisPanel({
                   className="flex w-full items-center gap-2 rounded-md border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-bg)]/70 px-2 py-1.5 text-left hover:border-[color:var(--hmr-accent)]"
                 >
                   <span
-                    className="grid h-6 min-w-8 shrink-0 place-items-center rounded px-1 text-[10px] font-bold text-white"
+                    className="grid h-6 min-w-8 shrink-0 place-items-center rounded px-1 text-[11px] font-bold text-white"
                     style={{ background: CAT_COLOR[c.category] }}
                   >
                     {c.category}
@@ -216,7 +213,7 @@ export default function V2RouteAnalysisPanel({
                     <span className="block font-semibold">
                       Salita {idx + 1} · {c.lengthKm.toFixed(1)} km · +{c.gainM} m
                     </span>
-                    <span className="block text-[10.5px] text-[color:var(--hmr-muted)]">
+                    <span className="block text-[11px] text-[color:var(--hmr-muted)]">
                       km {c.fromKm.toFixed(1)}–{c.toKm.toFixed(1)} · media {c.avgGradePct}% (max {c.maxGradePct}%) · cima {c.summitEleM} m
                     </span>
                   </span>
@@ -246,7 +243,7 @@ export default function V2RouteAnalysisPanel({
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold text-[color:var(--hmr-warn)]">{h.reasonLabel}</span>
-                    <span className="block text-[10.5px] text-[color:var(--hmr-muted)]">
+                    <span className="block text-[11px] text-[color:var(--hmr-muted)]">
                       km {h.fromKm.toFixed(2)}–{h.toKm.toFixed(2)} · {h.lengthM} m · max {h.maxGradePct}%
                     </span>
                   </span>
@@ -277,7 +274,7 @@ export default function V2RouteAnalysisPanel({
                     <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: b.color }} />
                     {b.label}
                     {b.hikeLikely ? (
-                      <span className="rounded bg-[color:var(--hmr-warn)]/15 px-1.5 py-px text-[9.5px] font-bold text-[color:var(--hmr-warn)]">
+                      <span className="rounded bg-[color:var(--hmr-warn)]/15 px-1.5 py-px text-[11px] font-bold text-[color:var(--hmr-warn)]">
                         Hike-a-bike
                       </span>
                     ) : null}
@@ -286,12 +283,12 @@ export default function V2RouteAnalysisPanel({
                     {b.km.toFixed(1)} km ({b.pct}%)
                   </span>
                 </div>
-                <p className="mt-0.5 text-[10.5px] text-[color:var(--hmr-muted)]">{b.techHint}</p>
+                <p className="mt-0.5 text-[11px] text-[color:var(--hmr-muted)]">{b.techHint}</p>
               </li>
             ))}
           </ul>
           {trailScale.estimated ? (
-            <p className="text-[10px] text-[color:var(--hmr-faint)]">
+            <p className="text-[11px] text-[color:var(--hmr-faint)]">
               Classi stimate da pendenza e fondo (nessun tag esplicito mtb:scale/sac_scale su OSM in questo tratto).
             </p>
           ) : null}
@@ -317,7 +314,7 @@ export default function V2RouteAnalysisPanel({
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{t.label}</span>
-                    <span className="block text-[10.5px] text-[color:var(--hmr-muted)]">
+                    <span className="block text-[11px] text-[color:var(--hmr-muted)]">
                       km {t.fromKm.toFixed(2)}–{t.toKm.toFixed(2)} · {t.lengthM} m · {t.elevDeltaM > 0 ? `+${t.elevDeltaM}` : t.elevDeltaM} m ({t.avgGradePct}%)
                     </span>
                   </span>

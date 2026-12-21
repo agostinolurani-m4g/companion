@@ -138,8 +138,8 @@ export function V2NotificationsList({ onNavigate }: { onNavigate?: () => void })
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={`block text-[12.5px] leading-snug ${n.read_at ? "" : "font-semibold"}`}>{n.title}</span>
-                    {n.body ? <span className="block truncate text-[11.5px] text-[color:var(--hmr-muted)]">{n.body}</span> : null}
-                    <span className="block text-[10.5px] text-[color:var(--hmr-faint)]">{timeAgoIt(n.created_at)}</span>
+                    {n.body ? <span className="block truncate text-[12px] text-[color:var(--hmr-muted)]">{n.body}</span> : null}
+                    <span className="block text-[11px] text-[color:var(--hmr-faint)]">{timeAgoIt(n.created_at)}</span>
                   </span>
                   {!n.read_at ? <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[color:var(--hmr-accent)]" aria-label="Non letta" /> : null}
                 </div>
@@ -153,7 +153,7 @@ export function V2NotificationsList({ onNavigate }: { onNavigate?: () => void })
                         if (!n.read_at) void markRead([n.id]);
                         onNavigate?.();
                       }}
-                      className="block hover:bg-[color:var(--hmr-elev)]"
+                      className="block hover:bg-[color:var(--hmr-elev)] active:bg-[color:var(--hmr-elev)]"
                     >
                       {inner}
                     </Link>
@@ -204,13 +204,13 @@ export default function V2NotificationBell() {
       >
         <Icon name="bell" size={19} />
         {unread > 0 ? (
-          <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[color:var(--hmr-danger)] px-1 text-[9px] font-bold text-white">
+          <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[color:var(--hmr-danger)] px-1 text-[10px] font-bold text-white">
             {unread > 9 ? "9+" : unread}
           </span>
         ) : null}
       </button>
       {open ? (
-        <div className="absolute bottom-0 left-full z-50 ml-2 max-h-[70vh] w-80 overflow-y-auto rounded-xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] shadow-xl">
+        <div className="absolute bottom-0 left-full z-50 ml-2 max-h-[70dvh] w-80 overflow-y-auto rounded-xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] shadow-xl">
           <p className="border-b border-[color:var(--hmr-border)] px-3 py-2 text-[12.5px] font-semibold">Notifiche</p>
           <V2NotificationsList onNavigate={() => setOpen(false)} />
         </div>

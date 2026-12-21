@@ -98,14 +98,14 @@ function GapCard({ gap, onFocus }: { gap: SupplyGap; onFocus?: (lng: number, lat
       </div>
       {gap.planB.length ? (
         <div className="mt-2">
-          <p className="text-[11.5px] font-semibold text-[color:var(--hmr-muted)]">Piano B:</p>
+          <p className="text-[12px] font-semibold text-[color:var(--hmr-muted)]">Piano B:</p>
           <ul className="mt-0.5">
             {gap.planB.map((s) => (
               <li key={`${s.candidate.category}-${s.candidate.id}`}>
                 <button
                   type="button"
                   onClick={() => onFocus?.(s.candidate.lng, s.candidate.lat)}
-                  className="flex min-h-[40px] w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-left text-[12.5px]"
+                  className="flex min-h-[44px] w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-left text-[12.5px]"
                 >
                   <span className="w-12 shrink-0 text-right font-bold tabular-nums text-[color:var(--hmr-accent)]">km {kmRound(s.candidate.alongKm)}</span>
                   <span className="min-w-0 flex-1 truncate font-medium">{titleOf(s.candidate)}</span>
@@ -145,31 +145,31 @@ function StopRow({
       >
         <span className="w-12 shrink-0 pt-0.5 text-right text-[12px] font-bold tabular-nums text-[color:var(--hmr-accent)]">
           {km1(c.alongKm)}
-          <span className="ml-0.5 text-[10px] font-semibold text-[color:var(--hmr-faint)]">km</span>
+          <span className="ml-0.5 text-[11px] font-semibold text-[color:var(--hmr-muted)]">km</span>
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="text-[13px] font-semibold">{titleOf(c)}</span>
             <OpenPill s={s} />
           </span>
-          <span className="block text-[11.5px] text-[color:var(--hmr-muted)]">
+          <span className="block text-[12px] text-[color:var(--hmr-muted)]">
             {multiDay ? `G${s.day} · ` : ""}
             {s.etaLabel}
             {c.name ? ` · ${c.kindLabel}` : ""}
             {!s.onRoute ? ` · ${offRouteLabel(c.offRouteM)}` : ""}
           </span>
-          <span className="block text-[11px] text-[color:var(--hmr-faint)]">{s.reliabilityLabel}</span>
-          {c.waterCaveat ? <span className="block text-[11px] text-[color:var(--hmr-faint)]">{c.waterCaveat}</span> : null}
+          <span className="block text-[11px] text-[color:var(--hmr-muted)]">{s.reliabilityLabel}</span>
+          {c.waterCaveat ? <span className="block text-[11px] text-[color:var(--hmr-muted)]">{c.waterCaveat}</span> : null}
         </span>
       </button>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 flex-col items-stretch justify-center gap-1">
         {c.phone ? (
-          <a href={phoneHref(c.phone)} className="ui-btn ui-btn-sm !min-h-[40px]" aria-label={`Chiama ${titleOf(c)}`}>
+          <a href={phoneHref(c.phone)} className="ui-btn" aria-label={`Chiama ${titleOf(c)}`}>
             Chiama
           </a>
         ) : null}
         {onAddStop ? (
-          <button type="button" className="ui-btn ui-btn-sm !min-h-[40px]" onClick={() => onAddStop(c)} aria-label={`Aggiungi ${titleOf(c)} alla gita`}>
+          <button type="button" className="ui-btn" onClick={() => onAddStop(c)} aria-label={`Aggiungi ${titleOf(c)} alla gita`}>
             + Gita
           </button>
         ) : null}
@@ -245,22 +245,22 @@ export default function V2SupplyPlan({
           Partenza <b>{fmt(plan.start.iso)}</b> · arrivo stimato <b>{fmt(plan.finish.iso)}</b>
         </p>
         {plan.start.assumed ? (
-          <p className="text-[11.5px] text-[color:var(--hmr-muted)]">Ipotesi: imposta data e ora della gita per sapere cosa trovi aperto.</p>
+          <p className="text-[12px] text-[color:var(--hmr-muted)]">Ipotesi: imposta data e ora della gita per sapere cosa trovi aperto.</p>
         ) : null}
-        <div className="flex gap-1.5" role="group" aria-label="Ritmo">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ritmo">
           {PACES.map((p) => (
             <button
               key={p.id}
               type="button"
               aria-pressed={pace === p.id}
               onClick={() => setPace(p.id)}
-              className={`ui-chip !min-h-[40px] flex-1 justify-center !text-[12px] ${pace === p.id ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
+              className={`ui-chip flex-1 justify-center !text-[12px] ${pace === p.id ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
             >
-              {p.label} <span className="ml-1 text-[10.5px] text-[color:var(--hmr-faint)]">{p.sub}</span>
+              {p.label} <span className="ml-1 text-[11px] text-[color:var(--hmr-muted)]">{p.sub}</span>
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[color:var(--hmr-muted)]">
+        <div className="flex flex-wrap items-center gap-2 text-[12px] text-[color:var(--hmr-muted)]">
           {enriching ? <span>Completo con OpenStreetMap…</span> : null}
           {fromCache ? <span className="rounded-full bg-[color:var(--hmr-elev)] px-2 py-0.5 font-semibold">Dati salvati sul telefono</span> : null}
         </div>
@@ -280,7 +280,7 @@ export default function V2SupplyPlan({
             {formatDuration(Math.round(plan.thresholds.foodHours * 60))} senza cibo.
           </p>
         )}
-        <p className="mt-1.5 text-[11px] text-[color:var(--hmr-faint)]">
+        <p className="mt-1.5 text-[11px] text-[color:var(--hmr-muted)]">
           Soglie: acqua ogni {formatDuration(Math.round(plan.thresholds.waterHours * 60))}, cibo ogni{" "}
           {formatDuration(Math.round(plan.thresholds.foodHours * 60))} (in movimento)
         </p>
@@ -296,7 +296,7 @@ export default function V2SupplyPlan({
                 type="button"
                 aria-pressed={cats.has(f.id)}
                 onClick={() => toggleCat(f.id)}
-                className={`ui-chip !min-h-[40px] !text-[12px] ${cats.has(f.id) ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
+                className={`ui-chip !text-[12px] ${cats.has(f.id) ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
               >
                 {f.label}
               </button>
@@ -306,7 +306,7 @@ export default function V2SupplyPlan({
                 type="button"
                 aria-pressed={detours}
                 onClick={() => setDetours((v) => !v)}
-                className={`ui-chip !min-h-[40px] !text-[12px] ${detours ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
+                className={`ui-chip !text-[12px] ${detours ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
               >
                 Con deviazione ({detourCount})
               </button>
@@ -338,7 +338,7 @@ export default function V2SupplyPlan({
         )}
         {filtered.length > visible.length ? (
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="text-[11.5px] text-[color:var(--hmr-muted)]">
+            <span className="text-[12px] text-[color:var(--hmr-muted)]">
               Ne mostro {visible.length} su {filtered.length}: i più utili ogni ~10 km.
             </span>
             <InfoButton
@@ -370,7 +370,7 @@ export default function V2SupplyPlan({
                         toggleCat(f.id);
                         setPageCount(1);
                       }}
-                      className={`ui-chip !min-h-[40px] !text-[12px] ${cats.has(f.id) ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
+                      className={`ui-chip !text-[12px] ${cats.has(f.id) ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
                     >
                       {f.label}
                     </button>
@@ -383,13 +383,13 @@ export default function V2SupplyPlan({
                         setDetours((v) => !v);
                         setPageCount(1);
                       }}
-                      className={`ui-chip !min-h-[40px] !text-[12px] ${detours ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
+                      className={`ui-chip !text-[12px] ${detours ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
                     >
                       Con deviazione ({detourCount})
                     </button>
                   ) : null}
                 </div>
-                <p className="text-[11.5px] text-[color:var(--hmr-muted)]">
+                <p className="text-[12px] text-[color:var(--hmr-muted)]">
                   {searched.length} risultati{searched.length > pageCount * PAGE_SIZE ? `, ne mostro ${pageCount * PAGE_SIZE}` : ""}
                 </p>
                 <ul>
@@ -398,7 +398,7 @@ export default function V2SupplyPlan({
                   ))}
                 </ul>
                 {searched.length > pageCount * PAGE_SIZE ? (
-                  <button type="button" className="ui-btn ui-btn-sm !min-h-[40px]" onClick={() => setPageCount((n) => n + 1)}>
+                  <button type="button" className="ui-btn" onClick={() => setPageCount((n) => n + 1)}>
                     Mostra altri {PAGE_SIZE}
                   </button>
                 ) : null}
@@ -457,7 +457,7 @@ export default function V2SupplyPlan({
       ) : null}
 
       {!compact ? (
-        <p className="text-[11px] text-[color:var(--hmr-faint)]">
+        <p className="text-[11px] text-[color:var(--hmr-muted)]">
           Orari da OpenStreetMap: verifica sempre prima di partire. Le fontane in quota possono essere chiuse fuori stagione.
         </p>
       ) : null}
@@ -485,9 +485,9 @@ function BailRow({
     <button
       type="button"
       onClick={() => onFocus?.(c.lng, c.lat)}
-      className="mt-0.5 flex min-h-[40px] w-full items-center gap-2 text-left"
+      className="mt-0.5 flex min-h-[44px] w-full items-center gap-2 text-left"
     >
-      <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">{label}</span>
+      <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-muted)]">{label}</span>
       <span className="min-w-0 flex-1">
         <span className="font-medium">{titleOf(c)}</span>
         <span className="text-[color:var(--hmr-muted)]"> · km {km1(c.alongKm)} · {note}</span>

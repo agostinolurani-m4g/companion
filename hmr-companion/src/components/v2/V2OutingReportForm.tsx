@@ -42,7 +42,7 @@ function Chips<T extends string>({
           key={o}
           type="button"
           aria-pressed={value === o}
-          className="ui-chip !min-h-[28px] !text-[12px]"
+          className="ui-chip"
           onClick={() => onChange(value === o ? undefined : o)}
         >
           {labels[o]}
@@ -58,7 +58,7 @@ function NoteInput({ value, onChange, placeholder }: { value?: string; onChange:
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="ui-input mt-1.5 w-full !min-h-[34px] !text-[12.5px]"
+      className="ui-input mt-1.5 w-full"
     />
   );
 }
@@ -102,7 +102,7 @@ export default function V2OutingReportForm({ outing, activity, onSaved, onCancel
             onChange={(quality) => set("snow", { ...c.snow, quality })}
           />
           <div className="mt-1.5 flex items-center gap-2">
-            <label className="text-[12px] text-[color:var(--hmr-muted)]" htmlFor="snow-ele">
+            <label className="text-[13px] text-[color:var(--hmr-muted)]" htmlFor="snow-ele">
               Neve da
             </label>
             <input
@@ -116,9 +116,9 @@ export default function V2OutingReportForm({ outing, activity, onSaved, onCancel
               onChange={(e) =>
                 set("snow", { ...c.snow, from_ele_m: e.target.value === "" ? undefined : Number(e.target.value) })
               }
-              className="ui-input w-24 !min-h-[34px] !text-[12.5px]"
+              className="ui-input w-24"
             />
-            <span className="text-[12px] text-[color:var(--hmr-muted)]">m</span>
+            <span className="text-[13px] text-[color:var(--hmr-muted)]">m</span>
           </div>
           <NoteInput
             value={c.snow?.note}
@@ -147,11 +147,11 @@ export default function V2OutingReportForm({ outing, activity, onSaved, onCancel
       {fields.includes("access") ? (
         <section>
           <h3 className="ui-eyebrow mb-1.5">{CONDITION_FIELD_LABELS.access}</h3>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
               aria-pressed={c.access?.ok === true}
-              className="ui-chip !min-h-[28px] !text-[12px]"
+              className="ui-chip"
               onClick={() => set("access", { ...c.access, ok: c.access?.ok === true ? undefined : true })}
             >
               Strade ok
@@ -159,7 +159,7 @@ export default function V2OutingReportForm({ outing, activity, onSaved, onCancel
             <button
               type="button"
               aria-pressed={c.access?.ok === false}
-              className="ui-chip !min-h-[28px] !text-[12px]"
+              className="ui-chip"
               onClick={() => set("access", { ...c.access, ok: c.access?.ok === false ? undefined : false })}
             >
               Problemi
@@ -193,13 +193,13 @@ export default function V2OutingReportForm({ outing, activity, onSaved, onCancel
           onChange={(e) => setStory(e.target.value)}
           rows={6}
           placeholder="Com'è andata? Orari, sensazioni, cosa rifaresti…"
-          className="ui-input w-full !min-h-[120px] !py-2 !text-[13px]"
+          className="ui-input w-full !min-h-[120px] !py-2"
         />
       </section>
 
       <section>
         <h3 className="ui-eyebrow mb-1.5">Valutazione</h3>
-        <div className="flex gap-1" role="radiogroup" aria-label="Valutazione">
+        <div className="flex gap-0.5" role="radiogroup" aria-label="Valutazione">
           {[1, 2, 3, 4, 5].map((n) => (
             <button
               key={n}
@@ -208,7 +208,7 @@ export default function V2OutingReportForm({ outing, activity, onSaved, onCancel
               aria-checked={c.rating === n}
               aria-label={`${n} su 5`}
               onClick={() => set("rating", c.rating === n ? undefined : n)}
-              className={`text-xl ${c.rating != null && n <= c.rating ? "text-amber-400" : "text-[color:var(--hmr-faint)]"}`}
+              className={`grid h-11 w-11 place-items-center text-2xl ${c.rating != null && n <= c.rating ? "text-amber-400" : "text-[color:var(--hmr-muted)]"}`}
             >
               ★
             </button>
@@ -216,8 +216,8 @@ export default function V2OutingReportForm({ outing, activity, onSaved, onCancel
         </div>
       </section>
 
-      {err ? <p className="text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
-      <div className="flex gap-2">
+      {err ? <p className="text-[13px] text-[color:var(--hmr-danger)]" role="alert">{err}</p> : null}
+      <div className="flex gap-2 pb-2">
         {onCancel ? (
           <button type="button" className="ui-btn flex-1" onClick={onCancel}>
             Annulla

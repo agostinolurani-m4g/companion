@@ -102,7 +102,7 @@ export function V2VerifiedTitles({ username }: { username: string }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[11.5px] text-[color:var(--hmr-faint)]">HMR verifica il titolo dichiarato, non la qualit&agrave; del servizio.</p>
+      <p className="mt-2 text-[12px] text-[color:var(--hmr-muted)]">HMR verifica il titolo dichiarato, non la qualit&agrave; del servizio.</p>
     </div>
   );
 }
@@ -113,7 +113,7 @@ export default function V2CertBadge({ username, size = "sm" }: { username: strin
   if (!main) return null;
   const tip = list.map((b) => verifiedTooltip(b.title_label, b.reviewed_at, b.valid_until)).join("\n");
   const extra = list.length > 1 ? ` +${list.length - 1}` : "";
-  const text = size === "md" ? "text-[12px]" : "text-[10.5px]";
+  const text = size === "md" ? "text-[12px]" : "text-[11px]";
   return (
     <span
       title={tip}

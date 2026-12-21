@@ -74,31 +74,31 @@ export default function V2SosAlertDetail({ initial }: { initial: Dto }) {
         <p className="text-[12px] font-bold uppercase tracking-wide text-[color:var(--hmr-danger)]">{active ? "Allerta SOS attiva" : "Allerta chiusa"}</p>
         <h1 className="mt-1 text-[22px] font-bold">{a.role === "author" ? "La tua allerta" : `${a.author} ha bisogno di aiuto`}</h1>
         {a.message ? <p className="mt-2 text-[15px]">«{a.message}»</p> : null}
-        <p className="mt-3 font-mono text-[22px] font-bold tabular-nums">{toDecimal(a.lat, a.lng)}</p>
-        <p className="font-mono text-[14px] tabular-nums text-[color:var(--hmr-muted)]">{toDMSPair(a.lat, a.lng)}</p>
+        <p className="mt-3 break-words font-mono text-[22px] font-bold tabular-nums">{toDecimal(a.lat, a.lng)}</p>
+        <p className="break-words font-mono text-[16px] tabular-nums text-[color:var(--hmr-muted)]">{toDMSPair(a.lat, a.lng)}</p>
         <p className="mt-2 text-[14px]">
           {a.alt != null ? <>Quota <b>{Math.round(a.alt)} m</b> · </> : null}
           {a.acc != null ? <>precisione <b>±{Math.round(a.acc)} m</b> · </> : null}
           posizione {formatFixAge(a.updated_at, now).replace("aggiornata", "aggiornata")}
         </p>
-        <p className="text-[12.5px] text-[color:var(--hmr-muted)]">
+        <p className="text-[13px] text-[color:var(--hmr-muted)]">
           Allerta creata alle {new Date(a.created_at).toLocaleString("it-IT")}
           {a.status === "resolved" ? " · chiusa: la persona sta bene / risolto" : ""}
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <a href={a.map_url} target="_blank" rel="noreferrer" className="ui-btn !min-h-[44px]">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <a href={a.map_url} target="_blank" rel="noreferrer" className="ui-btn !min-h-[48px]">
             Apri la mappa
           </a>
-          <a href="tel:112" className="ui-btn ui-btn-danger !min-h-[44px]">
+          <a href="tel:112" className="ui-btn ui-btn-danger !min-h-[56px] text-[17px]">
             Chiama 112
           </a>
           {a.role === "recipient" && active ? (
-            <button type="button" className="ui-btn ui-btn-primary !min-h-[44px]" disabled={busy || !!a.acked_at} onClick={() => void act("ack")}>
+            <button type="button" className="ui-btn ui-btn-primary !min-h-[52px]" disabled={busy || !!a.acked_at} onClick={() => void act("ack")}>
               {a.acked_at ? "Ti sei attivato ✓" : "Ho visto, mi attivo"}
             </button>
           ) : null}
           {a.role === "author" && active ? (
-            <button type="button" className="ui-btn ui-btn-primary !min-h-[44px]" disabled={busy} onClick={() => void act("resolve")}>
+            <button type="button" className="ui-btn ui-btn-primary !min-h-[52px]" disabled={busy} onClick={() => void act("resolve")}>
               Sto bene / risolto
             </button>
           ) : null}

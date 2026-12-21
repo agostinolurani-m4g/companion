@@ -162,7 +162,7 @@ function SeasonChart({ daily, forecast }: { daily: DailyRow[]; forecast: Forecas
         ))}
         {hover != null ? <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={top2 + H2} stroke="var(--hmr-text)" strokeWidth={0.7} opacity={0.5} /> : null}
       </svg>
-      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-[color:var(--hmr-muted)]">
+      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[color:var(--hmr-muted)]">
         <span>
           <span className="inline-block h-0.5 w-3 align-middle" style={{ background: "var(--hmr-accent)" }} /> altezza neve
         </span>
@@ -192,16 +192,17 @@ function BulletinStrip({ days }: { days: BulletinDay[] }) {
               key={d.valid_date}
               role="listitem"
               title={`${dayLabel(d.valid_date)}: ${lv ? `grado ${lv} (${DANGER_LABEL[lv] ?? ""})` : d.rating_note === "no_snow" ? "neve assente" : "nessun grado"}`}
-              className="inline-flex h-9 w-9 flex-col items-center justify-center rounded-md border border-[color:var(--hmr-border)] text-[12px] font-bold leading-none"
+              aria-label={`${dayLabel(d.valid_date)}: ${lv ? `grado ${lv} (${DANGER_LABEL[lv] ?? ""})` : d.rating_note === "no_snow" ? "neve assente" : "nessun grado"}`}
+              className="inline-flex min-h-11 min-w-11 px-1 flex-col items-center justify-center rounded-md border border-[color:var(--hmr-border)] text-[12px] font-bold leading-none"
               style={{ background: lv ? DANGER_BG[lv] : "transparent", color: lv === 5 ? "#fff" : lv ? "#111" : "var(--hmr-muted)" }}
             >
               {lv ?? "–"}
-              <span className="mt-0.5 text-[8px] font-normal">{dayLabel(d.valid_date)}</span>
+              <span className="mt-0.5 text-[11px] font-normal">{dayLabel(d.valid_date)}</span>
             </span>
           );
         })}
       </div>
-      <p className="mt-1 text-[10px] text-[color:var(--hmr-faint)]">
+      <p className="mt-1 text-[11px] text-[color:var(--hmr-faint)]">
         Grado massimo EAWS (1-5) del bollettino regionale. {days[days.length - 1].attribution}
       </p>
     </div>
@@ -216,13 +217,13 @@ function ForecastBlock({ f }: { f: Forecast }) {
       <div className="flex gap-2">
         {f.horizons.map((h) => (
           <div key={h.hours} className="flex-1 rounded-lg border border-[color:var(--hmr-border)] px-2 py-1.5 text-center">
-            <div className="text-[10px] text-[color:var(--hmr-muted)]">tra {h.hours} h</div>
+            <div className="text-[11px] text-[color:var(--hmr-muted)]">tra {h.hours} h</div>
             <div className="text-[15px] font-semibold">{h.hsCm} cm</div>
-            <div className="text-[10px] text-[color:var(--hmr-muted)]">{h.hsCm - Math.round(f.hsNow) >= 0 ? "+" : "−"}{Math.abs(h.hsCm - Math.round(f.hsNow))}</div>
+            <div className="text-[11px] text-[color:var(--hmr-muted)]">{h.hsCm - Math.round(f.hsNow) >= 0 ? "+" : "−"}{Math.abs(h.hsCm - Math.round(f.hsNow))}</div>
           </div>
         ))}
       </div>
-      <p className="mt-1 text-[10px] text-[color:var(--hmr-faint)]">
+      <p className="mt-1 text-[11px] text-[color:var(--hmr-faint)]">
         Sperimentale. Modello calibrato sullo storico della stazione (neve fresca prevista, assestamento, fusione); sul backtest ({f.backtest.origins} previsioni) errore medio a 24/48/72 h{" "}
         {f.backtest.maeModel.join("/")} cm contro {f.backtest.maePersistence.join("/")} cm della semplice persistenza. Non sostituisce il bollettino.
       </p>
@@ -268,7 +269,7 @@ export default function V2StationHistory({ stationId }: { stationId: string }) {
       <Section title="Previsione neve a 72 h">
         <ForecastBlock f={data.forecast} />
       </Section>
-      <p className="text-[10px] text-[color:var(--hmr-faint)]">
+      <p className="text-[11px] text-[color:var(--hmr-faint)]">
         Fonte:{" "}
         <a href={data.station.source_url} target="_blank" rel="noopener noreferrer" className="underline">
           {data.station.attribution}
@@ -281,7 +282,7 @@ export default function V2StationHistory({ stationId }: { stationId: string }) {
 
 export function HsLegend() {
   return (
-    <div className="pointer-events-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-2 py-1 text-[10px] text-[color:var(--hmr-muted)]">
+    <div className="pointer-events-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-2 py-1 text-[11px] text-[color:var(--hmr-muted)]">
       <span className="font-medium text-[color:var(--hmr-text)]">HS cm</span>
       {HS_STEPS.map((s) => (
         <span key={s.min} className="inline-flex items-center gap-1">
@@ -316,11 +317,11 @@ export function ObservationDetail({ selected, onClose }: { selected: ObsSelectio
       >
         <div className="mb-3 flex gap-4">
           <div>
-            <div className="text-[10px] text-[color:var(--hmr-muted)]">Altezza neve</div>
+            <div className="text-[11px] text-[color:var(--hmr-muted)]">Altezza neve</div>
             <div className="text-[20px] font-semibold">{selected.hs != null ? `${selected.hs} cm` : "n.d."}</div>
           </div>
           <div>
-            <div className="text-[10px] text-[color:var(--hmr-muted)]">Neve fresca 24 h</div>
+            <div className="text-[11px] text-[color:var(--hmr-muted)]">Neve fresca 24 h</div>
             <div className="text-[20px] font-semibold">{selected.hn24 != null ? `+${selected.hn24} cm` : "n.d."}</div>
           </div>
         </div>
@@ -339,7 +340,7 @@ export function ObservationDetail({ selected, onClose }: { selected: ObsSelectio
         {selected.killed ? <li className="font-medium text-[color:var(--hmr-danger)]">Morti: {selected.killed}</li> : null}
         {selected.danger ? <li>Pericolo previsto quel giorno: {selected.danger} ({DANGER_LABEL[selected.danger] ?? ""})</li> : null}
       </ul>
-      <p className="mt-3 text-[10px] text-[color:var(--hmr-faint)]">
+      <p className="mt-3 text-[11px] text-[color:var(--hmr-faint)]">
         Fonte:{" "}
         <a href={selected.url} target="_blank" rel="noopener noreferrer" className="underline">
           {selected.attribution}

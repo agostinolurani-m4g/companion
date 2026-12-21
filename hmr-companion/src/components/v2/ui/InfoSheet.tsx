@@ -46,7 +46,7 @@ export function InfoSheet({ open, onClose, title, subtitle, children, wide }: Sh
   return createPortal(
     <div
       className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
-      onMouseDown={(e) => {
+      onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
@@ -56,10 +56,10 @@ export function InfoSheet({ open, onClose, title, subtitle, children, wide }: Sh
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`flex max-h-[85vh] w-full flex-col rounded-t-2xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface,var(--hmr-bg))] shadow-2xl outline-none sm:rounded-2xl ${
+        className={`flex max-h-[88dvh] w-full flex-col rounded-t-2xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface,var(--hmr-bg))] shadow-2xl outline-none sm:rounded-2xl ${
           wide ? "max-w-3xl" : "max-w-lg"
         }`}
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        style={{ paddingBottom: "var(--safe-bottom)" }}
       >
         <div className="flex items-start gap-3 border-b border-[color:var(--hmr-border)]/60 px-4 py-3">
           <div className="min-w-0 flex-1">
@@ -68,11 +68,11 @@ export function InfoSheet({ open, onClose, title, subtitle, children, wide }: Sh
             </h2>
             {subtitle ? <div className="mt-0.5 text-[12px] text-[color:var(--hmr-muted)]">{subtitle}</div> : null}
           </div>
-          <button type="button" onClick={onClose} className="ui-icon-btn !h-9 !w-9 shrink-0" aria-label="Chiudi">
+          <button type="button" onClick={onClose} className="ui-icon-btn -my-1 -mr-1.5 shrink-0" aria-label="Chiudi">
             <Icon name="x" size={16} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-[13px]">{children}</div>
+        <div className="ui-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 text-[13px]">{children}</div>
       </div>
     </div>,
     document.body,
