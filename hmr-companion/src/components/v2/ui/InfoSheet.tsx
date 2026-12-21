@@ -75,7 +75,8 @@ export function InfoSheet({ open, onClose, title, subtitle, children, wide }: Sh
         <div className="ui-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 text-[13px]">{children}</div>
       </div>
     </div>,
-    document.body,
+    // Dentro il contenitore del tema: i token chiaro/scuro scelti nell'app valgono anche nel popup.
+    document.querySelector<HTMLElement>(".v2-theme") ?? document.body,
   );
 }
 

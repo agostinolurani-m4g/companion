@@ -16,7 +16,9 @@ import { outingNewHref, outingPlanHref } from "@/lib/sports";
 import V2PrecisionForecast from "@/components/v2/V2PrecisionForecast";
 import V2SportChips from "@/components/v2/V2SportChips";
 import V2SkiRouteBanner from "@/components/v2/V2SkiRouteBanner";
-import { InfoButton } from "@/components/v2/ui/InfoSheet";
+import { InfoButton, InfoSheet } from "@/components/v2/ui/InfoSheet";
+import MapPanel, { DESKTOP_PANEL_W, type PanelSnap } from "@/components/v2/ui/MapPanel";
+import Icon from "@/components/v2/ui/Icon";
 import { HsLegend } from "@/components/v2/V2StationHistory";
 import { seedWaypointsFromTrack } from "@/lib/ski-seed";
 import ElevationChart from "@/components/ElevationChart";
@@ -70,6 +72,17 @@ const MODE_LABELS: Record<SkiTrackMode, string> = {
   ascent: "Salita",
   descent: "Discesa",
 };
+
+const SPOT_LABELS: Record<SkiKeySpotKind, string> = {
+  decision: "Punto chiave",
+  escape: "Via di fuga",
+  hazard: "Trappola/Pericolo",
+};
+
+/** Altezza "peek" del foglio mobile: maniglia 44 + selettore 44 + riga dati 22 + azioni 44 + spazi. */
+const PEEK_HEIGHT = 172;
+/** Altezza fascia profilo agganciata sotto la mappa su desktop. */
+const DESKTOP_PROFILE_H = 150;
 
 /** Regole critiche EAWS della micro-regione che contiene il punto (altrimenti la prima con regole). */
 function findCriticalRegion(geojson: GeoJSON.FeatureCollection | null, lng: number, lat: number): { rules: string; label: string } | null {
@@ -135,6 +148,10 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
   const [keySpots, setKeySpots] = useState<SkiKeySpot[]>([]);
   const [placingSpotKind, setPlacingSpotKind] = useState<SkiKeySpotKind | null>(null);
   const gpxInputRef = useRef<HTMLInputElement>(null);
+  const [snap, setSnap] = useState<PanelSnap>("peek");
+  const [sheetH, setSheetH] = useState(0);
+  const [levelsOpen, setLevelsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [flyTo, setFlyTo] = useState<{ lng: number; lat: number; zoom?: number; key?: number } | null>(
     null,
   );
@@ -573,6 +590,11 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
     [placingSpotKind, outingPlanning, trackMode, ascentWaypoints, descentWaypoints, ascentCoords, descentCoords],
   );
 
+  // Piazzare un punto o pianificare una gita: il foglio scende a "peek" per lasciare libera la mappa.
+  useEffect(() => {
+    if (placingSpotKind || outingPlanning) setSnap("peek");
+  }, [placingSpotKind, outingPlanning]);
+
   const selectTrackMode = (mode: SkiTrackMode) => {
     setTrackMode(mode);
     if (mode !== "descent") return;
@@ -714,172 +736,341 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
     }
   };
 
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <aside className="hmr-panel z-10 flex max-h-[50dvh] shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain border-b border-[color:var(--hmr-border)]/60 p-3 lg:max-h-none lg:w-80 lg:border-b-0 lg:border-r">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">Pianifica · traccia</p>
-            <h1 className="text-base font-semibold">Scialpinismo</h1>
-            <V2SportChips
-              value="ski"
-              onChange={(a) => router.push(`/v2/plan?activity=${encodeURIComponent(a)}`)}
-              className="mt-2"
-            />
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <InfoButton label="Come si usa" title="Come tracciare la gita" icon="info">
-                <div className="space-y-2 text-[13px] leading-snug">
-                  <p>
-                    Clicca sulla mappa per aggiungere tappe, punto a punto: salita e discesa sono tracce separate (max{" "}
-                    {SKI_MAX_WAYPOINT_GAP_KM * 1000} m tra due punti).
-                  </p>
-                  <p>La discesa parte automaticamente dall&apos;ultimo punto di salita.</p>
-                  <p>
-                    La traccia non segue i sentieri: le tappe sono unite in linea retta (un punto ogni {SKI_DENSIFY_STEP_M} m). La pendenza è
-                    quella del terreno nella direzione di massima pendenza (linea di caduta), calcolata dal DEM ogni 5 m lungo la traccia e
-                    nei 10 m ai lati: un traverso su un pendio di 38° risulta 38° anche se la traccia sale piano. Colori: giallo da 30°,
-                    arancio da 35°, rosso da 40°, viola da 45°.
-                  </p>
-                  <p>Su una traccia caricata, un nuovo punto la estende senza cancellarla. In pianificazione gita il tocco aggiunge una sosta.</p>
-                </div>
-              </InfoButton>
-              <Link
-                href="/v2/scialpinismo/esplora"
-                className="ui-chip !text-[12px]"
-              >
-                Esplora mappa
-              </Link>
-              <Link
-                href={outingNewHref("ski")}
-                className="ui-chip !text-[12px] !border-[color:var(--hmr-accent)]/50 !text-[color:var(--hmr-accent)]"
-              >
-                + Gita (GPX)
-              </Link>
-            </div>
-          </div>
+  /* ─────────────── Render: header / corpo del foglio ─────────────── */
+  const hasAnyTrack =
+    ascentWaypoints.length > 0 || descentWaypoints.length > 0 || !!ascentCoords?.length || !!descentCoords?.length;
+  const hasCoords = !!ascentCoords?.length || !!descentCoords?.length;
+  const levelCount = [
+    slopeVisible,
+    aspectVisible,
+    cliffsVisible,
+    avalancheVisible,
+    criticalAvalancheVisible,
+    runoutLayerVisible,
+    observationsVisible,
+  ].filter(Boolean).length;
+  const hhmm = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`;
+  const shortTime = timingEstimate
+    ? `~${hhmm(timingEstimate.ascentMin)}${timingEstimate.summitEta ? ` · vetta ${timingEstimate.summitEta}` : ""}`
+    : null;
+  const hasProfile = profileCoords.length >= 2;
 
-          <div className="flex gap-1">
-            {(["ascent", "descent"] as SkiTrackMode[]).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => selectTrackMode(mode)}
-                className={
-                  trackMode === mode
-                    ? "min-h-11 flex-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white"
-                    : "min-h-11 flex-1 rounded-lg border border-[color:var(--hmr-border)] px-2.5 py-1.5 text-xs text-[color:var(--hmr-muted)]"
-                }
-                style={
-                  trackMode === mode
-                    ? { background: SKI_TRACK_COLORS[mode] }
-                    : undefined
-                }
-              >
-                {MODE_LABELS[mode]}
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-4 gap-2 text-center text-xs">
-            <div className="rounded-lg bg-[color:var(--hmr-elev)] p-2">
-              <div className="text-[11px] uppercase text-[color:var(--hmr-faint)]">Km</div>
-              <div className="font-medium">{lengthKm.toFixed(1)}</div>
-            </div>
-            <div className="rounded-lg bg-[color:var(--hmr-elev)] p-2">
-              <div className="text-[11px] uppercase text-[color:var(--hmr-faint)]">D+</div>
-              <div className="font-medium">{Math.round(elevGainM)}</div>
-            </div>
-            <div className="rounded-lg bg-[color:var(--hmr-elev)] p-2">
-              <div className="text-[11px] uppercase text-[color:var(--hmr-faint)]">D-</div>
-              <div className="font-medium">{Math.round(elevLossM)}</div>
-            </div>
-            <div className="rounded-lg bg-[color:var(--hmr-elev)] p-2">
-              <div className="text-[11px] uppercase text-[color:var(--hmr-faint)]">Attiva</div>
-              <div className="font-medium">{activeWaypoints.length}</div>
-            </div>
-          </div>
+  const closeMore = () => setMoreOpen(false);
+  const moreRow =
+    "flex min-h-12 w-full items-center gap-3 rounded-lg px-2 text-left text-[14px] hover:bg-[color:var(--hmr-elev)] active:bg-[color:var(--hmr-elev)]";
 
-          <div className="flex flex-wrap gap-2">
+  const layerRows: { id: string; label: string; desc: string; on: boolean; toggle: () => void }[] = [
+    {
+      id: "slope",
+      label: "Pendenza",
+      desc: "Colora i pendii per inclinazione: giallo da 30°, rosso da 40°",
+      on: slopeVisible,
+      toggle: () => {
+        setSlopeVisible((v) => {
+          const next = !v;
+          if (next) setCriticalAvalancheVisible(false);
+          return next;
+        });
+      },
+    },
+    {
+      id: "aspect",
+      label: "Esposizione",
+      desc: "Direzione verso cui è rivolto il pendio (N, NE, E…)",
+      on: aspectVisible,
+      toggle: () => setAspectVisible((v) => !v),
+    },
+    {
+      id: "cliffs",
+      label: "Dirupi >50°",
+      desc: "Evidenzia pareti e salti di roccia oltre i 50°",
+      on: cliffsVisible,
+      toggle: () => setCliffsVisible((v) => !v),
+    },
+    {
+      id: "avalanche",
+      label: "Valanghe",
+      desc: "Grado di pericolo del bollettino EAWS per zona",
+      on: avalancheVisible,
+      toggle: () => setAvalancheVisible((v) => !v),
+    },
+    {
+      id: "critical",
+      label: "Zone critiche oggi",
+      desc: activeCriticalRegion?.label ?? "Evidenzia solo pendii ≥30° in esposizione e quota critiche del bollettino EAWS",
+      on: criticalAvalancheVisible,
+      toggle: () => {
+        setCriticalAvalancheVisible((v) => {
+          const next = !v;
+          if (next) setSlopeVisible(false);
+          return next;
+        });
+      },
+    },
+    {
+      id: "runout",
+      label: "Distacchi e scorrimento",
+      desc: "Mostra distacchi potenziali e scorrimento (Flow-Py) sull'area visibile della mappa",
+      on: runoutLayerVisible,
+      toggle: () => setRunoutLayerVisible((v) => !v),
+    },
+    {
+      id: "obs",
+      label: "Neve e valanghe osservate",
+      desc: "Stazioni nivometriche e valanghe osservate: tocca un simbolo per i dettagli",
+      on: observationsVisible,
+      toggle: () => setObservationsVisible((v) => !v),
+    },
+  ];
+
+  const legendContent = (
+    <div className="space-y-4">
+      <section>
+        <h3 className="ui-eyebrow mb-1.5">Pendenza del terreno (DEM Mapterhorn)</h3>
+        <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+          {SLOPE_LEGEND.filter((item) => item.color !== "transparent").map((item) => (
+            <span key={item.label} className="inline-flex items-center gap-1.5 text-[12px]">
+              <span className="inline-block h-3 w-3 rounded-sm border border-black/20" style={{ background: item.color }} />
+              {item.label}
+            </span>
+          ))}
+        </div>
+      </section>
+      <section>
+        <h3 className="ui-eyebrow mb-1.5">Altezza neve misurata (stazioni ufficiali)</h3>
+        <HsLegend />
+        <p className="mt-1.5 text-[12px] text-[color:var(--hmr-muted)]">
+          Cerchi: stazioni nivometriche (altezza neve e neve fresca 24 h). Triangoli: valanghe osservate, più chiari se vecchie.
+          Tocca un simbolo per storico, bollettini dei giorni scorsi e previsione.
+        </p>
+      </section>
+      <section>
+        <h3 className="ui-eyebrow mb-1.5">Bollettino valanghe (EAWS)</h3>
+        {avalancheMeta ? (
+          <p className="mb-2 text-[12px] text-[color:var(--hmr-muted)]">
+            {avalancheMeta.available && avalancheMeta.publicationTime
+              ? `Bollettino del ${new Date(avalancheMeta.publicationTime).toLocaleString("it-IT")}${
+                  avalancheMeta.validUntil ? ` · valido fino a ${new Date(avalancheMeta.validUntil).toLocaleString("it-IT")}` : ""
+                }`
+              : (avalancheMeta.message ?? "Fonte AINEVA / avalanche.report")}
+          </p>
+        ) : null}
+        <div className="flex flex-col gap-1">
+          {AVALANCHE_LEGEND.map((item) => (
+            <span key={item.level} className="inline-flex items-center gap-2 text-[12px]">
+              <span className="inline-block h-3 w-6 rounded-sm border border-black/20" style={{ background: item.color }} />
+              {item.label}
+            </span>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+
+  const profileChart = hasProfile ? (
+    <ElevationChart
+      coords={profileCoords}
+      sections={[]}
+      checkpoints={[]}
+      atKm={null}
+      hoverKm={hoverKm}
+      onHoverKm={setHoverKm}
+      pinAKm={hlRange?.lo ?? null}
+      pinBKm={hlRange?.hi ?? null}
+      surfaceBands={undefined}
+    />
+  ) : null;
+
+  const header = (
+    <div className="flex flex-col gap-1">
+      <h1 className="mb-1 hidden text-[15px] font-semibold lg:block">Scialpinismo</h1>
+      <div className="flex gap-1.5" role="group" aria-label="Traccia da disegnare">
+        {(["ascent", "descent"] as SkiTrackMode[]).map((mode) => {
+          const active = trackMode === mode;
+          return (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={active}
+              onClick={() => selectTrackMode(mode)}
+              className={`ui-btn !min-h-11 min-w-0 flex-1 !text-[14px] font-semibold ${active ? "!text-white" : "!text-[color:var(--hmr-muted)]"}`}
+              style={active ? { background: SKI_TRACK_COLORS[mode], borderColor: SKI_TRACK_COLORS[mode] } : undefined}
+            >
+              {MODE_LABELS[mode]}
+            </button>
+          );
+        })}
+      </div>
+      {placingSpotKind ? (
+        <>
+          <p className="flex min-h-[22px] items-center text-[13px] font-medium text-[color:var(--hmr-accent)]">
+            Tocca la mappa per piazzare: {SPOT_LABELS[placingSpotKind]}
+          </p>
+          <div className="flex gap-1.5">
+            <button type="button" className="ui-btn min-w-0 flex-1" onClick={() => setPlacingSpotKind(null)}>
+              Annulla
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          {hasAnyTrack ? (
+            <div className="flex min-h-[22px] items-center justify-between gap-3 text-[13px]">
+              <span className="shrink-0 font-medium tabular-nums">
+                {lengthKm.toFixed(1)} km · D+ {Math.round(elevGainM)} · D− {Math.round(elevLossM)}
+              </span>
+              {shortTime ? <span className="min-w-0 truncate text-[12px] text-[color:var(--hmr-muted)]">{shortTime}</span> : null}
+            </div>
+          ) : (
+            <p className="flex min-h-[22px] items-center text-[13px] text-[color:var(--hmr-muted)]">Tocca la mappa per aggiungere le tappe</p>
+          )}
+          <div className="flex gap-1.5">
             <button
               type="button"
               onClick={undoLastWaypoint}
               disabled={activeWaypoints.length === 0}
-              className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-1.5 text-xs disabled:opacity-40"
+              className="ui-btn min-w-0 flex-1 !px-2"
+              aria-label="Annulla ultima tappa"
             >
-              Annulla ultima tappa
+              <Icon name="undo" size={16} />
+              <span className="truncate">Annulla</span>
+            </button>
+            <button type="button" onClick={() => setLevelsOpen(true)} className="ui-btn min-w-0 flex-1 !px-2" aria-label={`Livelli mappa, ${levelCount} accesi`}>
+              <Icon name="layers" size={16} />
+              <span className="truncate">Livelli</span>
+              <span className="text-[12px] font-semibold tabular-nums text-[color:var(--hmr-accent)]">{levelCount}</span>
             </button>
             <button
               type="button"
-              onClick={clearAll}
-              disabled={
-                ascentWaypoints.length === 0 &&
-                descentWaypoints.length === 0 &&
-                !ascentCoords?.length &&
-                !descentCoords?.length
-              }
-              className="rounded-lg border border-[color:var(--hmr-danger)]/40 px-3 py-1.5 text-xs text-[color:var(--hmr-danger)] disabled:opacity-40"
+              disabled={saveBusy || !hasCoords}
+              onClick={() => void saveRoute()}
+              className="ui-btn ui-btn-primary min-w-0 flex-1 !px-2 font-semibold"
             >
-              Pulisci tutto
+              <Icon name="save" size={16} />
+              <span className="truncate">{saveBusy ? "Salvo…" : "Salva"}</span>
             </button>
-            <input
-              ref={gpxInputRef}
-              type="file"
-              accept=".gpx,application/gpx+xml,application/xml,text/xml"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void handleImportGpx(f);
-                e.currentTarget.value = "";
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => gpxInputRef.current?.click()}
-              className="rounded-lg border border-[color:var(--hmr-border)] px-2.5 py-1.5 text-xs"
-            >
-              Importa GPX
-            </button>
-            <button
-              type="button"
-              onClick={handleExportGpx}
-              disabled={!ascentCoords?.length && !descentCoords?.length}
-              className="rounded-lg border border-[color:var(--hmr-border)] px-2.5 py-1.5 text-xs disabled:opacity-40"
-            >
-              Esporta GPX
+            <button type="button" onClick={() => setMoreOpen(true)} className="ui-btn w-11 shrink-0 !px-0" aria-label="Altre azioni">
+              <Icon name="settings" size={18} />
             </button>
           </div>
+        </>
+      )}
+    </div>
+  );
 
-          <section className="space-y-2 rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)]/60 p-2.5 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">
-                Passo &amp; 3×3 (Key Spots)
+  const body = (
+    <div className="flex flex-col gap-5 pt-1">
+      <section aria-label="Sicurezza e terreno" className="flex flex-col gap-3">
+        <h2 className="ui-eyebrow">Sicurezza e terreno</h2>
+        {(ascentSteep.length > 0 || descentSteep.length > 0) && (
+          <div className="flex items-center gap-2 rounded-lg border border-[color:var(--hmr-warn)]/40 bg-[color:var(--hmr-warn)]/10 p-2.5 text-[13px]">
+            <p className="min-w-0 flex-1">
+              <span className="font-medium text-[color:var(--hmr-warn)]">Tratti ripidi</span>{" "}
+              <span className="text-[color:var(--hmr-muted)]">
+                {ascentSteep.length + descentSteep.length} sopra 30° · max{" "}
+                {Math.round(Math.max(...ascentSteep.map((x) => x.maxSlope), ...descentSteep.map((x) => x.maxSlope)))}°
               </span>
-              <div className="flex flex-wrap items-center justify-end gap-1.5">
-                <label className="flex items-center gap-1 text-[11px] text-[color:var(--hmr-muted)]">
-                  <span>Partenza</span>
-                  <input
-                    type="time"
-                    value={planStartTime}
-                    onChange={(e) => setPlanStartTime(e.target.value)}
-                    className="ui-input !w-auto !px-1.5"
-                  />
-                </label>
-                <select
-                  aria-label="Velocità ascensionale"
-                  value={verticalSpeedMh}
-                  onChange={(e) => setVerticalSpeedMh(Number(e.target.value))}
-                  className="ui-input !w-auto !px-1.5"
-                >
-                  <option value={250}>250 m/h</option>
-                  <option value={300}>300 m/h</option>
-                  <option value={350}>350 m/h</option>
-                  <option value={400}>400 m/h</option>
-                  <option value={500}>500 m/h</option>
-                </select>
-              </div>
+            </p>
+            <InfoButton
+              label="Elenco"
+              title="Tratti ripidi del terreno"
+              subtitle="Pendenza nella direzione di massima pendenza (DEM), non lungo la traccia. Tocca un tratto per vederlo."
+            >
+              {(
+                [
+                  ["Salita", ascentSteep],
+                  ["Discesa", descentSteep],
+                ] as const
+              ).map(([leg, list]) =>
+                list.length ? (
+                  <section key={leg} className="mb-3">
+                    <h3 className="ui-eyebrow mb-1.5">{leg}</h3>
+                    <ul className="space-y-1">
+                      {list.map((x, i) => (
+                        <li key={i}>
+                          <button
+                            type="button"
+                            className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-[color:var(--hmr-border)]/60 px-2 py-1.5 text-left"
+                            onClick={() => setFlyTo({ lng: x.maxPoint.lng, lat: x.maxPoint.lat, zoom: 16, key: Date.now() })}
+                          >
+                            <span
+                              className="inline-block h-3 w-3 shrink-0 rounded-sm"
+                              style={{ background: SLOPE_COLOR_CLASSES[slopeClassIndex(x.maxSlope)].color }}
+                            />
+                            <span className="min-w-0 flex-1 text-[12.5px]">
+                              km {x.kmStart.toFixed(2)}–{x.kmEnd.toFixed(2)} · {Math.round(x.lengthM)} m
+                              {x.aspect ? ` · esp. ${ASPECT_IT[x.aspect]}` : ""}
+                            </span>
+                            <span className="shrink-0 text-[12.5px] font-semibold tabular-nums">{Math.round(x.maxSlope)}°</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null,
+              )}
+            </InfoButton>
+          </div>
+        )}
+
+        <V2SkiSafetyCheck
+          ascentCoords={ascentCoords}
+          descentCoords={descentCoords}
+          terrain={terrainInput}
+          terrainStatus={terrainStatus}
+          date={routeId ? outingDraft.draft.outing_date || null : null}
+          startTime={routeId ? outingDraft.draft.start_time || null : null}
+          elevGainM={elevGainM}
+          elevLossM={elevLossM}
+          onHighlightRange={setHlRange}
+          onFocusPoint={(lng, lat) => setFlyTo({ lng, lat, zoom: 15, key: Date.now() })}
+        />
+
+        <V2SkiTerrainPanel ascentCoords={ascentCoords} descentCoords={descentCoords} onRiskSegments={setRiskSegments} onTerrain={handleTerrain} onModelImage={setHazardImage} />
+      </section>
+
+      {hasProfile ? (
+        <section aria-label="Profilo altimetrico" className="lg:hidden">
+          <h2 className="ui-eyebrow mb-2">Profilo altimetrico</h2>
+          <div className="h-32 overflow-hidden rounded-lg border border-[color:var(--hmr-border)]/70 text-[color:var(--hmr-text)]">{profileChart}</div>
+        </section>
+      ) : null}
+
+      <section aria-label="Tempi e punti chiave">
+        <details className="rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)]/60">
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-[14px] font-medium">
+            <span>Tempi e punti chiave</span>
+            <span className="text-[12px] font-normal text-[color:var(--hmr-muted)]">
+              {keySpots.length === 0 ? "nessun punto" : keySpots.length === 1 ? "1 punto" : `${keySpots.length} punti`}
+            </span>
+          </summary>
+          <div className="space-y-3 px-3 pb-3 pt-1 text-[13px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-[12px] text-[color:var(--hmr-muted)]">
+                <span>Partenza</span>
+                <input
+                  type="time"
+                  value={planStartTime}
+                  onChange={(e) => setPlanStartTime(e.target.value)}
+                  className="ui-input !w-auto !px-2"
+                />
+              </label>
+              <select
+                aria-label="Velocità ascensionale"
+                value={verticalSpeedMh}
+                onChange={(e) => setVerticalSpeedMh(Number(e.target.value))}
+                className="ui-input !w-auto !px-2"
+              >
+                <option value={250}>250 m/h</option>
+                <option value={300}>300 m/h</option>
+                <option value={350}>350 m/h</option>
+                <option value={400}>400 m/h</option>
+                <option value={500}>500 m/h</option>
+              </select>
             </div>
             {timingEstimate ? (
-              <p className="text-[11.5px] text-[color:var(--hmr-muted)]">
-                Salita ~{Math.floor(timingEstimate.ascentMin / 60)}h{String(timingEstimate.ascentMin % 60).padStart(2, "0")}
+              <p className="text-[12px] text-[color:var(--hmr-muted)]">
+                Salita ~{hhmm(timingEstimate.ascentMin)}
                 {timingEstimate.summitEta ? ` (vetta ${timingEstimate.summitEta})` : ""}
                 {timingEstimate.returnEta ? ` · rientro ${timingEstimate.returnEta}` : ""}
                 {timingEstimate.lateWarmingWarning ? (
@@ -887,7 +1078,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                 ) : null}
               </p>
             ) : null}
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {(
                 [
                   ["decision", "+ Punto chiave"],
@@ -898,8 +1089,9 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                 <button
                   key={kind}
                   type="button"
+                  aria-pressed={placingSpotKind === kind}
                   onClick={() => setPlacingSpotKind((cur) => (cur === kind ? null : kind))}
-                  className={`ui-chip !text-[11px] ${placingSpotKind === kind ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
+                  className={`ui-chip !text-[12px] ${placingSpotKind === kind ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
                 >
                   {placingSpotKind === kind ? "Tocca mappa…" : lbl}
                 </button>
@@ -908,7 +1100,7 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
             {keySpots.length > 0 ? (
               <ul className="space-y-1">
                 {keySpots.map((k) => (
-                  <li key={k.id} className="flex items-center justify-between gap-1.5 rounded bg-[color:var(--hmr-bg)]/70 px-2 py-1 text-[11px]">
+                  <li key={k.id} className="flex items-center justify-between gap-1.5 rounded bg-[color:var(--hmr-bg)]/70 px-2 text-[12px]">
                     <button
                       type="button"
                       className="min-h-11 min-w-0 flex-1 truncate text-left"
@@ -929,370 +1121,219 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                 ))}
               </ul>
             ) : null}
-          </section>
-
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Livelli mappa">
-            <button
-              type="button"
-              aria-pressed={slopeVisible}
-              onClick={() => {
-                setSlopeVisible((v) => {
-                  const next = !v;
-                  if (next) setCriticalAvalancheVisible(false);
-                  return next;
-                });
-              }}
-              className={`ui-chip !text-[12px] ${slopeVisible ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
-            >
-              Pendenza
-            </button>
-            <button
-              type="button"
-              aria-pressed={aspectVisible}
-              onClick={() => setAspectVisible((v) => !v)}
-              className={`ui-chip !text-[12px] ${aspectVisible ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
-            >
-              Esposizione
-            </button>
-            <button
-              type="button"
-              aria-pressed={cliffsVisible}
-              onClick={() => setCliffsVisible((v) => !v)}
-              className={`ui-chip !text-[12px] ${cliffsVisible ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
-            >
-              Dirupi &gt;50°
-            </button>
-            <button
-              type="button"
-              aria-pressed={avalancheVisible}
-              onClick={() => setAvalancheVisible((v) => !v)}
-              className={`ui-chip !text-[12px] ${avalancheVisible ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
-            >
-              Valanghe
-            </button>
-            <button
-              type="button"
-              aria-pressed={criticalAvalancheVisible}
-              onClick={() => {
-                setCriticalAvalancheVisible((v) => {
-                  const next = !v;
-                  if (next) setSlopeVisible(false);
-                  return next;
-                });
-              }}
-              title={activeCriticalRegion?.label ?? "Evidenzia solo pendii ≥30° in esposizione e quota critiche del bollettino EAWS"}
-              className={`ui-chip !text-[12px] ${criticalAvalancheVisible ? "!border-[#dc2626] !text-[#dc2626]" : ""}`}
-            >
-              Zone critiche oggi
-            </button>
-            <button
-              type="button"
-              aria-pressed={runoutLayerVisible}
-              onClick={() => setRunoutLayerVisible((v) => !v)}
-              title="Mostra distacchi potenziali e scorrimento (Flow-Py) sull'area visibile della mappa"
-              className={`ui-chip !text-[12px] ${runoutLayerVisible ? "!border-[#0ea5e9] !text-[#0ea5e9]" : ""}`}
-            >
-              Distacchi e scorrimento
-            </button>
-            <button
-              type="button"
-              aria-pressed={observationsVisible}
-              onClick={() => setObservationsVisible((v) => !v)}
-              className={`ui-chip !text-[12px] ${observationsVisible ? "!border-[color:var(--hmr-accent)] !text-[color:var(--hmr-accent)]" : ""}`}
-            >
-              Neve e valanghe osservate
-            </button>
-            <InfoButton label="Legenda" title="Legenda dei livelli" icon="info">
-              <div className="space-y-4">
-                <section>
-                  <h3 className="ui-eyebrow mb-1.5">Pendenza del terreno (DEM Mapterhorn)</h3>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1.5">
-                    {SLOPE_LEGEND.filter((item) => item.color !== "transparent").map((item) => (
-                      <span key={item.label} className="inline-flex items-center gap-1.5 text-[12px]">
-                        <span className="inline-block h-3 w-3 rounded-sm border border-black/20" style={{ background: item.color }} />
-                        {item.label}
-                      </span>
-                    ))}
-                  </div>
-                </section>
-                <section>
-                  <h3 className="ui-eyebrow mb-1.5">Altezza neve misurata (stazioni ufficiali)</h3>
-                  <HsLegend />
-                  <p className="mt-1.5 text-[12px] text-[color:var(--hmr-muted)]">
-                    Cerchi: stazioni nivometriche (altezza neve e neve fresca 24 h). Triangoli: valanghe osservate, più chiari se vecchie.
-                    Tocca un simbolo per storico, bollettini dei giorni scorsi e previsione.
-                  </p>
-                </section>
-                <section>
-                  <h3 className="ui-eyebrow mb-1.5">Bollettino valanghe (EAWS)</h3>
-                  {avalancheMeta ? (
-                    <p className="mb-2 text-[12px] text-[color:var(--hmr-muted)]">
-                      {avalancheMeta.available && avalancheMeta.publicationTime
-                        ? `Bollettino del ${new Date(avalancheMeta.publicationTime).toLocaleString("it-IT")}${
-                            avalancheMeta.validUntil ? ` · valido fino a ${new Date(avalancheMeta.validUntil).toLocaleString("it-IT")}` : ""
-                          }`
-                        : (avalancheMeta.message ?? "Fonte AINEVA / avalanche.report")}
-                    </p>
-                  ) : null}
-                  <div className="flex flex-col gap-1">
-                    {AVALANCHE_LEGEND.map((item) => (
-                      <span key={item.level} className="inline-flex items-center gap-2 text-[12px]">
-                        <span className="inline-block h-3 w-6 rounded-sm border border-black/20" style={{ background: item.color }} />
-                        {item.label}
-                      </span>
-                    ))}
-                  </div>
-                </section>
-              </div>
-            </InfoButton>
           </div>
+        </details>
+      </section>
 
-          {(ascentSteep.length > 0 || descentSteep.length > 0) && (
-            <section className="flex items-center gap-2 rounded-lg border border-[color:var(--hmr-warn)]/40 bg-[color:var(--hmr-warn)]/10 p-2.5 text-xs">
-              <p className="min-w-0 flex-1">
-                <span className="font-medium text-[color:var(--hmr-warn)]">Tratti ripidi</span>{" "}
-                <span className="text-[color:var(--hmr-muted)]">
-                  {ascentSteep.length + descentSteep.length} sopra 30° · max{" "}
-                  {Math.round(Math.max(...ascentSteep.map((x) => x.maxSlope), ...descentSteep.map((x) => x.maxSlope)))}°
-                </span>
-              </p>
-              <InfoButton
-                label="Elenco"
-                title="Tratti ripidi del terreno"
-                subtitle="Pendenza nella direzione di massima pendenza (DEM), non lungo la traccia. Tocca un tratto per vederlo."
-              >
-                {(
-                  [
-                    ["Salita", ascentSteep],
-                    ["Discesa", descentSteep],
-                  ] as const
-                ).map(([leg, list]) =>
-                  list.length ? (
-                    <section key={leg} className="mb-3">
-                      <h3 className="ui-eyebrow mb-1.5">{leg}</h3>
-                      <ul className="space-y-1">
-                        {list.map((x, i) => (
-                          <li key={i}>
-                            <button
-                              type="button"
-                              className="flex w-full items-center gap-2 rounded-lg border border-[color:var(--hmr-border)]/60 px-2 py-1.5 text-left"
-                              onClick={() => setFlyTo({ lng: x.maxPoint.lng, lat: x.maxPoint.lat, zoom: 16, key: Date.now() })}
-                            >
-                              <span
-                                className="inline-block h-3 w-3 shrink-0 rounded-sm"
-                                style={{ background: SLOPE_COLOR_CLASSES[slopeClassIndex(x.maxSlope)].color }}
-                              />
-                              <span className="min-w-0 flex-1 text-[12.5px]">
-                                km {x.kmStart.toFixed(2)}–{x.kmEnd.toFixed(2)} · {Math.round(x.lengthM)} m
-                                {x.aspect ? ` · esp. ${ASPECT_IT[x.aspect]}` : ""}
-                              </span>
-                              <span className="shrink-0 text-[12.5px] font-semibold tabular-nums">{Math.round(x.maxSlope)}°</span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  ) : null,
-                )}
-              </InfoButton>
-            </section>
-          )}
-
-          <V2SkiSafetyCheck
-            ascentCoords={ascentCoords}
-            descentCoords={descentCoords}
-            terrain={terrainInput}
-            terrainStatus={terrainStatus}
-            date={routeId ? outingDraft.draft.outing_date || null : null}
-            startTime={routeId ? outingDraft.draft.start_time || null : null}
-            elevGainM={elevGainM}
-            elevLossM={elevLossM}
-            onHighlightRange={setHlRange}
-            onFocusPoint={(lng, lat) => setFlyTo({ lng, lat, zoom: 15, key: Date.now() })}
-          />
-
-          <V2SkiTerrainPanel ascentCoords={ascentCoords} descentCoords={descentCoords} onRiskSegments={setRiskSegments} onTerrain={handleTerrain} onModelImage={setHazardImage} />
-
-          <div className="mt-auto space-y-2 border-t border-[color:var(--hmr-border)]/60 pt-3">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
-                Traccia ({visibility === "public" ? "pubblica" : "privata"})
-              </p>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[12px] text-[color:var(--hmr-muted)]">
-                <input
-                  type="checkbox"
-                  checked={visibility === "public"}
-                  onChange={(e) => setVisibility(e.target.checked ? "public" : "private")}
-                />
-                Pubblica
-              </label>
-            </div>
+      <section aria-label="Salvataggio" className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="ui-eyebrow">Traccia ({visibility === "public" ? "pubblica" : "privata"})</h2>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-[color:var(--hmr-muted)]">
             <input
-                  className="h-5 w-5 accent-[color:var(--hmr-accent)]"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Nome percorso"
-              className="ui-input"
+              type="checkbox"
+              className="h-5 w-5 accent-[color:var(--hmr-accent)]"
+              checked={visibility === "public"}
+              onChange={(e) => setVisibility(e.target.checked ? "public" : "private")}
             />
+            Pubblica
+          </label>
+        </div>
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Nome percorso"
+          aria-label="Nome percorso"
+          className="ui-input"
+        />
 
-            {routeId ? (
-              <div className="space-y-2">
-                <V2OutingList routeId={routeId} planHref={outingPlanning ? undefined : outingPlanHref("ski", routeId)} />
-                {outingPlanning ? (
-                  <section className="rounded-lg border border-[color:var(--hmr-accent)]/40 p-2.5">
-                    <div className="mb-2 flex items-center justify-between">
-                      <p className="text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
-                        {outingId ? "Modifica gita" : "Pianifica gita"}
-                      </p>
-                      <button type="button" className="min-h-11 px-2 text-[12px] text-[color:var(--hmr-muted)]" onClick={closeOutingPlanner}>
-                        Chiudi
-                      </button>
-                    </div>
-                    <V2OutingPlanPanel
-                      api={outingDraft}
-                      hasRoute={!!skiAllCoords && skiAllCoords.length >= 2}
-                      profile={profileCoords.length >= 2 ? profileCoords : null}
-                      activity="ski"
-                      onFocusStop={(lng, lat) => setFlyTo({ lng, lat, zoom: 15, key: Date.now() })}
-                    />
-                    <button
-                      type="button"
-                      disabled={outingDraft.saving}
-                      onClick={() => void saveOuting()}
-                      className="mt-3 w-full rounded-lg bg-[color:var(--hmr-accent)] px-3 py-2 text-sm font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
-                    >
-                      {outingDraft.saving ? "Salvo…" : "Salva gita"}
-                    </button>
-                  </section>
-                ) : null}
-              </div>
-            ) : (
-              <p className="text-[11px] text-[color:var(--hmr-muted)]">
-                Salva la traccia: poi potrai pianificare una o più gite su questo percorso (data, compagni, rifugi, soste).
-              </p>
-            )}
-
-            {profileCoords.length >= 2 ? (
-              <details className="rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)] p-2.5">
-                <summary className="cursor-pointer text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">
-                  Meteo di precisione (temperatura, umidità, percepita)
-                </summary>
-                <div className="mt-2">
-                  <V2PrecisionForecast
-                    activity="ski"
-                    date={routeId ? outingDraft.draft.outing_date || null : null}
-                    startTime={routeId ? outingDraft.draft.start_time || null : null}
-                    profile={profileCoords}
-                    overnights={routeId ? outingOvernights : undefined}
-                  />
+        {routeId ? (
+          <div className="space-y-2">
+            <V2OutingList routeId={routeId} planHref={outingPlanning ? undefined : outingPlanHref("ski", routeId)} />
+            {outingPlanning ? (
+              <section className="rounded-lg border border-[color:var(--hmr-accent)]/40 p-2.5">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="ui-eyebrow">{outingId ? "Modifica gita" : "Pianifica gita"}</h3>
+                  <button type="button" className="min-h-11 px-2 text-[13px] text-[color:var(--hmr-muted)]" onClick={closeOutingPlanner}>
+                    Chiudi
+                  </button>
                 </div>
-              </details>
+                <V2OutingPlanPanel
+                  api={outingDraft}
+                  hasRoute={!!skiAllCoords && skiAllCoords.length >= 2}
+                  profile={profileCoords.length >= 2 ? profileCoords : null}
+                  activity="ski"
+                  onFocusStop={(lng, lat) => setFlyTo({ lng, lat, zoom: 15, key: Date.now() })}
+                />
+                <button
+                  type="button"
+                  disabled={outingDraft.saving}
+                  onClick={() => void saveOuting()}
+                  className="ui-btn ui-btn-primary mt-3 w-full"
+                >
+                  {outingDraft.saving ? "Salvo…" : "Salva gita"}
+                </button>
+              </section>
             ) : null}
-
-            <button
-              type="button"
-              disabled={saveBusy || (!ascentCoords?.length && !descentCoords?.length)}
-              onClick={() => void saveRoute()}
-              className="w-full rounded-lg bg-[color:var(--hmr-accent)] px-3 py-2 text-sm font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
-            >
-              {saveBusy ? "Salvo…" : routeId ? "Salva come nuovo percorso" : "Salva percorso"}
-            </button>
           </div>
+        ) : (
+          <p className="text-[12px] text-[color:var(--hmr-muted)]">
+            Salva la traccia: poi potrai pianificare una o più gite su questo percorso (data, compagni, rifugi, soste).
+          </p>
+        )}
 
-          {err ? <p className="text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
-        </aside>
+        {hasProfile ? (
+          <details className="rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)]">
+            <summary className="flex min-h-11 cursor-pointer items-center px-3 text-[13px] font-medium">
+              Meteo di precisione (temperatura, umidità, percepita)
+            </summary>
+            <div className="px-3 pb-3">
+              <V2PrecisionForecast
+                activity="ski"
+                date={routeId ? outingDraft.draft.outing_date || null : null}
+                startTime={routeId ? outingDraft.draft.start_time || null : null}
+                profile={profileCoords}
+                overnights={routeId ? outingOvernights : undefined}
+              />
+            </div>
+          </details>
+        ) : null}
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="relative min-h-[45dvh] flex-1 lg:min-h-0">
-            <V2PlanMap
-              waypoints={mapWaypoints}
-              routeCoords={null}
-              routeColoredSegments={riskSegments ?? routeColoredSegments}
-              routeMarkersGeoJson={routeMarkersGeoJson}
-              pois={[]}
-              onMapInteraction={onMapInteraction}
-              showWaypoints={hasManualWaypoints}
-              flyTo={flyTo}
-              initialCenter={DEFAULT_MAP_VIEW_CENTER}
-              placeSearch
-              slopeVisible={slopeVisible}
-              slopeOpacity={SKI_SLOPE_DEFAULT_OPACITY}
-              sportOverlays={{ aspect: aspectVisible, cliffs: cliffsVisible }}
-              avalancheGeoJson={avalancheGeoJson}
-              avalancheVisible={avalancheVisible}
-              avalancheOpacity={SKI_AVALANCHE_DEFAULT_OPACITY}
-              criticalAvalancheVisible={criticalAvalancheVisible}
-              criticalAvalancheRules={activeCriticalRegion?.rules ?? null}
-              criticalAvalancheLabel={activeCriticalRegion?.label ?? null}
-              onViewportChange={(b, meta) => {
-                setMapFocus({ lng: (b.west + b.east) / 2, lat: (b.south + b.north) / 2 });
-                setMapViewport({ west: b.west, south: b.south, east: b.east, north: b.north, zoom: meta?.zoom ?? 0 });
-              }}
-              hazardImage={runoutLayerVisible ? (viewportHazardImage ?? hazardImage) : hazardImage}
-              observationsVisible={observationsVisible}
-              allow3d={true}
-              mapSport="ski"
-              outingStopsGeoJson={outingPlanning ? outingDraft.stopsGeoJson : null}
-            />
-            {outingPlanning && outingPoint ? (
-              <div className="absolute inset-x-2 bottom-2 flex justify-center">
-                <div className="ui-glass v2-anim-in pointer-events-auto w-full max-w-[380px] rounded-lg p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[13.5px] font-bold">Punto della gita</p>
-                      <p className="truncate text-[11.5px] text-[color:var(--hmr-muted)]">
-                        {outingPoint.lat.toFixed(5)}, {outingPoint.lng.toFixed(5)} · la traccia non cambia
-                      </p>
-                    </div>
-                    <button type="button" onClick={() => setOutingPoint(null)} className="ui-icon-btn shrink-0" aria-label="Annulla">
-                      ×
-                    </button>
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      className="ui-btn ui-btn-sm ui-btn-primary"
-                      onClick={() => {
-                        outingDraft.addStop({ kind: "other", name: "", lng: outingPoint.lng, lat: outingPoint.lat });
-                        setOutingPoint(null);
-                      }}
-                    >
-                      Sosta
-                    </button>
-                    <button
-                      type="button"
-                      className="ui-btn ui-btn-sm"
-                      onClick={() => {
-                        outingDraft.addStop({ kind: "bivouac", name: "", lng: outingPoint.lng, lat: outingPoint.lat, overnight: true });
-                        setOutingPoint(null);
-                      }}
-                    >
-                      Pernotto
-                    </button>
-                  </div>
+        <button
+          type="button"
+          disabled={saveBusy || !hasCoords}
+          onClick={() => void saveRoute()}
+          className="ui-btn ui-btn-primary w-full"
+        >
+          {saveBusy ? "Salvo…" : routeId ? "Salva come nuovo percorso" : "Salva percorso"}
+        </button>
+      </section>
+    </div>
+  );
+
+  /** Pannelli che coprono la mappa: la camera centra nell'area libera. */
+  const viewPadding =
+    sheetH > 0 ? { bottom: sheetH } : { left: DESKTOP_PANEL_W, bottom: hasProfile ? DESKTOP_PROFILE_H : 0 };
+  /** Zona mappa libera da pannello/profilo: lì vivono banner e card (stessa logica di RouteBuilder). */
+  const overlayZoneStyle: React.CSSProperties = {
+    bottom: sheetH > 0 ? sheetH : hasProfile ? DESKTOP_PROFILE_H : 0,
+  };
+
+  return (
+    <div className="relative min-h-0 flex-1 overflow-hidden" style={{ ["--v2-sheet-b" as string]: `${sheetH}px` }}>
+      <div className="absolute inset-0">
+        <V2PlanMap
+          waypoints={mapWaypoints}
+          routeCoords={null}
+          routeColoredSegments={riskSegments ?? routeColoredSegments}
+          routeMarkersGeoJson={routeMarkersGeoJson}
+          pois={[]}
+          onMapInteraction={onMapInteraction}
+          showWaypoints={hasManualWaypoints}
+          flyTo={flyTo}
+          initialCenter={DEFAULT_MAP_VIEW_CENTER}
+          viewPadding={viewPadding}
+          placeSearch
+          slopeVisible={slopeVisible}
+          slopeOpacity={SKI_SLOPE_DEFAULT_OPACITY}
+          sportOverlays={{ aspect: aspectVisible, cliffs: cliffsVisible }}
+          avalancheGeoJson={avalancheGeoJson}
+          avalancheVisible={avalancheVisible}
+          avalancheOpacity={SKI_AVALANCHE_DEFAULT_OPACITY}
+          criticalAvalancheVisible={criticalAvalancheVisible}
+          criticalAvalancheRules={activeCriticalRegion?.rules ?? null}
+          criticalAvalancheLabel={activeCriticalRegion?.label ?? null}
+          onViewportChange={(b, meta) => {
+            setMapFocus({ lng: (b.west + b.east) / 2, lat: (b.south + b.north) / 2 });
+            setMapViewport({ west: b.west, south: b.south, east: b.east, north: b.north, zoom: meta?.zoom ?? 0 });
+          }}
+          hazardImage={runoutLayerVisible ? (viewportHazardImage ?? hazardImage) : hazardImage}
+          observationsVisible={observationsVisible}
+          allow3d={true}
+          mapSport="ski"
+          outingStopsGeoJson={outingPlanning ? outingDraft.stopsGeoJson : null}
+        />
+      </div>
+
+      <MapPanel header={header} snap={snap} onSnapChange={setSnap} peekHeight={PEEK_HEIGHT} onMobileHeight={setSheetH}>
+        {body}
+      </MapPanel>
+
+      {/* Profilo altimetrico agganciato in basso (desktop); su mobile sta nel corpo del foglio. */}
+      {hasProfile ? (
+        <div
+          className="absolute bottom-0 right-0 z-20 hidden border-t border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] p-2 text-[color:var(--hmr-text)] lg:block"
+          style={{ left: DESKTOP_PANEL_W, height: DESKTOP_PROFILE_H }}
+        >
+          {profileChart}
+        </div>
+      ) : null}
+
+      {/* Zona overlay: area di mappa libera (sopra il foglio mobile / a destra del pannello desktop). */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-40 lg:left-[384px]" style={overlayZoneStyle}>
+        <div className="absolute inset-x-2 bottom-2 top-16 flex flex-col justify-end gap-2 sm:bottom-3 sm:items-start">
+          {err ? (
+            <p role="alert" className="ui-glass pointer-events-auto w-full max-w-[420px] shrink-0 rounded-lg !border-[color:var(--hmr-danger)]/60 px-3 py-2 text-[13px] font-medium text-[color:var(--hmr-danger)]">
+              {err}
+            </p>
+          ) : null}
+          {runoutLayerVisible ? (
+            <div className="ui-glass pointer-events-none max-w-[260px] shrink-0 rounded-lg px-2.5 py-1.5 text-[12px]">
+              {viewportHazardStatus === "zoom_in" ? (
+                <p className="text-[color:var(--hmr-warn)]">Avvicina lo zoom (z ≥ 13) per calcolare distacchi e scorrimento</p>
+              ) : viewportHazardStatus === "loading" ? (
+                <p className="text-[color:var(--hmr-muted)]">Calcolo distacchi e scorrimento…</p>
+              ) : (
+                <div className="space-y-0.5">
+                  <p className="font-semibold">Distacchi e scorrimento (Flow-Py)</p>
+                  <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-[color:var(--hmr-muted)]">
+                    <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-[#1e40af]" />&gt;30 kPa</span>
+                    <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-[#0ea5e9]" />Flusso</span>
+                    <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-[#38bdf8]/70" />Conoide</span>
+                  </p>
                 </div>
+              )}
+            </div>
+          ) : null}
+          {outingPlanning && outingPoint ? (
+            <div className="ui-glass v2-anim-in pointer-events-auto w-full max-w-[380px] shrink-0 rounded-lg p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[13.5px] font-bold">Punto della gita</p>
+                  <p className="truncate text-[12px] text-[color:var(--hmr-muted)]">
+                    {outingPoint.lat.toFixed(5)}, {outingPoint.lng.toFixed(5)} · la traccia non cambia
+                  </p>
+                </div>
+                <button type="button" onClick={() => setOutingPoint(null)} className="ui-icon-btn shrink-0" aria-label="Annulla">
+                  <Icon name="x" size={16} />
+                </button>
               </div>
-            ) : null}
-            {runoutLayerVisible ? (
-              <div className="ui-glass pointer-events-none absolute left-2.5 top-14 z-20 max-w-[260px] rounded-lg px-2.5 py-1.5 text-[11px]">
-                {viewportHazardStatus === "zoom_in" ? (
-                  <p className="text-[color:var(--hmr-warn)]">Avvicina lo zoom (z ≥ 13) per calcolare distacchi e scorrimento</p>
-                ) : viewportHazardStatus === "loading" ? (
-                  <p className="text-[color:var(--hmr-muted)]">Calcolo distacchi e scorrimento…</p>
-                ) : (
-                  <div className="space-y-0.5 text-[11px]">
-                    <p className="font-semibold">Distacchi e scorrimento (Flow-Py)</p>
-                    <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-[color:var(--hmr-muted)]">
-                      <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-[#1e40af]" />&gt;30 kPa</span>
-                      <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-[#0ea5e9]" />Flusso</span>
-                      <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-[#38bdf8]/70" />Conoide</span>
-                    </p>
-                  </div>
-                )}
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  className="ui-btn ui-btn-sm ui-btn-primary"
+                  onClick={() => {
+                    outingDraft.addStop({ kind: "other", name: "", lng: outingPoint.lng, lat: outingPoint.lat });
+                    setOutingPoint(null);
+                  }}
+                >
+                  Sosta
+                </button>
+                <button
+                  type="button"
+                  className="ui-btn ui-btn-sm"
+                  onClick={() => {
+                    outingDraft.addStop({ kind: "bivouac", name: "", lng: outingPoint.lng, lat: outingPoint.lat, overnight: true });
+                    setOutingPoint(null);
+                  }}
+                >
+                  Pernotto
+                </button>
               </div>
-            ) : null}
-            {showTrackBanner ? (
+            </div>
+          ) : null}
+          {showTrackBanner ? (
+            <div className="pointer-events-none min-h-0 w-full max-w-[420px] overflow-y-auto overscroll-contain">
               <V2SkiRouteBanner
                 name={name || "Percorso scialpinismo"}
                 lengthKm={lengthKm}
@@ -1306,25 +1347,131 @@ export default function V2SkiTour({ isAdmin = false, username }: Props) {
                 avalancheNote={avalancheCheckUrl ? avalancheNote : null}
                 start={profileCoords.length ? { lng: profileCoords[0][0], lat: profileCoords[0][1], ele: profileCoords[0][2] } : null}
               />
-            ) : null}
-          </div>
-          {profileCoords.length >= 2 ? (
-            <div className="shrink-0 border-t border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-surface)] p-2 text-[color:var(--hmr-text)]">
-              <ElevationChart
-                coords={profileCoords}
-                sections={[]}
-                checkpoints={[]}
-                atKm={null}
-                hoverKm={hoverKm}
-                onHoverKm={setHoverKm}
-                pinAKm={hlRange?.lo ?? null}
-                pinBKm={hlRange?.hi ?? null}
-                surfaceBands={undefined}
-              />
             </div>
           ) : null}
         </div>
       </div>
+
+      <input
+        ref={gpxInputRef}
+        type="file"
+        accept=".gpx,application/gpx+xml,application/xml,text/xml"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void handleImportGpx(f);
+          e.currentTarget.value = "";
+        }}
+      />
+
+      <InfoSheet
+        open={levelsOpen}
+        onClose={() => setLevelsOpen(false)}
+        title="Livelli mappa"
+        subtitle={`${levelCount} ${levelCount === 1 ? "acceso" : "accesi"} su ${layerRows.length}`}
+      >
+        <ul className="-mx-1 divide-y divide-[color:var(--hmr-border)]/50">
+          {layerRows.map((row) => (
+            <li key={row.id}>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={row.on}
+                onClick={row.toggle}
+                className="flex min-h-14 w-full items-center gap-3 px-1 py-2 text-left"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14px] font-medium">{row.label}</span>
+                  <span className="mt-0.5 block text-[12px] leading-snug text-[color:var(--hmr-muted)]">{row.desc}</span>
+                </span>
+                <span
+                  aria-hidden
+                  className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors ${
+                    row.on ? "border-[color:var(--hmr-accent)] bg-[color:var(--hmr-accent)]" : "border-[color:var(--hmr-border)] bg-[color:var(--hmr-elev)]"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] ${row.on ? "left-[1.625rem]" : "left-0.5"}`}
+                  />
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 border-t border-[color:var(--hmr-border)]/60 pt-3">
+          <InfoButton label="Legenda" title="Legenda dei livelli" icon="info" className="ui-btn w-full">
+            {legendContent}
+          </InfoButton>
+        </div>
+      </InfoSheet>
+
+      <InfoSheet open={moreOpen} onClose={closeMore} title="Altre azioni" subtitle="Scialpinismo">
+        <div className="-mx-1 flex flex-col">
+          <button
+            type="button"
+            className={moreRow}
+            onClick={() => {
+              closeMore();
+              gpxInputRef.current?.click();
+            }}
+          >
+            <Icon name="download" size={18} className="rotate-180" />
+            Importa GPX
+          </button>
+          <button
+            type="button"
+            className={`${moreRow} disabled:opacity-40`}
+            disabled={!hasCoords}
+            onClick={() => {
+              closeMore();
+              handleExportGpx();
+            }}
+          >
+            <Icon name="download" size={18} />
+            Esporta GPX
+          </button>
+          <InfoButton label="Come si usa" title="Come tracciare la gita" icon="info" className={moreRow}>
+            <div className="space-y-2 text-[13px] leading-snug">
+              <p>
+                Clicca sulla mappa per aggiungere tappe, punto a punto: salita e discesa sono tracce separate (max{" "}
+                {SKI_MAX_WAYPOINT_GAP_KM * 1000} m tra due punti).
+              </p>
+              <p>La discesa parte automaticamente dall&apos;ultimo punto di salita.</p>
+              <p>
+                La traccia non segue i sentieri: le tappe sono unite in linea retta (un punto ogni {SKI_DENSIFY_STEP_M} m). La pendenza è
+                quella del terreno nella direzione di massima pendenza (linea di caduta), calcolata dal DEM ogni 5 m lungo la traccia e
+                nei 10 m ai lati: un traverso su un pendio di 38° risulta 38° anche se la traccia sale piano. Colori: giallo da 30°,
+                arancio da 35°, rosso da 40°, viola da 45°.
+              </p>
+              <p>Su una traccia caricata, un nuovo punto la estende senza cancellarla. In pianificazione gita il tocco aggiunge una sosta.</p>
+            </div>
+          </InfoButton>
+          <Link href="/v2/scialpinismo/esplora" className={moreRow} onClick={closeMore}>
+            <Icon name="map" size={18} />
+            Esplora mappa
+          </Link>
+          <Link href={outingNewHref("ski")} className={`${moreRow} text-[color:var(--hmr-accent)]`} onClick={closeMore}>
+            <Icon name="plus" size={18} />
+            + Gita (GPX)
+          </Link>
+          <div className="my-2 border-t border-[color:var(--hmr-border)]/60 pt-3">
+            <p className="ui-eyebrow mb-2 px-1">Sport</p>
+            <V2SportChips value="ski" onChange={(a) => router.push(`/v2/plan?activity=${encodeURIComponent(a)}`)} />
+          </div>
+          <button
+            type="button"
+            className={`${moreRow} border-t border-[color:var(--hmr-border)]/60 text-[color:var(--hmr-danger)] disabled:opacity-40`}
+            disabled={!hasAnyTrack}
+            onClick={() => {
+              closeMore();
+              clearAll();
+            }}
+          >
+            <Icon name="trash" size={18} />
+            Pulisci tutto
+          </button>
+        </div>
+      </InfoSheet>
     </div>
   );
 }
