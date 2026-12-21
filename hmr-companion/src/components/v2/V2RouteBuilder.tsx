@@ -1185,10 +1185,6 @@ export default function V2RouteBuilder({ username }: Props) {
     }
   };
 
-  const exportGpx = () => {
-    if (!routeCoords || routeCoords.length < 2) return;
-    const title = name.trim() || "Percorso HMR";
-    const hasProf = profileCoords.length >= 2;
   const bikeProfileActive = isBikeActivity(activity);
   const trekProfileActive = isTrekActivity(activity);
   const techSegments = routeTech?.segments;
@@ -1202,6 +1198,10 @@ export default function V2RouteBuilder({ username }: Props) {
     [bikeProfileActive, profileCoords, techSegments, bikeLoad],
   );
 
+  const exportGpx = () => {
+    if (!routeCoords || routeCoords.length < 2) return;
+    const title = name.trim() || "Percorso HMR";
+    const hasProf = profileCoords.length >= 2;
     let gpx: string;
     if (hasProf) {
       const wps: ExportWaypoint[] = [];
