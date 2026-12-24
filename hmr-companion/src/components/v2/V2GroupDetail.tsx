@@ -355,7 +355,7 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
     return (
       <div className="flex h-full min-h-0 flex-col">
         <p className="p-4 text-sm text-[color:var(--hmr-danger)]">{err ?? "Gruppo non trovato"}</p>
-        <Link href="/v2/groups" className="px-4 text-xs text-[color:var(--hmr-accent)]">
+        <Link href="/v2/groups" className="inline-flex min-h-[44px] items-center px-4 text-[13px] text-[color:var(--hmr-accent)]">
           ← Torna ai gruppi
         </Link>
       </div>
@@ -381,20 +381,20 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
     <div className="flex h-full min-h-0 flex-col">
       <div className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col p-4">
         <div className="shrink-0">
-          <Link href="/v2/groups" className="text-xs text-[color:var(--hmr-muted)] hover:text-[color:var(--hmr-text)]">
+          <Link href="/v2/groups" className="-ml-2 inline-flex min-h-[44px] items-center px-2 text-[13px] text-[color:var(--hmr-muted)] hover:text-[color:var(--hmr-text)] active:text-[color:var(--hmr-text)]">
             ← Gruppi
           </Link>
-          <div className="mt-2 flex items-start justify-between gap-3">
-            <div>
-              <h1 className="text-xl font-semibold">{group.name}</h1>
-              <p className="text-xs text-[color:var(--hmr-muted)]">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="break-words text-xl font-semibold">{group.name}</h1>
+              <p className="text-[12px] text-[color:var(--hmr-muted)]">
                 {group.type_label} · {group.member_count} membri
               </p>
               {group.description ? (
-                <p className="mt-1 text-sm text-[color:var(--hmr-muted)]">{group.description}</p>
+                <p className="mt-1 break-words text-sm text-[color:var(--hmr-muted)]">{group.description}</p>
               ) : null}
               {group.route_id ? (
-                <button type="button" onClick={() => setTab("routes")} className="mt-2 inline-block text-xs text-[color:var(--hmr-accent)]">
+                <button type="button" onClick={() => setTab("routes")} className="inline-flex min-h-[44px] items-center text-[13px] text-[color:var(--hmr-accent)]">
                   Traccia del gruppo →
                 </button>
               ) : null}
@@ -411,7 +411,7 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
             </button>
           </div>
 
-          <div className="mt-3 max-h-[38vh] shrink-0 overflow-y-auto empty:hidden">
+          <div className="mt-3 max-h-[38dvh] shrink-0 overflow-y-auto overscroll-contain empty:hidden">
             <V2GroupRsvp groupId={groupId} username={username} outings={outings} groupName={group.name} myRole={myRole} limit={1} onShowAll={() => setTab("outings")} />
           </div>
 
@@ -436,8 +436,8 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                 }}
                 className={
                   tab === t.id
-                    ? "rounded-lg bg-[color:var(--hmr-accent)] px-3 py-1.5 text-xs font-medium text-[color:var(--hmr-bg)]"
-                    : "rounded-lg border border-[color:var(--hmr-border)] px-3 py-1.5 text-xs"
+                    ? "min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-3 text-[13px] font-medium text-[color:var(--hmr-bg)]"
+                    : "min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-[13px] active:bg-[color:var(--hmr-elev)]"
                 }
               >
                 {t.label}
@@ -455,7 +455,7 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                 stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
                 if (stickRef.current) setNewBelow(0);
               }}
-              className="relative mt-3 min-h-0 flex-1 overflow-y-auto rounded-lg border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-elev)]/30 p-3"
+              className="relative mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-lg border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-elev)]/30 p-3"
             >
               {messages.length === 0 && pending.length === 0 ? (
                 <p className="text-center text-sm text-[color:var(--hmr-muted)]">
@@ -473,7 +473,7 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                         className={`flex flex-col ${mine ? "items-end" : "items-start"}`}
                       >
                         {newDay ? (
-                          <span className="mx-auto mb-1 mt-1 rounded-full bg-[color:var(--hmr-elev)] px-2.5 py-0.5 text-[10.5px] text-[color:var(--hmr-muted)]">
+                          <span className="mx-auto mb-1 mt-1 rounded-full bg-[color:var(--hmr-elev)] px-2.5 py-0.5 text-[11px] text-[color:var(--hmr-muted)]">
                             {dayLabel(m.created_at)}
                           </span>
                         ) : null}
@@ -481,13 +481,13 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                           className={
                             mine
                               ? "max-w-[85%] rounded-lg rounded-br-md bg-[color:var(--hmr-accent)] px-3 py-2 text-sm text-[color:var(--hmr-bg)]"
-                              : "max-w-[85%] rounded-lg rounded-bl-md border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-panel)] px-3 py-2 text-sm"
+                              : "max-w-[85%] rounded-lg rounded-bl-md border border-[color:var(--hmr-border)]/60 bg-[color:var(--hmr-surface)] px-3 py-2 text-sm"
                           }
                         >
                           {!mine ? (
                             <Link
                               href={`/v2/u/${encodeURIComponent(m.from_user)}`}
-                              className="text-[10px] font-medium text-[color:var(--hmr-accent)]"
+                              className="inline-flex min-h-[28px] items-center text-[12px] font-medium text-[color:var(--hmr-accent)]"
                             >
                               @{m.from_user}
                             </Link>
@@ -501,7 +501,7 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                                 autoFocus
                                 aria-label="Modifica messaggio"
                                 onChange={(ev) => setEditText(ev.target.value)}
-                                className="min-w-[220px] rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-2 py-1.5 text-base text-[color:var(--hmr-text)]"
+                                className="w-full min-w-0 rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-2 py-1.5 text-base text-[color:var(--hmr-text)]"
                               />
                               <span className="flex gap-2">
                                 <button type="button" onClick={() => void saveEdit(m.id)} disabled={!editText.trim()} className="ui-btn ui-btn-sm min-h-[44px] flex-1 disabled:opacity-50">
@@ -539,7 +539,7 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                             </div>
                           ) : (
                             <p
-                              className={`mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] ${mine ? "text-[color:var(--hmr-bg)]/70" : "text-[color:var(--hmr-muted)]"}`}
+                              className={`mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] ${mine ? "text-[color:var(--hmr-bg)]/70" : "text-[color:var(--hmr-muted)]"}`}
                             >
                               {formatMsgTime(m.created_at)}
                               {m.edited_at ? <span>modificato</span> : null}
@@ -573,11 +573,11 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                         <p className="whitespace-pre-wrap break-words">{p.body}</p>
                       </div>
                       {p.failed ? (
-                        <button type="button" onClick={() => void retryPending(p.id)} className="mt-0.5 min-h-[32px] text-[11px] text-[color:var(--hmr-danger)] underline">
+                        <button type="button" onClick={() => void retryPending(p.id)} className="mt-0.5 min-h-[44px] text-[12px] text-[color:var(--hmr-danger)] underline">
                           Non inviato. Riprova
                         </button>
                       ) : (
-                        <span className="mt-0.5 text-[10px] text-[color:var(--hmr-muted)]">Invio…</span>
+                        <span className="mt-0.5 text-[11px] text-[color:var(--hmr-muted)]">Invio…</span>
                       )}
                     </li>
                   ))}
@@ -626,6 +626,8 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                   setMentionIdx(0);
                 }}
                 onSelect={(ev) => setCaret(ev.currentTarget.selectionStart ?? 0)}
+                enterKeyHint="send"
+                autoCapitalize="sentences"
                 placeholder="Scrivi un messaggio… (@ per menzionare)"
                 aria-label="Scrivi un messaggio"
                 className="max-h-28 min-h-[44px] min-w-0 flex-1 resize-none rounded-xl border border-[color:var(--hmr-border)] bg-transparent px-3 py-2.5 text-base sm:text-sm"
@@ -661,7 +663,7 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                 type="button"
                 disabled={sending || !text.trim()}
                 onClick={() => void sendMessage()}
-                className="min-h-[44px] rounded-xl bg-[color:var(--hmr-accent)] px-4 py-2.5 text-xs font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
+                className="min-h-[44px] min-w-[64px] rounded-xl bg-[color:var(--hmr-accent)] px-4 py-2.5 text-[13px] font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
               >
                 Invia
               </button>
@@ -677,13 +679,13 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
             onLeft={() => router.push("/v2/groups")}
           />
         ) : tab === "outings" ? (
-          <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+          <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <p className="text-xs text-[color:var(--hmr-muted)]">Le uscite del gruppo, in programma e fatte.</p>
-              <Link href={outingNewHref(null, groupId)} className="ml-auto text-xs text-[color:var(--hmr-accent)]">
+              <p className="w-full text-[12px] text-[color:var(--hmr-muted)]">Le uscite del gruppo, in programma e fatte.</p>
+              <Link href={outingNewHref(null, groupId)} className="inline-flex min-h-[44px] items-center text-[13px] text-[color:var(--hmr-accent)]">
                 + Aggiungi gita
               </Link>
-              <button type="button" onClick={() => setTab("routes")} className="text-xs text-[color:var(--hmr-accent)]">
+              <button type="button" onClick={() => setTab("routes")} className="inline-flex min-h-[44px] items-center text-[13px] text-[color:var(--hmr-accent)]">
                 + Pianifica su una traccia
               </button>
             </div>
@@ -694,12 +696,12 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
             />
           </div>
         ) : tab === "routes" ? (
-          <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+          <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <p className="text-xs text-[color:var(--hmr-muted)]">
+              <p className="w-full text-[12px] text-[color:var(--hmr-muted)]">
                 Le tracce su cui il gruppo va: riusabili, ognuna con le sue gite.
               </p>
-              <Link href="/v2/plan" className="ml-auto text-xs text-[color:var(--hmr-accent)]">
+              <Link href="/v2/plan" className="inline-flex min-h-[44px] items-center text-[13px] text-[color:var(--hmr-accent)]">
                 + Nuova traccia
               </Link>
             </div>
@@ -717,14 +719,14 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium">{r.name}</p>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-[color:var(--hmr-muted)]">
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] tabular-nums text-[color:var(--hmr-muted)]">
                             <span className="inline-flex items-center gap-1">
                               <span className="h-2 w-2 rounded-full" style={{ background: sport.color }} aria-hidden />
                               {sport.shortLabel}
                             </span>
                             · {r.length_km.toFixed(1)} km · +{Math.round(r.elev_gain_m)} m · di @{r.owner}
                           </p>
-                          <p className="mt-0.5 text-xs text-[color:var(--hmr-faint)]">
+                          <p className="mt-0.5 text-[12px] text-[color:var(--hmr-muted)]">
                             {r.planned_count + r.done_count === 0
                               ? "Nessuna gita del gruppo"
                               : [
@@ -737,22 +739,22 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                           </p>
                         </div>
                       </div>
-                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                      <div className="mt-1 flex flex-wrap gap-x-4 text-[13px]">
                         {r.can_open ? (
                           <>
-                            <Link href={routeEditorHref(r.activity, r.id)} className="text-[color:var(--hmr-accent)]">
+                            <Link href={routeEditorHref(r.activity, r.id)} className="inline-flex min-h-[44px] items-center text-[color:var(--hmr-accent)]">
                               Apri traccia
                             </Link>
-                            <Link href={outingPlanHref(r.activity, r.id, null, groupId)} className="text-[color:var(--hmr-accent)]">
+                            <Link href={outingPlanHref(r.activity, r.id, null, groupId)} className="inline-flex min-h-[44px] items-center text-[color:var(--hmr-accent)]">
                               + Pianifica gita del gruppo
                             </Link>
                           </>
                         ) : r.latest_outing_id ? (
-                          <Link href={outingHref(r.latest_outing_id)} className="text-[color:var(--hmr-accent)]">
+                          <Link href={outingHref(r.latest_outing_id)} className="inline-flex min-h-[44px] items-center text-[color:var(--hmr-accent)]">
                             Traccia privata: vedila dall&apos;ultima gita
                           </Link>
                         ) : (
-                          <span className="text-[color:var(--hmr-faint)]">Traccia privata di @{r.owner}</span>
+                          <span className="py-2 text-[color:var(--hmr-muted)]">Traccia privata di @{r.owner}</span>
                         )}
                       </div>
                     </li>
@@ -762,7 +764,7 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
             )}
           </div>
         ) : tab === "settings" && myRole === "owner" ? (
-          <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto">
+          <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain">
             <div>
               <p className="text-xs font-medium">Visibilità</p>
               <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Visibilità del gruppo">
@@ -780,12 +782,12 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                     className={`ui-btn min-h-[44px] flex-col !items-start text-left ${(group.visibility ?? "private") === o.v ? "ui-btn-primary" : ""}`}
                   >
                     <span>{o.label}</span>
-                    <span className="text-[10.5px] font-normal opacity-80">{o.hint}</span>
+                    <span className="text-[11px] font-normal opacity-80">{o.hint}</span>
                   </button>
                 ))}
               </div>
               {group.visibility === "public" ? (
-                <label className="mt-2 grid gap-1 text-xs">
+                <label className="mt-2 grid gap-1 text-[12px]">
                   Come si entra
                   <select
                     value={group.join_mode ?? "invite"}
@@ -823,7 +825,7 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
             </div>
             <div>
               <p className="text-xs font-medium">Traccia del gruppo</p>
-              <p className="mt-0.5 text-[11px] text-[color:var(--hmr-muted)]">
+              <p className="mt-0.5 text-[12px] text-[color:var(--hmr-muted)]">
                 Incolla l&apos;ID di una traccia (il valore dopo <code>route=</code> nell&apos;indirizzo del planner).
               </p>
               <div className="mt-2 flex gap-2">
@@ -831,9 +833,14 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
                   value={routeInput}
                   onChange={(e) => setRouteInput(e.target.value)}
                   placeholder="ID traccia"
-                  className="min-w-0 flex-1 rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  aria-label="ID traccia del gruppo"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-base"
                 />
-                <button type="button" onClick={() => void saveRouteLink()} className="rounded-lg border px-3 py-2 text-xs">
+                <button type="button" onClick={() => void saveRouteLink()} className="ui-btn min-h-[44px]">
                   Salva
                 </button>
               </div>
@@ -853,19 +860,19 @@ export default function V2GroupDetail({ groupId, username, isAdmin = false }: Pr
               <button
                 type="button"
                 onClick={() => avatarRef.current?.click()}
-                className="mt-2 text-xs text-[color:var(--hmr-accent)]"
+                className="mt-1 inline-flex min-h-[44px] items-center text-[13px] text-[color:var(--hmr-accent)]"
               >
                 Carica avatar
               </button>
             </div>
           </div>
         ) : (
-          <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+          <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <p className="text-sm text-[color:var(--hmr-muted)]">Seleziona una scheda.</p>
           </div>
         )}
 
-        {err ? <p className="mt-2 shrink-0 text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+        {err ? <p role="alert" className="mt-2 shrink-0 text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
       </div>
     </div>
   );

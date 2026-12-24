@@ -45,11 +45,11 @@ export default function V2PhotoLightbox({ photos, startIndex = 0, onClose }: Pro
         setTouchX(null);
       }}
     >
-      <div className="flex items-center justify-between px-4 py-3 text-sm" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center justify-between px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] text-sm" onClick={(e) => e.stopPropagation()}>
         <span className="opacity-80">
           {i + 1} / {photos.length}
         </span>
-        <button type="button" onClick={onClose} aria-label="Chiudi" className="rounded-full p-2 hover:bg-white/10">
+        <button type="button" onClick={onClose} aria-label="Chiudi" className="grid h-11 w-11 place-items-center rounded-full hover:bg-white/10 active:bg-white/10">
           <Icon name="close" size={22} />
         </button>
       </div>
@@ -90,9 +90,9 @@ export default function V2PhotoLightbox({ photos, startIndex = 0, onClose }: Pro
           </>
         ) : null}
       </div>
-      <div className="px-4 pb-6 pt-3 text-sm" onClick={(e) => e.stopPropagation()}>
+      <div className="px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 text-sm" onClick={(e) => e.stopPropagation()}>
         {p.caption ? <p className="font-medium">{p.caption}</p> : null}
-        <p className="mt-0.5 text-xs opacity-70">
+        <p className="mt-0.5 text-[13px] opacity-80">
           {[p.owner ? `@${p.owner}` : null, date].filter(Boolean).join(" · ")}
         </p>
       </div>

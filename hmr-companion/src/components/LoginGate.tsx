@@ -39,8 +39,8 @@ export default function LoginGate({ amaroError }: { amaroError?: string }) {
   };
 
   return (
-    <main className="v2-theme flex h-full items-center justify-center p-4">
-      <form onSubmit={(e) => void onSubmit(e)} className="w-full max-w-[360px]">
+    <main className="v2-theme flex h-full overflow-y-auto overscroll-contain p-4">
+      <form onSubmit={(e) => void onSubmit(e)} className="m-auto w-full max-w-[360px]">
         <div className="flex items-center gap-2.5">
           <BrandMark size={28} />
           <span className="text-[15px] font-semibold tracking-tight">HMR Companion</span>

@@ -370,7 +370,7 @@ export default function V2SkiSafetyCheck({
               <span
                 aria-hidden
                 className="grid h-7 min-w-7 shrink-0 place-items-center rounded-md px-1 text-[12px] font-bold text-white"
-                style={{ background: s.slopeClass === 40 ? "#a21caf" : s.slopeClass === 35 ? "#dc2626" : "#ea580c" }}
+                style={{ background: s.slopeClass === 40 ? "#a21caf" : s.slopeClass === 35 ? "#dc2626" : "#c2410c" }}
               >
                 {s.maxSlope}°
               </span>
@@ -404,7 +404,7 @@ export default function V2SkiSafetyCheck({
             value={date}
             min={today}
             onChange={(e) => setDateLocal(e.target.value)}
-            className="min-h-11 rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-bg)] px-2 text-[13px] text-[color:var(--hmr-text)]"
+            className="ui-input !w-auto min-h-11"
           />
         </label>
       </div>
@@ -419,11 +419,11 @@ export default function V2SkiSafetyCheck({
           </span>
           {loading && result.verdict === "incomplete" ? "Controllo in corso…" : result.label}
         </p>
-        <p className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-white/90">
+        <p className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-white">
           {result.hint}
           {result.partialFloor ? ` Con i dati disponibili: ${partialText(result.partialFloor)}.` : ""}
         </p>
-        <p className="mt-1.5 text-[11.5px] text-white/80">
+        <p className="mt-1.5 text-[12px] text-white">
           {fmtDay}
           {result.dangerUsed != null ? ` · pericolo valanghe ${result.dangerUsed}` : ""}
           {m ? ` · max ${m.maxSlope ?? "—"}°` : ""}
@@ -434,7 +434,7 @@ export default function V2SkiSafetyCheck({
         <ul className="space-y-2" aria-label="Principali motivi dell'esito">
           {topIssues.map((r, i) => (
             <li key={`${r.code}-${i}`} className="flex gap-2 leading-snug">
-              <span className="mt-0.5 inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-[color:var(--hmr-border)] px-1.5 text-[10.5px] font-bold uppercase tracking-wide">
+              <span className="mt-0.5 inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-[color:var(--hmr-border)] px-1.5 text-[11px] font-bold uppercase tracking-wide">
                 <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: SEV_DOT[r.severity] }} />
                 {SEV_LABEL[r.severity]}
               </span>
@@ -513,7 +513,7 @@ export default function V2SkiSafetyCheck({
             <ul className="space-y-2" aria-label="Motivi dell'esito">
               {important.map((r, i) => (
                 <li key={`${r.code}-${i}`} className="flex gap-2 leading-snug">
-                  <span className="mt-0.5 inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-[color:var(--hmr-border)] px-1.5 text-[10.5px] font-bold uppercase tracking-wide">
+                  <span className="mt-0.5 inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-[color:var(--hmr-border)] px-1.5 text-[11px] font-bold uppercase tracking-wide">
                     <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: SEV_DOT[r.severity] }} />
                     {SEV_LABEL[r.severity]}
                   </span>

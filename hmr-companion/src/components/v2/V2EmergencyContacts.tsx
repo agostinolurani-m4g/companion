@@ -113,7 +113,7 @@ export default function V2EmergencyContacts({ onChange, compact = false }: Props
             <li key={c.id} className="flex items-center gap-3 rounded-lg border border-[color:var(--hmr-border)] px-3 py-2">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14px] font-semibold">{c.name}</p>
-                <p className="truncate text-[12px] text-[color:var(--hmr-muted)]">
+                <p className="truncate text-[13px] text-[color:var(--hmr-muted)]">
                   {[c.phone, c.app_username ? `@${c.app_username}` : null, c.email].filter(Boolean).join(" · ")}
                 </p>
               </div>
@@ -136,43 +136,45 @@ export default function V2EmergencyContacts({ onChange, compact = false }: Props
 
       {authOk && contacts.length < MAX ? (
         <form onSubmit={(e) => void add(e)} className="mt-4 grid gap-2 sm:grid-cols-2">
-          <label className="grid gap-1 text-[12px] font-medium text-[color:var(--hmr-muted)]">
+          <label className="grid gap-1 text-[13px] font-medium text-[color:var(--hmr-muted)]">
             Nome
-            <input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoComplete="off" />
+            <input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoComplete="off" enterKeyHint="next" />
           </label>
-          <label className="grid gap-1 text-[12px] font-medium text-[color:var(--hmr-muted)]">
+          <label className="grid gap-1 text-[13px] font-medium text-[color:var(--hmr-muted)]">
             Telefono
             <input
               className={input}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
+              type="tel"
               inputMode="tel"
+              enterKeyHint="next"
               placeholder="+39 333 1234567"
               maxLength={30}
               autoComplete="off"
             />
           </label>
-          <label className="grid gap-1 text-[12px] font-medium text-[color:var(--hmr-muted)]">
+          <label className="grid gap-1 text-[13px] font-medium text-[color:var(--hmr-muted)]">
             Utente dell&apos;app (facoltativo)
             <input className={input} value={appUser} onChange={(e) => setAppUser(e.target.value)} maxLength={60} autoComplete="off" autoCapitalize="none" />
           </label>
-          <label className="grid gap-1 text-[12px] font-medium text-[color:var(--hmr-muted)]">
+          <label className="grid gap-1 text-[13px] font-medium text-[color:var(--hmr-muted)]">
             Email (facoltativo)
-            <input className={input} value={email} onChange={(e) => setEmail(e.target.value)} type="email" maxLength={200} autoComplete="off" />
+            <input className={input} value={email} onChange={(e) => setEmail(e.target.value)} type="email" inputMode="email" enterKeyHint="done" maxLength={200} autoComplete="off" />
           </label>
-          <div className="flex items-center gap-3 sm:col-span-2">
-            <button type="submit" className="ui-btn ui-btn-primary !min-h-[44px]" disabled={busy}>
-              Aggiungi contatto
-            </button>
+          <div className="grid gap-2 sm:col-span-2">
             {error ? (
               <p className="text-[13px] text-[color:var(--hmr-danger)]" role="alert">
                 {error}
               </p>
             ) : null}
+            <button type="submit" className="ui-btn ui-btn-primary !min-h-[48px] w-full" disabled={busy}>
+              {busy ? "Salvo…" : "Aggiungi contatto"}
+            </button>
           </div>
         </form>
       ) : contacts.length >= MAX ? (
-        <p className="mt-3 text-[12px] text-[color:var(--hmr-faint)]">Hai raggiunto il massimo di {MAX} contatti.</p>
+        <p className="mt-3 text-[13px] text-[color:var(--hmr-muted)]">Hai raggiunto il massimo di {MAX} contatti.</p>
       ) : null}
     </section>
   );

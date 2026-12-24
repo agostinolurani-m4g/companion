@@ -154,10 +154,13 @@ export function useDataOverlays(
 }
 
 /** Legende compatte in basso a sinistra quando i livelli sono accesi. */
-export function DataOverlayLegend({ overlays }: { overlays: Partial<Record<MapOverlayId, boolean>> }) {
+export function DataOverlayLegend({ overlays, stacked = false }: { overlays: Partial<Record<MapOverlayId, boolean>>; stacked?: boolean }) {
   if (!overlays.snow_depth && !overlays.ski_lines && !overlays.aspect && !overlays.cliffs) return null;
   return (
-    <div className="ui-glass pointer-events-none absolute bottom-8 left-2.5 z-20 max-w-[240px] space-y-1.5 rounded-lg px-2.5 py-2 text-[10.5px]">
+    <div
+      className={`ui-glass pointer-events-none z-20 max-w-[min(240px,calc(100vw-5rem))] space-y-1.5 rounded-lg px-2.5 py-2 text-[11px] ${stacked ? "" : "absolute left-2.5"}`}
+      style={stacked ? undefined : { bottom: "calc(var(--v2-pad-b, 0px) + 2rem)" }}
+    >
       {overlays.aspect ? (
         <div>
           <p className="font-semibold">Esposizione versanti (&gt;15°)</p>

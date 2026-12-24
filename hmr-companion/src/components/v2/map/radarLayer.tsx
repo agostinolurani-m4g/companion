@@ -198,7 +198,7 @@ export function useRadarLayer(
 }
 
 /** Barra del radar: play/pausa, cursore temporale, ora ed età, legenda, avvertenza montagna. */
-export function RadarControl({ radar }: { radar: RadarState }) {
+export function RadarControl({ radar, top }: { radar: RadarState; /** Distanza dall'alto (CSS), sotto la ricerca. */ top: string }) {
   const { data, index, playing, loading, failed } = radar;
   const [now, setNow] = useState(() => Date.now());
   const [legendOpen, setLegendOpen] = useState(false);
@@ -213,8 +213,8 @@ export function RadarControl({ radar }: { radar: RadarState }) {
 
   return (
     <div
-      className="ui-glass pointer-events-auto absolute left-1/2 z-20 w-[min(24rem,calc(100%-1.25rem))] -translate-x-1/2 rounded-lg px-2.5 py-2 text-[11px]"
-      style={{ bottom: "calc(var(--v2-pad-b, 0px) + 2.25rem)" }}
+      className="ui-glass pointer-events-auto absolute z-20 w-[min(22rem,calc(100%-4.75rem))] rounded-lg px-2.5 py-2 text-[11px]"
+      style={{ top, left: "calc(var(--v2-pad-l, 0px) + 0.625rem)" }}
       role="group"
       aria-label="Radar precipitazioni"
     >

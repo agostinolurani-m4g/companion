@@ -18,7 +18,7 @@ export function V2SosCallButton() {
   return (
     <a
       href="tel:112"
-      className="flex min-h-[72px] w-full items-center justify-center gap-3 rounded-xl bg-[color:var(--hmr-danger)] px-4 text-[26px] font-extrabold tracking-tight text-white shadow-lg active:opacity-90"
+      className="flex min-h-[72px] w-full items-center justify-center gap-3 rounded-xl bg-[color:var(--hmr-danger)] px-4 text-[26px] font-extrabold tracking-tight text-white shadow-lg active:opacity-90 active:scale-[0.99]"
       style={{ background: "#c62828" }}
     >
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -32,10 +32,10 @@ export function V2SosCallButton() {
 export function V2SosStaticNumbers() {
   return (
     <Block title="Numeri utili">
-      <ul className="grid gap-1.5 sm:grid-cols-2">
+      <ul className="grid gap-1 sm:grid-cols-2">
         {EMERGENCY_NUMBERS.map((n) => (
-          <li key={`${n.number}-${n.where}`} className="flex gap-2.5">
-            <a href={`tel:${n.number}`} className="font-mono text-[16px] font-bold text-[color:var(--hmr-accent)]">
+          <li key={`${n.number}-${n.where}`} className="flex items-center gap-2.5">
+            <a href={`tel:${n.number}`} className="inline-flex min-h-[44px] min-w-[56px] items-center font-mono text-[18px] font-bold text-[color:var(--hmr-accent)]">
               {n.number}
             </a>
             <span className="min-w-0">

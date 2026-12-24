@@ -36,7 +36,7 @@ export function V2ReportOutboxBanner({ onSynced }: { onSynced?: () => void }) {
   return (
     <div
       role="status"
-      className="pointer-events-auto fixed left-3 right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-40 mx-auto max-w-md rounded-xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-3 py-2 text-xs shadow-lg"
+      className="pointer-events-auto fixed left-3 right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-40 mx-auto max-w-md rounded-xl border border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] px-3 py-2 text-[13px] shadow-lg"
     >
       {waiting ? (
         <p>

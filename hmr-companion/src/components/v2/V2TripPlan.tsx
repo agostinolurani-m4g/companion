@@ -45,7 +45,7 @@ type Props = {
 
 const inputCls =
   "w-full min-h-11 rounded-lg border border-[var(--hmr-border)] bg-[var(--hmr-surface)] px-3 text-[16px] text-[var(--hmr-text)] outline-none focus:border-[var(--hmr-accent)]";
-const labelCls = "mb-1 block text-[12px] font-semibold text-[var(--hmr-muted)]";
+const labelCls = "mb-1 block text-[13px] font-semibold text-[var(--hmr-muted)]";
 const btn = "ui-btn min-h-11";
 
 function isIos(): boolean {
@@ -205,8 +205,8 @@ export default function V2TripPlan({ contacts = [], userName, className }: Props
           <p className="mt-1 text-[13px] text-[var(--hmr-muted)]">
             {active.itinerary}. I contatti vengono avvisati alle {formatWhenRome(active.overdue_at, now)} se non confermi.
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className={`${btn} ui-btn-primary`} disabled={busy} onClick={() => void act("done")}>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" className={`${btn} ui-btn-primary col-span-2 !min-h-[52px]`} disabled={busy} onClick={() => void act("done")}>
               Sono rientrato
             </button>
             <button type="button" className={btn} disabled={busy} onClick={() => void act("extend", 30)}>
@@ -215,7 +215,7 @@ export default function V2TripPlan({ contacts = [], userName, className }: Props
             <button type="button" className={btn} disabled={busy} onClick={() => void act("extend", 60)}>
               +1 h
             </button>
-            <button type="button" className={`${btn} ui-btn-danger`} disabled={busy} onClick={() => void act("cancel")}>
+            <button type="button" className={`${btn} ui-btn-danger col-span-2 mt-2`} disabled={busy} onClick={() => void act("cancel")}>
               Annulla
             </button>
           </div>
@@ -277,7 +277,7 @@ export default function V2TripPlan({ contacts = [], userName, className }: Props
         {plan ? (
           <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-[var(--hmr-elev)] p-2 text-[12px] text-[var(--hmr-text)]">{message}</pre>
         ) : (
-          <p className="mt-2 text-[12px] text-[var(--hmr-faint)]">Compila itinerario e rientro previsto per generare il messaggio.</p>
+          <p className="mt-2 text-[12px] text-[var(--hmr-muted)]">Compila itinerario e rientro previsto per generare il messaggio.</p>
         )}
         <div className="mt-2 flex flex-wrap gap-2">
           <a

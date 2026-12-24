@@ -198,6 +198,43 @@ export default function V2PlaceSearch({
   const busy = pending > 0;
   const empty = open && q.length >= 2 && !coords && searched && !busy && results.length === 0 && cats.length === 0;
   const hasDropdown = open && (cats.length > 0 || places.length > 0);
+  const showEmpty = empty && !err;
+
+  /* Nel foglio inferiore (mobile) il foglio taglia l'elenco e la tastiera copre lo spazio sotto il campo:
+     l'elenco si apre verso l'alto, in posizione fissa, ancorato al campo. */
+  const [flyStyle, setFlyStyle] = useState<React.CSSProperties | null>(null);
+  useEffect(() => {
+    if (floating || !(hasDropdown || showEmpty)) {
+      setFlyStyle(null);
+      return;
+    }
+    const place = () => {
+      const el = wrapRef.current;
+      if (!el || window.innerWidth >= 1024) {
+        setFlyStyle(null);
+        return;
+      }
+      const rect = el.getBoundingClientRect();
+      const vh = window.visualViewport?.height ?? window.innerHeight;
+      const bottom = Math.max(0, vh - rect.top + 6);
+      setFlyStyle({
+        position: "fixed",
+        left: rect.left,
+        right: window.innerWidth - rect.right,
+        top: "auto",
+        bottom,
+        marginTop: 0,
+        maxHeight: Math.max(120, Math.min(352, rect.top - 56)),
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("resize", place);
+    };
+  }, [floating, hasDropdown, showEmpty, query]);
   const total = cats.length + places.length;
 
   const pickPlace = (place: PlaceSearchResult) => {
@@ -305,8 +342,8 @@ export default function V2PlaceSearch({
           Attendi il caricamento della mappa per cercare categorie nell&apos;area visibile.
         </p>
       ) : null}
-      {empty && !err ? (
-        <div className="absolute left-0 right-0 z-40 mt-1.5 rounded-xl border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-surface)] px-3 py-2.5 text-[12.5px] text-[color:var(--hmr-muted)] shadow-[var(--hmr-shadow)]">
+      {showEmpty ? (
+        <div style={flyStyle ?? undefined} className="absolute left-0 right-0 z-40 mt-1.5 rounded-xl border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-surface)] px-3 py-2.5 text-[12.5px] text-[color:var(--hmr-muted)] shadow-[var(--hmr-shadow)]">
           Nessun risultato per «{q}». Prova un altro nome o incolla le coordinate (es. 46.32, 9.40).
         </div>
       ) : null}
@@ -314,7 +351,8 @@ export default function V2PlaceSearch({
         <div
           id="v2-place-search-list"
           role="listbox"
-          className="ui-scroll absolute left-0 right-0 z-40 mt-1.5 max-h-[min(22rem,55vh)] overflow-y-auto rounded-xl border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-surface)] py-1 shadow-[var(--hmr-shadow)]"
+          style={flyStyle ?? undefined}
+          className="ui-scroll absolute left-0 right-0 z-40 mt-1.5 max-h-[min(22rem,50dvh)] overflow-y-auto overscroll-contain rounded-xl border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-surface)] py-1 shadow-[var(--hmr-shadow)]"
         >
           {cats.length > 0 ? (
             <div>

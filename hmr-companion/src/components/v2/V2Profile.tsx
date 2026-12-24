@@ -307,9 +307,9 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
       <div className="mx-auto w-full max-w-3xl flex-1 p-4">
-        <div className="hmr-panel flex flex-col gap-4 rounded-lg border border-[color:var(--hmr-border)]/80 p-5 sm:flex-row sm:items-start">
+        <div className="hmr-panel flex flex-col gap-4 rounded-lg border border-[color:var(--hmr-border)]/80 p-4 sm:flex-row sm:items-start sm:p-5">
           <div className="flex flex-col items-center gap-2">
             <Avatar profile={profile} />
             {isSelf ? (
@@ -327,7 +327,7 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="text-xs text-[color:var(--hmr-accent)]"
+                  className="inline-flex min-h-[44px] items-center px-2 text-[13px] text-[color:var(--hmr-accent)]"
                 >
                   Cambia foto
                 </button>
@@ -336,22 +336,22 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
           </div>
 
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-semibold">{profile.display_name} <V2CertBadge username={profile.username} size="md" /></h1>
-            <p className="text-sm text-[color:var(--hmr-muted)]">@{profile.username}</p>
+            <h1 className="break-words text-xl font-semibold">{profile.display_name} <V2CertBadge username={profile.username} size="md" /></h1>
+            <p className="break-all text-sm text-[color:var(--hmr-muted)]">@{profile.username}</p>
             {profile.home_area ? (
               <p className="mt-1 text-sm text-[color:var(--hmr-muted)]">📍 {profile.home_area}</p>
             ) : null}
-            <span className="mt-2 inline-block rounded-full bg-[color:var(--hmr-accent)]/15 px-2.5 py-0.5 text-xs text-[color:var(--hmr-accent)]">
+            <span className="mt-2 inline-block rounded-full bg-[color:var(--hmr-accent)]/15 px-2.5 py-0.5 text-[12px] text-[color:var(--hmr-accent)]">
               {profile.level_label}
             </span>
-            <span className="ml-2 mt-2 inline-block rounded-full bg-[color:var(--hmr-safe)]/15 px-2.5 py-0.5 text-xs text-[color:var(--hmr-safe)]">
+            <span className="ml-2 mt-2 inline-block rounded-full bg-[color:var(--hmr-safe)]/15 px-2.5 py-0.5 text-[12px] text-[color:var(--hmr-safe)]">
               {profile.trust_tier_label}
             </span>
             {profile.bio ? (
-              <p className="mt-3 text-sm leading-relaxed text-[color:var(--hmr-text)]">{profile.bio}</p>
+              <p className="mt-3 whitespace-pre-line break-words text-sm leading-relaxed text-[color:var(--hmr-text)]">{profile.bio}</p>
             ) : null}
 
-            <div className="mt-4 flex flex-wrap gap-4 text-sm">
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 text-sm tabular-nums">
               <button type="button" onClick={() => void loadFollowList("followers")} className="min-h-[44px] hover:text-[color:var(--hmr-accent)]">
                 <strong>{profile.followers}</strong>{" "}
                 <span className="text-[color:var(--hmr-muted)]">follower</span>
@@ -367,17 +367,17 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
             </div>
 
             {stats ? (
-              <div className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-                <div className="rounded-lg bg-[color:var(--hmr-elev)]/50 px-2 py-1.5">
+              <div className="mt-3 grid grid-cols-2 gap-2 text-[12px] tabular-nums sm:grid-cols-4">
+                <div className="rounded-lg bg-[color:var(--hmr-elev)]/50 px-2.5 py-2">
                   <strong>{stats.total_km.toFixed(0)}</strong> km
                 </div>
-                <div className="rounded-lg bg-[color:var(--hmr-elev)]/50 px-2 py-1.5">
+                <div className="rounded-lg bg-[color:var(--hmr-elev)]/50 px-2.5 py-2">
                   <strong>{stats.outings_count}</strong> gite
                 </div>
-                <div className="rounded-lg bg-[color:var(--hmr-elev)]/50 px-2 py-1.5">
+                <div className="rounded-lg bg-[color:var(--hmr-elev)]/50 px-2.5 py-2">
                   <strong>{stats.photos_count}</strong> foto
                 </div>
-                <div className="rounded-lg bg-[color:var(--hmr-elev)]/50 px-2 py-1.5">
+                <div className="rounded-lg bg-[color:var(--hmr-elev)]/50 px-2.5 py-2">
                   <strong>{stats.reports_verified}</strong> segnal. verif.
                 </div>
               </div>
@@ -385,13 +385,13 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
 
             {followList && followListKind ? (
               <div className="mt-3 rounded-lg border border-[color:var(--hmr-border)]/60 p-2">
-                <p className="text-[10px] font-medium uppercase text-[color:var(--hmr-muted)]">
+                <p className="text-[11px] font-medium uppercase text-[color:var(--hmr-muted)]">
                   {followListKind === "followers" ? "Follower" : "Seguiti"}
                 </p>
-                <ul className="mt-1 space-y-1">
+                <ul className="mt-1 max-h-[40dvh] overflow-y-auto overscroll-contain">
                   {followList.map((u) => (
                     <li key={u.username}>
-                      <Link href={`/v2/u/${encodeURIComponent(u.username)}`} className="text-xs hover:text-[color:var(--hmr-accent)]">
+                      <Link href={`/v2/u/${encodeURIComponent(u.username)}`} className="flex min-h-[44px] items-center truncate text-[13px] hover:text-[color:var(--hmr-accent)] active:text-[color:var(--hmr-accent)]">
                         {u.display_name || u.username}
                       </Link>
                     </li>
@@ -421,21 +421,21 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
                     onClick={() => void toggleFollow()}
                     className={
                       isFollowing
-                        ? "min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-xs"
-                        : "min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-3 text-xs font-medium text-[color:var(--hmr-bg)]"
+                        ? "min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-[13px]"
+                        : "min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-3 text-[13px] font-medium text-[color:var(--hmr-bg)]"
                     }
                   >
                     {isFollowing ? "Non seguire più" : "Segui"}
                   </button>
-                  <button type="button" onClick={() => void blockUser()} className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-xs text-[color:var(--hmr-danger)]">
+                  <button type="button" onClick={() => void blockUser()} className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-[13px] text-[color:var(--hmr-danger)]">
                     Blocca
                   </button>
                   <span className="inline-flex min-h-[44px] items-center">
-                    <V2ReportButton targetType="user" targetId={profile.username} label="Segnala utente" className="text-xs text-[color:var(--hmr-faint)] underline" />
+                    <V2ReportButton targetType="user" targetId={profile.username} label="Segnala utente" className="text-[12px] text-[color:var(--hmr-muted)] underline" />
                   </span>
                   <Link
                     href={`/v2/groups?invite=${encodeURIComponent(profile.username)}`}
-                    className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-2 text-xs text-[color:var(--hmr-accent)]"
+                    className="inline-flex min-h-[44px] items-center rounded-lg border border-[color:var(--hmr-border)] px-3 text-[13px] text-[color:var(--hmr-accent)]"
                   >
                     Invita in un gruppo
                   </Link>
@@ -449,38 +449,42 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
           <div className="mt-4 hmr-panel rounded-lg border border-[color:var(--hmr-border)]/80 p-4">
             <h2 className="text-sm font-medium">Modifica profilo</h2>
             <div className="mt-3 grid gap-3">
-              <label className="grid gap-1 text-xs">
+              <label className="grid gap-1 text-[12px]">
                 Nome visualizzato
                 <input
                   value={form.display_name}
+                  autoComplete="name"
+                  enterKeyHint="next"
                   onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))}
-                  className="rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm"
+                  className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-base"
                 />
               </label>
-              <label className="grid gap-1 text-xs">
+              <label className="grid gap-1 text-[12px]">
                 Bio
                 <textarea
                   value={form.bio}
                   onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))}
                   rows={3}
-                  className="rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm"
+                  className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-base"
                 />
               </label>
-              <label className="grid gap-1 text-xs">
+              <label className="grid gap-1 text-[12px]">
                 Zona / area
                 <input
                   value={form.home_area}
                   onChange={(e) => setForm((f) => ({ ...f, home_area: e.target.value }))}
                   placeholder="es. Valchiavenna"
-                  className="rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm"
+                  autoComplete="address-level2"
+                  enterKeyHint="done"
+                  className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-base"
                 />
               </label>
-              <label className="grid gap-1 text-xs">
+              <label className="grid gap-1 text-[12px]">
                 Livello
                 <select
                   value={form.level}
                   onChange={(e) => setForm((f) => ({ ...f, level: e.target.value as ProfileLevel }))}
-                  className="rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm"
+                  className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-base"
                 >
                   {LEVELS.map((l) => (
                     <option key={l.value} value={l.value}>
@@ -490,19 +494,19 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
                 </select>
               </label>
               {FEATURES.segments ? (
-                <label className="grid gap-1 text-xs">
+                <label className="grid gap-1 text-[12px]">
                   Classifiche dei segmenti (facoltativo)
                   <select
                     value={form.gender}
                     onChange={(e) => setForm((f) => ({ ...f, gender: e.target.value as typeof f.gender }))}
-                    className="rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-sm"
+                    className="min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] bg-transparent px-3 py-2 text-base"
                   >
                     <option value="">Non dichiarato</option>
                     <option value="f">Donne</option>
                     <option value="m">Uomini</option>
                     <option value="x">Non binario</option>
                   </select>
-                  <span className="text-[10.5px] text-[color:var(--hmr-faint)]">
+                  <span className="text-[12px] text-[color:var(--hmr-muted)]">
                     Serve solo a filtrare le classifiche dei segmenti; non compare sul profilo.
                   </span>
                 </label>
@@ -511,17 +515,18 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
                 type="button"
                 disabled={saving}
                 onClick={() => void saveProfile()}
-                className="rounded-lg bg-[color:var(--hmr-accent)] px-4 py-2 text-xs font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
+                className="ui-btn ui-btn-primary min-h-[44px] disabled:opacity-50"
               >
                 {saving ? "Salvo…" : "Salva"}
               </button>
+              {err ? <p role="alert" className="text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
             </div>
           </div>
         ) : null}
 
         {isSelf ? (
           <details className="mt-4 hmr-panel rounded-lg border border-[color:var(--hmr-border)]/80 lg:hidden">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Notifiche</summary>
+            <summary className="min-h-[44px] cursor-pointer px-4 py-3 text-sm font-medium">Notifiche</summary>
             <V2NotificationsList />
           </details>
         ) : null}
@@ -538,7 +543,7 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
                 <ul className="divide-y divide-[color:var(--hmr-border)]">
                   {blocked.map((b) => (
                     <li key={b.username} className="flex min-h-[44px] items-center justify-between gap-2">
-                      <span>{b.display_name || b.username}</span>
+                      <span className="min-w-0 truncate">{b.display_name || b.username}</span>
                       <button type="button" onClick={() => void unblock(b.username)} className="ui-btn ui-btn-sm min-h-[44px]">
                         Sblocca
                       </button>
@@ -562,11 +567,11 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
               {activity.map((a) => (
                 <li key={a.id}>
                   <Link href={a.href} className="hmr-panel block rounded-xl border border-[color:var(--hmr-border)]/60 p-3 text-sm hover:border-[color:var(--hmr-accent)]/40">
-                    <span className="font-medium">{a.title}</span>
-                    <span className="ml-2 text-xs text-[color:var(--hmr-muted)]">
+                    <span className="break-words font-medium">{a.title}</span>
+                    <span className="ml-2 text-[12px] tabular-nums text-[color:var(--hmr-muted)]">
                       {[a.distance_km ? `${a.distance_km.toFixed(1)} km` : "", a.elev_gain_m ? `+${Math.round(a.elev_gain_m)} m` : "", timeAgoIt(a.at)].filter(Boolean).join(" · ")}
                     </span>
-                    {a.subtitle ? <span className="mt-0.5 line-clamp-2 block text-xs text-[color:var(--hmr-muted)]">{a.subtitle}</span> : null}
+                    {a.subtitle ? <span className="mt-0.5 line-clamp-2 block text-[12px] text-[color:var(--hmr-muted)]">{a.subtitle}</span> : null}
                   </Link>
                 </li>
               ))}
@@ -584,8 +589,8 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
                     href={routeHref(r.activity, r.id)}
                     className="hmr-panel block rounded-xl border border-[color:var(--hmr-border)]/60 p-3 text-sm hover:border-[color:var(--hmr-accent)]/40"
                   >
-                    <span className="font-medium">{r.name}</span>
-                    <span className="ml-2 text-xs text-[color:var(--hmr-muted)]">
+                    <span className="break-words font-medium">{r.name}</span>
+                    <span className="ml-2 text-[12px] tabular-nums text-[color:var(--hmr-muted)]">
                       {r.length_km.toFixed(1)} km · +{Math.round(r.elev_gain_m)} m
                     </span>
                   </Link>
@@ -601,14 +606,14 @@ export default function V2Profile({ username, isAdmin = false }: Props) {
             <div className="mt-3 grid grid-cols-3 gap-2">
               {photos.map((p) => (
                 <div key={p.id} className="overflow-hidden rounded-lg border border-[color:var(--hmr-border)]/60">
-                  {p.url ? <img src={p.url} alt="" className="aspect-square w-full object-cover" /> : null}
+                  {p.url ? <img src={p.url} alt="" loading="lazy" className="aspect-square w-full object-cover" /> : null}
                 </div>
               ))}
             </div>
           </div>
         ) : null}
 
-        {err ? <p role="alert" className="mt-4 text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+        {err && !editing ? <p role="alert" className="mt-4 text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
         {confirmDialog}
       </div>
     </div>

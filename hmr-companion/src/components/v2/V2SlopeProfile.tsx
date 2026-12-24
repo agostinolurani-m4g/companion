@@ -42,7 +42,7 @@ export default function V2SlopeProfile({ points, compact, className }: Props) {
 
   const W = 320;
   const H = compact ? 36 : 150;
-  const L = compact ? 0 : 26;
+  const L = compact ? 0 : 30;
   const R = compact ? 0 : 6;
   const T = compact ? 2 : 8;
   const B = compact ? 2 : 20;
@@ -73,7 +73,7 @@ export default function V2SlopeProfile({ points, compact, className }: Props) {
     <div className={className}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="block w-full touch-none"
+        className="block w-full touch-pan-y"
         role="img"
         aria-label={`Profilo della pendenza del terreno, massimo ${Math.round(max.slope)}° al km ${max.km.toFixed(2)}`}
         onPointerMove={compact ? undefined : onMove}
@@ -87,7 +87,7 @@ export default function V2SlopeProfile({ points, compact, className }: Props) {
           [0, ...SLOPE_BREAKS].filter((v) => v <= yMax).map((v) => (
             <g key={v}>
               <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--hmr-border)" strokeWidth={0.6} strokeDasharray={v === 0 ? undefined : "2 3"} />
-              <text x={L - 4} y={y(v) + 3} textAnchor="end" fontSize={9} fill="var(--hmr-muted)">{v}°</text>
+              <text x={L - 4} y={y(v) + 3} textAnchor="end" fontSize={11} fill="var(--hmr-muted)">{v}°</text>
             </g>
           ))}
         {!compact &&
@@ -96,7 +96,7 @@ export default function V2SlopeProfile({ points, compact, className }: Props) {
             return i * step <= kmMax ? i * step : null;
           }).map((k) =>
             k == null ? null : (
-              <text key={k} x={x(k)} y={H - 6} textAnchor="middle" fontSize={9} fill="var(--hmr-muted)">{k} km</text>
+              <text key={k} x={x(k)} y={H - 6} textAnchor="middle" fontSize={11} fill="var(--hmr-muted)">{k} km</text>
             ),
           )}
         <path d={area} fill="var(--hmr-accent)" opacity={0.12} />
@@ -104,7 +104,7 @@ export default function V2SlopeProfile({ points, compact, className }: Props) {
         {!compact && (
           <>
             <circle cx={x(max.km)} cy={y(max.slope)} r={3} fill="var(--hmr-accent)" stroke="var(--hmr-surface, var(--hmr-bg))" strokeWidth={2} />
-            <text x={Math.min(W - R - 2, Math.max(L + 14, x(max.km)))} y={y(max.slope) - 6} textAnchor="middle" fontSize={9.5} fontWeight={600} fill="currentColor">
+            <text x={Math.min(W - R - 2, Math.max(L + 14, x(max.km)))} y={y(max.slope) - 6} textAnchor="middle" fontSize={11} fontWeight={600} fill="currentColor">
               {Math.round(max.slope)}°
             </text>
           </>

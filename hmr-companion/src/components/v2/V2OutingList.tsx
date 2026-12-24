@@ -34,7 +34,7 @@ export function OutingStatusBadge({ outing }: { outing: Pick<OutingDto, "status"
       : needs
         ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
         : "bg-[color:var(--hmr-accent-dim)] text-[color:var(--hmr-accent)]";
-  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${cls}`}>{label}</span>;
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{label}</span>;
 }
 
 type CardsProps = {
@@ -52,7 +52,7 @@ function OutingCard({ o, showRoute }: { o: OutingDto; showRoute: boolean }) {
     <li>
       <Link
         href={outingHref(o.id)}
-        className="hmr-panel block rounded-xl border border-[color:var(--hmr-border)]/60 px-3 py-2.5 hover:border-[color:var(--hmr-accent)]/60"
+        className="hmr-panel block rounded-xl border border-[color:var(--hmr-border)]/60 px-3 py-2.5 hover:border-[color:var(--hmr-accent)]/60 active:border-[color:var(--hmr-accent)]/60"
       >
         <div className="flex items-start justify-between gap-2">
           <span className="min-w-0">
@@ -72,7 +72,7 @@ function OutingCard({ o, showRoute }: { o: OutingDto; showRoute: boolean }) {
           <OutingStatusBadge outing={o} />
         </div>
         {showRoute && o.route_name ? (
-          <p className="mt-1 truncate text-xs text-[color:var(--hmr-faint)]">Traccia: {o.route_name}</p>
+          <p className="mt-1 truncate text-xs text-[color:var(--hmr-muted)]">Traccia: {o.route_name}</p>
         ) : null}
         {cond || o.story ? <p className="mt-1 line-clamp-2 text-xs text-[color:var(--hmr-muted)]">{cond || o.story}</p> : null}
       </Link>
@@ -145,11 +145,11 @@ export default function V2OutingList({ routeId, planHref, className = "" }: Prop
   return (
     <section className={`rounded-lg border border-[color:var(--hmr-border)]/70 bg-[color:var(--hmr-elev)] p-2.5 ${className}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-medium uppercase tracking-wide text-[color:var(--hmr-faint)]">Gite su questa traccia</p>
+        <p className="text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-muted)]">Gite su questa traccia</p>
         {planHref ? (
           <Link
             href={planHref}
-            className="rounded-lg border border-[color:var(--hmr-accent)]/50 px-2 py-0.5 text-[10px] text-[color:var(--hmr-accent)]"
+            className="inline-flex min-h-[44px] items-center rounded-lg border border-[color:var(--hmr-accent)]/50 px-3 text-[13px] text-[color:var(--hmr-accent)]"
           >
             + Pianifica gita
           </Link>
@@ -168,19 +168,19 @@ export default function V2OutingList({ routeId, planHref, className = "" }: Prop
               <li key={o.id}>
                 <Link
                   href={outingHref(o.id)}
-                  className="block rounded-lg border border-[color:var(--hmr-border)]/50 bg-[color:var(--hmr-bg)]/40 px-2 py-1.5 hover:border-[color:var(--hmr-accent)]/50"
+                  className="block rounded-lg border border-[color:var(--hmr-border)]/50 bg-[color:var(--hmr-bg)]/40 px-3 py-2.5 hover:border-[color:var(--hmr-accent)]/50 active:border-[color:var(--hmr-accent)]/50"
                 >
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-xs font-medium">{o.title}</span>
+                    <span className="truncate text-[13px] font-medium">{o.title}</span>
                     <OutingStatusBadge outing={o} />
                   </div>
-                  <p className="mt-0.5 text-[10px] text-[color:var(--hmr-muted)]">
+                  <p className="mt-0.5 text-xs text-[color:var(--hmr-muted)]">
                     {formatOutingDate(o.outing_date)}
                     {o.participants.length > 1 ? ` · ${o.participants.length} persone` : ""}
                     {o.photos.length ? ` · ${o.photos.length} foto` : ""}
                   </p>
                   {cond || o.story ? (
-                    <p className="mt-0.5 line-clamp-2 text-[10px] text-[color:var(--hmr-faint)]">{cond || o.story}</p>
+                    <p className="mt-0.5 line-clamp-2 text-xs text-[color:var(--hmr-muted)]">{cond || o.story}</p>
                   ) : null}
                 </Link>
               </li>
@@ -189,7 +189,7 @@ export default function V2OutingList({ routeId, planHref, className = "" }: Prop
         </ul>
       )}
 
-      {err ? <p className="mt-2 text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+      {err ? <p className="mt-2 text-[13px] text-[color:var(--hmr-danger)]" role="alert">{err}</p> : null}
     </section>
   );
 }

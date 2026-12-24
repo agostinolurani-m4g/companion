@@ -94,7 +94,7 @@ export default function V2AlongMediaPanel({
                 <button key={p.id} type="button" onClick={() => onOpenPhoto(i)} className="relative shrink-0" title={p.caption || undefined}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- foto utente */}
                   <img src={p.url} alt={p.caption || "Foto lungo il percorso"} className="h-20 w-20 rounded-lg object-cover" loading="lazy" />
-                  <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 text-[10px] font-medium text-white">
+                  <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 text-[11px] font-medium text-white">
                     km {p.along_km.toFixed(1)}
                   </span>
                 </button>
@@ -112,7 +112,7 @@ export default function V2AlongMediaPanel({
                   // eslint-disable-next-line @next/next/no-img-element -- copertina
                   <img src={h.cover_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
                 ) : (
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-amber-500/15 text-amber-600">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-[color:var(--hmr-warn)]/15 text-[color:var(--hmr-warn)]">
                     <Icon name="star" size={16} />
                   </span>
                 )}

@@ -105,12 +105,12 @@ export default function V2Segments() {
         href={`/v2/segmenti/${s.id}`}
         onMouseEnter={() => setHover(s.id)}
         onMouseLeave={() => setHover(null)}
-        className="flex items-center gap-2 rounded-lg px-2 py-2 text-[13px] hover:bg-[color:var(--hmr-accent-dim)]"
+        className="flex min-h-[44px] items-center gap-2 rounded-lg px-2 py-2 text-[13px] hover:bg-[color:var(--hmr-accent-dim)] active:bg-[color:var(--hmr-accent-dim)]"
       >
-        <span className={`h-6 w-1.5 rounded-full ${s.kind === "descent" ? "bg-sky-500" : "bg-orange-500"}`} />
+        <span aria-hidden className={`h-6 w-1.5 shrink-0 rounded-full ${s.kind === "descent" ? "bg-sky-500" : "bg-orange-500"}`} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{s.name}</span>
-          <span className="text-[11px] text-[color:var(--hmr-muted)]">
+          <span className="block text-[12px] tabular-nums text-[color:var(--hmr-muted)]">
             {KIND_LABEL[s.kind] ?? ""} · {sportLabel(s.sport)} · {formatDistance(s.length_m)} ·{" "}
             {s.kind === "descent" ? `−${Math.round(s.elev_loss_m)} m` : `+${Math.round(s.elev_gain_m)} m`} · {s.avg_grade_pct}%
           </span>
@@ -123,10 +123,10 @@ export default function V2Segments() {
     items.length ? (
       <ul className="space-y-0.5">
         {items.map((it) => (
-          <li key={it.id} className="flex items-center gap-2 px-2 py-1.5 text-[12.5px]">
+          <li key={it.id} className="flex min-h-[44px] items-center gap-2 px-2 py-1 text-[12.5px]">
             <span className="min-w-0 flex-1 truncate">
               {it.name || "Senza nome"}
-              <span className="text-[11px] text-[color:var(--hmr-muted)]">
+              <span className="text-[12px] tabular-nums text-[color:var(--hmr-muted)]">
                 {" "}
                 · {sportLabel(it.sport)} · {it.km.toFixed(1)} km
               </span>
@@ -142,7 +142,7 @@ export default function V2Segments() {
         {kind === "activity" ? (
           <>
             Nessuna attività:{" "}
-            <Link href="/v2/me" className="underline">
+            <Link href="/v2/me" className="inline-flex min-h-[44px] items-center underline">
               collega Strava o carica GPX/FIT dal profilo
             </Link>
             .
@@ -155,9 +155,9 @@ export default function V2Segments() {
 
   return (
     <div className="flex h-full min-h-0 flex-col lg:flex-row">
-      <aside className="order-2 min-h-0 flex-1 space-y-5 overflow-y-auto p-4 lg:order-1 lg:w-[400px] lg:flex-none">
+      <aside className="order-2 min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 lg:order-1 lg:w-[400px] lg:flex-none">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold">
+          <h1 className="flex min-w-0 items-center gap-2 text-xl font-semibold">
             <Icon name="trophy" size={20} /> Segmenti
           </h1>
           <p className="mt-1 text-[12.5px] text-[color:var(--hmr-muted)]">
@@ -233,7 +233,7 @@ export default function V2Segments() {
         </section>
       </aside>
 
-      <div className="relative order-1 h-[40vh] shrink-0 lg:order-2 lg:h-auto lg:flex-1">
+      <div className="relative order-1 h-[40dvh] shrink-0 lg:order-2 lg:h-auto lg:flex-1">
         <V2PlanMap
           waypoints={[]}
           routeCoords={null}

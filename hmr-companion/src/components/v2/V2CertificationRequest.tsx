@@ -112,9 +112,9 @@ export default function V2CertificationRequest() {
 
   return (
     <section className="ui-card space-y-3 p-4" aria-label="Verifica del titolo">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-[44px] w-full items-center justify-between text-left text-[14px] font-semibold">
-        <span>Sei una guida o un istruttore? Fai verificare il tuo titolo</span>
-        <span aria-hidden>{open ? "−" : "+"}</span>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left text-[14px] font-semibold">
+        <span className="min-w-0">Sei una guida o un istruttore? Fai verificare il tuo titolo</span>
+        <span aria-hidden className="shrink-0">{open ? "−" : "+"}</span>
       </button>
       {open ? (
         <div className="space-y-3">
@@ -173,20 +173,20 @@ export default function V2CertificationRequest() {
             {kind === "altro" ? (
               <label className="block text-[13px]">
                 Quale titolo?
-                <input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={60} required className={fieldCls} />
+                <input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={60} required autoComplete="off" enterKeyHint="next" className={fieldCls} />
               </label>
             ) : null}
             <label className="block text-[13px]">
               Ente / collegio / sezione
-              <input value={issuer} onChange={(e) => setIssuer(e.target.value)} maxLength={100} required placeholder={CERT_ISSUER_HINT[kind]} className={fieldCls} />
+              <input value={issuer} onChange={(e) => setIssuer(e.target.value)} maxLength={100} required autoComplete="organization" enterKeyHint="next" placeholder={CERT_ISSUER_HINT[kind]} className={fieldCls} />
             </label>
             <label className="block text-[13px]">
               Regione
-              <input value={region} onChange={(e) => setRegion(e.target.value)} maxLength={60} required className={fieldCls} />
+              <input value={region} onChange={(e) => setRegion(e.target.value)} maxLength={60} required autoComplete="address-level1" enterKeyHint="next" className={fieldCls} />
             </label>
             <label className="block text-[13px]">
               Numero di iscrizione all&apos;albo
-              <input value={license} onChange={(e) => setLicense(e.target.value)} maxLength={40} required className={fieldCls} />
+              <input value={license} onChange={(e) => setLicense(e.target.value)} maxLength={40} required autoComplete="off" autoCapitalize="characters" enterKeyHint="next" className={fieldCls} />
             </label>
             <label className="block text-[13px]">
               Scadenza (se indicata)
@@ -202,7 +202,7 @@ export default function V2CertificationRequest() {
               />
             </label>
             <p className="text-[12px] text-[color:var(--hmr-muted)]">Il documento lo vede solo l&apos;amministratore per la verifica e viene cancellato dopo la decisione.</p>
-            {msg ? <p className={`text-[13px] ${msg.ok ? "text-[color:var(--hmr-accent)]" : "text-[color:var(--hmr-danger)]"}`}>{msg.text}</p> : null}
+            {msg ? <p role={msg.ok ? "status" : "alert"} className={`text-[13px] ${msg.ok ? "text-[color:var(--hmr-accent)]" : "text-[color:var(--hmr-danger)]"}`}>{msg.text}</p> : null}
             <button type="submit" disabled={busy} className="ui-btn ui-btn-primary min-h-[44px] w-full">
               {busy ? "Invio…" : "Invia per la verifica"}
             </button>

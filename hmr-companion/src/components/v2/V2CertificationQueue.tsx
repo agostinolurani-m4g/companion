@@ -66,6 +66,9 @@ export default function V2CertificationQueue() {
       onChange={(e) => setNotes((n) => ({ ...n, [it.id]: e.target.value }))}
       maxLength={300}
       placeholder="Nota (obbligatoria per il rifiuto)"
+      aria-label="Nota di verifica"
+      autoComplete="off"
+      enterKeyHint="done"
       className="min-h-[44px] w-full rounded-lg border border-[color:var(--hmr-border)] bg-[color:var(--hmr-elev)] px-3 text-[16px]"
     />
   );
@@ -74,7 +77,7 @@ export default function V2CertificationQueue() {
     <section className="space-y-3" aria-label="Verifica titoli">
       <h2 className="text-[15px] font-semibold">Verifica titoli</h2>
       <p className="text-[12.5px] text-[color:var(--hmr-muted)]">Verifica il numero con il collegio regionale / la sezione prima di approvare.</p>
-      {err ? <p className="text-[13px] text-[color:var(--hmr-danger)]">{err}</p> : null}
+      {err ? <p role="alert" className="text-[13px] text-[color:var(--hmr-danger)]">{err}</p> : null}
       {pending == null ? (
         <span className="block h-20 animate-pulse rounded-lg bg-[color:var(--hmr-elev)]" aria-hidden />
       ) : !pending.length ? (
@@ -82,9 +85,9 @@ export default function V2CertificationQueue() {
       ) : (
         <ul className="space-y-2">
           {pending.map((it) => (
-            <li key={it.id} className="ui-card space-y-2 p-3.5 text-[13px]">
+            <li key={it.id} className="ui-card space-y-2 break-words p-3.5 text-[13px]">
               <p>
-                <strong>{it.title_label}</strong> · {it.username} <span className="text-[11px] text-[color:var(--hmr-faint)]">{timeAgoIt(it.created_at)}</span>
+                <strong>{it.title_label}</strong> · {it.username} <span className="text-[12px] text-[color:var(--hmr-muted)]">{timeAgoIt(it.created_at)}</span>
               </p>
               <p className="text-[12.5px] text-[color:var(--hmr-muted)]">
                 {it.issuer} ({it.region}) · n. albo <strong className="text-[color:var(--hmr-fg,inherit)]">{it.license_number}</strong>
@@ -116,7 +119,7 @@ export default function V2CertificationQueue() {
       {showApproved ? (
         <ul className="space-y-2">
           {approved.map((it) => (
-            <li key={it.id} className="ui-card space-y-2 p-3.5 text-[13px]">
+            <li key={it.id} className="ui-card space-y-2 break-words p-3.5 text-[13px]">
               <p>
                 <strong>{it.title_label}</strong> · {it.username} · {it.issuer} ({it.region}) · n. albo {it.license_number}
                 {it.valid_until ? ` · scade il ${formatDateIt(it.valid_until)}` : ""}

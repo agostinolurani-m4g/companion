@@ -36,7 +36,7 @@ type Props = {
 };
 
 const W = 360;
-const M = { l: 36, r: 8, t: 8, b: 20 };
+const M = { l: 38, r: 8, t: 8, b: 22 };
 
 function fmt(v: number, digits: number): string {
   return v.toLocaleString("it-IT", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -120,7 +120,7 @@ export default function HourlyChart({ times, series, band, refs = [], spans = []
           return x1 > x0 ? (
             <g key={`${uid}-sp${k}`}>
               <rect x={x0} y={M.t} width={x1 - x0} height={plotH} style={{ fill: "var(--hmr-accent)", opacity: 0.1 }} />
-              <text x={x0 + 3} y={M.t + 9} fontSize={9} style={{ fill: "var(--hmr-muted)" }}>
+              <text x={x0 + 3} y={M.t + 11} fontSize={11} style={{ fill: "var(--hmr-muted)" }}>
                 {s.label}
               </text>
             </g>
@@ -130,7 +130,7 @@ export default function HourlyChart({ times, series, band, refs = [], spans = []
         {geo.ticks.map((v) => (
           <g key={`${uid}-g${v}`}>
             <line x1={M.l} x2={W - M.r} y1={geo.y(v)} y2={geo.y(v)} style={{ stroke: "var(--hmr-border)", opacity: 0.55 }} strokeWidth={1} />
-            <text x={M.l - 4} y={geo.y(v) + 3} fontSize={10} textAnchor="end" style={{ fill: "var(--hmr-muted)" }}>
+            <text x={M.l - 4} y={geo.y(v) + 3} fontSize={11} textAnchor="end" style={{ fill: "var(--hmr-muted)" }}>
               {fmt(v, 0)}
             </text>
           </g>
@@ -138,7 +138,7 @@ export default function HourlyChart({ times, series, band, refs = [], spans = []
         {xticks.map((t) => (
           <g key={`${uid}-x${t.index}`}>
             {t.major ? <line x1={xs[t.index]} x2={xs[t.index]} y1={M.t} y2={M.t + plotH} style={{ stroke: "var(--hmr-border)" }} strokeWidth={1} /> : null}
-            <text x={xs[t.index]} y={H - 5} fontSize={10} textAnchor="middle" style={{ fill: "var(--hmr-muted)" }}>
+            <text x={xs[t.index]} y={H - 6} fontSize={11} textAnchor="middle" style={{ fill: "var(--hmr-muted)" }}>
               {t.label}
             </text>
           </g>
@@ -150,7 +150,7 @@ export default function HourlyChart({ times, series, band, refs = [], spans = []
           r.y >= geo.dMin && r.y <= geo.dMax ? (
             <g key={`${uid}-r${r.label}${r.y}`}>
               <line x1={M.l} x2={W - M.r} y1={geo.y(r.y)} y2={geo.y(r.y)} strokeDasharray="4 3" strokeWidth={1.25} style={{ stroke: "var(--hmr-muted)" }} />
-              <text x={W - M.r - 2} y={geo.y(r.y) - 3} fontSize={9.5} textAnchor="end" style={{ fill: "var(--hmr-muted)" }}>
+              <text x={W - M.r - 2} y={geo.y(r.y) - 3} fontSize={11} textAnchor="end" style={{ fill: "var(--hmr-muted)" }}>
                 {r.label}
               </text>
             </g>

@@ -152,7 +152,7 @@ export default function V2SosLive({ loggedIn }: { loggedIn: boolean }) {
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[15px] font-semibold">La tua posizione</h2>
           {state === "ok" && fix ? (
-            <span className="text-[12px] text-[color:var(--hmr-muted)]">{formatFixAge(fix.ts, now)}</span>
+            <span className="text-[13px] text-[color:var(--hmr-muted)]">{formatFixAge(fix.ts, now)}</span>
           ) : null}
         </div>
 
@@ -166,10 +166,10 @@ export default function V2SosLive({ loggedIn }: { loggedIn: boolean }) {
                 Ultima posizione nota: {new Date(shown.ts).toLocaleString("it-IT")} ({formatFixAge(shown.ts, now).replace("aggiornata", "").trim()}).
               </p>
             ) : null}
-            <p className="font-mono text-[24px] font-bold leading-tight tabular-nums">{toDecimal(shown.lat, shown.lng)}</p>
-            <p className="mt-1 font-mono text-[14px] tabular-nums text-[color:var(--hmr-muted)]">{toDMSPair(shown.lat, shown.lng)}</p>
+            <p className="break-words font-mono text-[24px] font-bold leading-tight tabular-nums">{toDecimal(shown.lat, shown.lng)}</p>
+            <p className="mt-1 break-words font-mono text-[16px] tabular-nums text-[color:var(--hmr-muted)]">{toDMSPair(shown.lat, shown.lng)}</p>
             {utm ? (
-              <p className="mt-1 font-mono text-[14px] tabular-nums text-[color:var(--hmr-muted)]">
+              <p className="mt-1 break-words font-mono text-[16px] tabular-nums text-[color:var(--hmr-muted)]">
                 UTM WGS84 · zona {utm.zone}
                 {utm.band} · E {utm.easting} · N {utm.northing}
               </p>
@@ -184,8 +184,8 @@ export default function V2SosLive({ loggedIn }: { loggedIn: boolean }) {
                 all&apos;operatore anche punti di riferimento.
               </p>
             ) : null}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Copyable text={`${toDecimal(shown.lat, shown.lng)}`} label="Copia coordinate" />
+            <div className="mt-3 grid gap-2">
+              <Copyable text={`${toDecimal(shown.lat, shown.lng)}`} label="Copia coordinate" className="!min-h-[52px] w-full" />
             </div>
           </div>
         ) : (
@@ -203,7 +203,7 @@ export default function V2SosLive({ loggedIn }: { loggedIn: boolean }) {
         <section className="ui-card p-4">
           <h2 className="text-[15px] font-semibold">Numeri per questa zona</h2>
           {numbers.match.nearBorder ? (
-            <p className="mt-1 text-[12.5px] text-[color:var(--hmr-muted)]">Sei vicino a un confine: ecco i numeri dei paesi vicini.</p>
+            <p className="mt-1 text-[13px] text-[color:var(--hmr-muted)]">Sei vicino a un confine: ecco i numeri dei paesi vicini.</p>
           ) : null}
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
             {numbers.groups.map((g) => (
@@ -222,7 +222,7 @@ export default function V2SosLive({ loggedIn }: { loggedIn: boolean }) {
               </div>
             ))}
           </div>
-          <p className="mt-1 text-[12.5px] text-[color:var(--hmr-muted)]">{numbers.note}</p>
+          <p className="mt-1 text-[13px] text-[color:var(--hmr-muted)]">{numbers.note}</p>
         </section>
       ) : null}
 
@@ -231,10 +231,10 @@ export default function V2SosLive({ loggedIn }: { loggedIn: boolean }) {
         <p className="mt-1 text-[13px] text-[color:var(--hmr-muted)]">
           Messaggio con posizione, quota, ora e link alla mappa. L&apos;SMS parte dal tuo telefono e funziona anche senza dati. Non avvisa i soccorsi.
         </p>
-        <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-[color:var(--hmr-elev)] p-3 text-[12.5px] leading-snug">{message}</pre>
+        <pre className="mt-2 max-h-40 overflow-auto overscroll-contain whitespace-pre-wrap break-words rounded-md bg-[color:var(--hmr-elev)] p-3 text-[13px] leading-snug">{message}</pre>
         <div className="mt-3 flex flex-wrap gap-2">
           {phones.length ? (
-            <a href={smsUri(phones, message, platform)} className="ui-btn ui-btn-primary !min-h-[44px]">
+            <a href={smsUri(phones, message, platform)} className="ui-btn ui-btn-primary !min-h-[52px] w-full">
               <Icon name="users" size={16} />
               SMS a tutti ({phones.length})
             </a>
@@ -245,7 +245,7 @@ export default function V2SosLive({ loggedIn }: { loggedIn: boolean }) {
           <Copyable text={message} label="Copia messaggio" />
         </div>
         {shareNote ? (
-          <p className="mt-2 text-[12.5px] text-[color:var(--hmr-muted)]" role="status">
+          <p className="mt-2 text-[13px] text-[color:var(--hmr-muted)]" role="status">
             {shareNote}
           </p>
         ) : null}
@@ -266,7 +266,7 @@ export default function V2SosLive({ loggedIn }: { loggedIn: boolean }) {
                       </a>
                     </>
                   ) : (
-                    <span className="text-[12px] text-[color:var(--hmr-faint)]">nessun telefono</span>
+                    <span className="text-[12px] text-[color:var(--hmr-muted)]">nessun telefono</span>
                   )}
                   {wa ? (
                     <a href={wa} target="_blank" rel="noreferrer" className="ui-btn !min-h-[44px]">

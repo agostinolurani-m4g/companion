@@ -13,7 +13,12 @@ import V2CheckinBanner from "@/components/v2/V2CheckinBanner";
 import V2Onboarding from "@/components/v2/V2Onboarding";
 
 function ThemeToggle() {
-  const { theme, toggle } = useV2Theme();
+  const { theme: stored, toggle } = useV2Theme();
+  // La nav sta in un Suspense e può idratarsi dopo che il provider ha già letto il tema salvato:
+  // fino al mount si mostra la variante resa dal server (scuro), altrimenti l'idratazione fallisce.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const theme = mounted ? stored : "dark";
   return (
     <button
       type="button"
@@ -61,7 +66,7 @@ function RailLink({ href, label, icon, active, demo }: { href: string; label: st
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`relative flex w-full flex-col items-center gap-1 py-2.5 text-[10.5px] font-medium transition-colors ${
+      className={`relative flex w-full flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors ${
         active ? "text-[color:var(--hmr-text)]" : "text-[color:var(--hmr-faint)] hover:text-[color:var(--hmr-text)]"
       }`}
     >
@@ -158,8 +163,8 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
               key={l.id}
               href={l.href}
               aria-current={on ? "page" : undefined}
-              className={`relative flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-                on ? "font-semibold text-[color:var(--hmr-text)]" : "text-[color:var(--hmr-faint)]"
+              className={`relative flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium focus-visible:outline-offset-[-3px]! active:bg-[color:var(--hmr-elev)] ${
+                on ? "font-semibold text-[color:var(--hmr-text)]" : "text-[color:var(--hmr-muted)]"
               }`}
             >
               <span
@@ -169,7 +174,7 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
               >
                 <Icon name={l.icon} size={22} strokeWidth={on ? 2 : 1.7} />
               </span>
-              {l.short ?? l.label}
+              <span className="max-w-full truncate px-0.5">{l.short ?? l.label}</span>
             </Link>
           );
         })}
@@ -178,8 +183,8 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
           onClick={() => setMoreOpen(true)}
           aria-haspopup="dialog"
           aria-expanded={moreOpen}
-          className={`relative flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-            moreActive ? "font-semibold text-[color:var(--hmr-text)]" : "text-[color:var(--hmr-faint)]"
+          className={`relative flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium focus-visible:outline-offset-[-3px]! active:bg-[color:var(--hmr-elev)] ${
+            moreActive ? "font-semibold text-[color:var(--hmr-text)]" : "text-[color:var(--hmr-muted)]"
           }`}
         >
           <span
@@ -190,14 +195,14 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
             <Icon name="grip" size={22} strokeWidth={moreActive ? 2 : 1.7} />
             {unread > 0 ? (
               <span
-                className="absolute right-1 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-[color:var(--hmr-danger)] px-1 text-[9px] font-bold text-white"
+                className="absolute right-1 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-[color:var(--hmr-danger)] px-1 text-[10px] font-bold text-white"
                 aria-label={`${unread} notifiche non lette`}
               >
                 {unread > 9 ? "9+" : unread}
               </span>
             ) : null}
           </span>
-          Altro
+          <span className="max-w-full truncate px-0.5">Altro</span>
         </button>
         <SosLink variant="tab" />
       </nav>
@@ -214,7 +219,7 @@ export default function V2Shell({ children, username, isAdmin = false }: Props) 
           <ShellNav username={username} isAdmin={isAdmin} />
         </Suspense>
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col print:block print:pb-0 pb-[calc(var(--v2-tabbar)+var(--safe-bottom))] lg:pb-0">
-          <div className="empty:hidden shrink-0 print:hidden px-2 pt-2 lg:px-3">
+          <div className="empty:hidden shrink-0 print:hidden px-2 pt-[max(0.5rem,var(--safe-top))] lg:px-3 lg:pt-2">
             <V2CheckinBanner />
           </div>
           {children}

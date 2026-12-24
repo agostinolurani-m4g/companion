@@ -227,12 +227,12 @@ export default function V2ConnectedAccounts() {
       {confirmDialog}
       <div className="hmr-panel rounded-lg border border-[color:var(--hmr-border)]/80 p-4">
         <h2 className="text-sm font-medium">Collegamenti e import</h2>
-        <p className="mt-1 text-xs text-[color:var(--hmr-muted)]">
+        <p className="mt-1 text-[12px] text-[color:var(--hmr-muted)]">
           Importa i tuoi giri: creano la tua heatmap e, se lo scegli, migliorano i percorsi della community.
         </p>
 
         {notice ? (
-          <p className="mt-3 rounded-lg bg-[color:var(--hmr-elev)] px-3 py-2 text-xs" role="status">
+          <p className="mt-3 rounded-lg bg-[color:var(--hmr-elev)] px-3 py-2 text-[12px]" role="status">
             {notice}
           </p>
         ) : null}
@@ -241,7 +241,7 @@ export default function V2ConnectedAccounts() {
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-[color:var(--hmr-border)]/70 p-3">
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-semibold">Strava</p>
-            <p className="text-[11px] text-[color:var(--hmr-muted)]">
+            <p className="text-[12px] text-[color:var(--hmr-muted)]">
               {!strava
                 ? "…"
                 : !strava.configured
@@ -257,10 +257,10 @@ export default function V2ConnectedAccounts() {
                     : "Import automatico a ogni accesso"}
             </p>
             {strava?.last_error ? (
-              <p className="mt-0.5 text-[11px] text-[color:var(--hmr-danger)]">{strava.last_error}</p>
+              <p className="mt-0.5 text-[12px] text-[color:var(--hmr-danger)]">{strava.last_error}</p>
             ) : null}
             {strava?.connected ? (
-              <p className="mt-0.5 text-[10.5px] text-[color:var(--hmr-faint)]">
+              <p className="mt-0.5 text-[12px] text-[color:var(--hmr-muted)]">
                 Le tracce restano private; contribuiscono in forma anonima alla heatmap community (puoi escludere singole uscite).
               </p>
             ) : null}
@@ -268,19 +268,19 @@ export default function V2ConnectedAccounts() {
           {strava?.configured && !strava.connected ? (
             <a
               href="/api/v2/integrations/strava/connect"
-              className="rounded-lg px-3 py-2 text-xs font-semibold text-white"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-3 text-[13px] font-semibold text-white"
               style={{ background: STRAVA_ORANGE }}
             >
               Connect with Strava
             </a>
           ) : null}
           {strava?.connected ? (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={busy != null || strava.syncing}
                 onClick={() => void syncNow()}
-                className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-1.5 text-xs disabled:opacity-50"
+                className="ui-btn ui-btn-sm disabled:opacity-50"
               >
                 {busy === "sync" ? "Sincronizzo…" : "Sincronizza ora"}
               </button>
@@ -288,7 +288,7 @@ export default function V2ConnectedAccounts() {
                 type="button"
                 disabled={busy != null}
                 onClick={() => void disconnect()}
-                className="rounded-lg px-3 py-1.5 text-xs text-[color:var(--hmr-danger)] disabled:opacity-50"
+                className="ui-btn ui-btn-sm ui-btn-ghost text-[color:var(--hmr-danger)] disabled:opacity-50"
               >
                 Scollega
               </button>
@@ -299,17 +299,17 @@ export default function V2ConnectedAccounts() {
         {/* Upload file */}
         <div className="mt-3 rounded-lg border border-[color:var(--hmr-border)]/70 p-3">
           <p className="text-[13px] font-semibold">Komoot, Garmin e altri</p>
-          <p className="text-[11px] text-[color:var(--hmr-muted)]">
+          <p className="text-[12px] text-[color:var(--hmr-muted)]">
             Carica GPX, TCX, FIT oppure lo ZIP dell&apos;export completo (Strava: Impostazioni → Il mio account →
             Scarica i tuoi dati; Komoot: Impostazioni → Privacy → Richiedi dati; Garmin Connect: Esporta).
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <label className="text-[11px] text-[color:var(--hmr-muted)]">
+            <label className="flex items-center text-[12px] text-[color:var(--hmr-muted)]">
               Sport se non indicato{" "}
               <select
                 value={uploadSport}
                 onChange={(e) => setUploadSport(e.target.value)}
-                className="ml-1 rounded border border-[color:var(--hmr-border)] bg-transparent px-1.5 py-1 text-[11px]"
+                className="ml-1 min-h-[44px] rounded border border-[color:var(--hmr-border)] bg-transparent px-2 text-base"
               >
                 {PLANNER_ACTIVITIES.map((a) => (
                   <option key={a} value={a}>
@@ -318,9 +318,10 @@ export default function V2ConnectedAccounts() {
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-1.5 text-[11px]">
+            <label className="flex min-h-[44px] items-center gap-2 text-[12px]">
               <input
                 type="checkbox"
+                className="h-5 w-5 shrink-0 accent-[color:var(--hmr-accent)]"
                 checked={uploadCommunity}
                 onChange={(e) => setUploadCommunity(e.target.checked)}
               />
@@ -339,12 +340,12 @@ export default function V2ConnectedAccounts() {
             type="button"
             disabled={busy != null}
             onClick={() => fileRef.current?.click()}
-            className="mt-2 rounded-lg bg-[color:var(--hmr-accent)] px-3 py-2 text-xs font-medium text-[color:var(--hmr-bg)] disabled:opacity-50"
+            className="ui-btn ui-btn-primary mt-2 min-h-[44px] disabled:opacity-50"
           >
             {busy === "upload" ? "Importo…" : "Carica file"}
           </button>
           {status ? (
-            <span className="ml-2 text-[11px] text-[color:var(--hmr-muted)]">
+            <span className="ml-2 text-[12px] text-[color:var(--hmr-muted)]">
               {status.uploads.activities} attività da file
             </span>
           ) : null}
@@ -354,7 +355,7 @@ export default function V2ConnectedAccounts() {
       {pending.length > 0 ? (
         <div className="hmr-panel rounded-lg border border-[color:var(--hmr-border)]/80 p-4">
           <h2 className="text-sm font-medium">Da rivedere</h2>
-          <p className="mt-1 text-xs text-[color:var(--hmr-muted)]">
+          <p className="mt-1 text-[12px] text-[color:var(--hmr-muted)]">
             Uscite recenti: segnala condizioni, pericoli o strade chiuse incontrate. Non pubblichiamo nulla senza la
             tua conferma.
           </p>
@@ -364,7 +365,7 @@ export default function V2ConnectedAccounts() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-semibold">{a.name}</p>
-                    <p className="text-[11px] text-[color:var(--hmr-muted)]">
+                    <p className="text-[12px] text-[color:var(--hmr-muted)]">
                       {sportName(a.sport)} · {fmtDate(a.start_time)} · {(a.distance_m / 1000).toFixed(1)} km · +
                       {Math.round(a.elev_gain_m)} m · {a.provider === "strava" ? "Strava" : "file"}
                     </p>
@@ -372,7 +373,7 @@ export default function V2ConnectedAccounts() {
                   <button
                     type="button"
                     onClick={() => void markDone(a, "dismissed")}
-                    className="shrink-0 text-[11px] text-[color:var(--hmr-muted)]"
+                    className="-mr-2 -mt-1 inline-flex min-h-[44px] shrink-0 items-center px-2 text-[12px] text-[color:var(--hmr-muted)] active:text-[color:var(--hmr-text)]"
                   >
                     Ignora
                   </button>
@@ -381,14 +382,14 @@ export default function V2ConnectedAccounts() {
                   <button
                     type="button"
                     onClick={() => setReportFor(a)}
-                    className="rounded-full border border-[color:var(--hmr-border)] px-2.5 py-1 text-[11px]"
+                    className="ui-chip"
                   >
                     {suggestedKind(a) === "snow_conditions" ? "Condizioni neve / valanghe" : "Segnala condizioni"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setPhotoFor(a)}
-                    className="rounded-full border border-[color:var(--hmr-border)] px-2.5 py-1 text-[11px]"
+                    className="ui-chip"
                   >
                     Aggiungi foto
                   </button>
@@ -398,7 +399,7 @@ export default function V2ConnectedAccounts() {
                         type="button"
                         disabled={busy != null}
                         onClick={() => void publish(a, "private")}
-                        className="rounded-full border border-[color:var(--hmr-border)] px-2.5 py-1 text-[11px] disabled:opacity-50"
+                        className="ui-chip disabled:opacity-50"
                       >
                         Salva come percorso
                       </button>
@@ -406,7 +407,7 @@ export default function V2ConnectedAccounts() {
                         type="button"
                         disabled={busy != null}
                         onClick={() => void publish(a, "public")}
-                        className="rounded-full border border-[color:var(--hmr-border)] px-2.5 py-1 text-[11px] disabled:opacity-50"
+                        className="ui-chip disabled:opacity-50"
                       >
                         Pubblica in Esplora
                       </button>
@@ -420,14 +421,14 @@ export default function V2ConnectedAccounts() {
                         p.map((x) => (x.id === a.id ? { ...x, community_consent: !a.community_consent } : x)),
                       );
                     }}
-                    className="rounded-full border border-[color:var(--hmr-border)] px-2.5 py-1 text-[11px]"
+                    className="ui-chip"
                   >
                     {a.community_consent ? "Togli dalla heatmap community" : "Aggiungi alla heatmap community"}
                   </button>
                   {FEATURES.segments ? (
                     <a
                       href={`/v2/segmenti/nuovo?activity=${encodeURIComponent(a.id)}`}
-                      className="rounded-full border border-[color:var(--hmr-border)] px-2.5 py-1 text-[11px]"
+                      className="ui-chip"
                     >
                       Crea segmento
                     </a>
@@ -435,7 +436,7 @@ export default function V2ConnectedAccounts() {
                   <button
                     type="button"
                     onClick={() => void markDone(a, "done")}
-                    className="rounded-full px-2.5 py-1 text-[11px] text-[color:var(--hmr-accent)]"
+                    className="ui-chip border-transparent text-[color:var(--hmr-accent)]"
                   >
                     Fatto
                   </button>

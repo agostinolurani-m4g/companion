@@ -216,7 +216,7 @@ export default function V2RoundTripPanel({
           <Icon name="loop" size={16} />
           Giro ad anello
         </h4>
-        <button type="button" className="ui-icon-btn !h-8 !w-8" onClick={onClose} aria-label="Chiudi" title="Chiudi">
+        <button type="button" className="ui-icon-btn" onClick={onClose} aria-label="Chiudi" title="Chiudi">
           <Icon name="x" size={16} />
         </button>
       </div>
@@ -225,10 +225,10 @@ export default function V2RoundTripPanel({
       <div className="mt-2 text-[12.5px] text-[color:var(--hmr-muted)]">
         {start ? start.label : "Muovi la mappa o tocca per fissare la partenza"}
         {!firstWaypoint ? (
-          <span className="ml-2 inline-flex gap-1.5">
+          <span className="mt-1.5 flex flex-wrap gap-1.5">
             <button
               type="button"
-              className="ui-chip !min-h-[28px] !px-2 !text-[11.5px]"
+              className="ui-chip !px-2 !text-[12px]"
               aria-pressed={startMode === "gps" && !!gps}
               disabled={gpsState === "asking"}
               onClick={() => (gps ? setStartMode("gps") : askGps())}
@@ -237,7 +237,7 @@ export default function V2RoundTripPanel({
             </button>
             <button
               type="button"
-              className="ui-chip !min-h-[28px] !px-2 !text-[11.5px]"
+              className="ui-chip !px-2 !text-[12px]"
               aria-pressed={startMode === "map" || !gps}
               onClick={() => setStartMode("map")}
             >
@@ -263,7 +263,7 @@ export default function V2RoundTripPanel({
       {mode === "km" ? (
         <div className="mt-3">
           <div className="flex items-baseline justify-between">
-            <span className="text-[22px] font-bold leading-none">
+            <span className="text-[22px] font-bold leading-none tabular-nums">
               {km}
               <span className="ml-1 text-[13px] font-medium text-[color:var(--hmr-muted)]">km</span>
             </span>
@@ -277,7 +277,7 @@ export default function V2RoundTripPanel({
             value={km}
             onChange={(e) => setKm(Number(e.target.value))}
             aria-label="Distanza in km"
-            className="mt-2 w-full accent-[color:var(--hmr-accent)]"
+            className="mt-2 h-8 w-full touch-pan-y accent-[color:var(--hmr-accent)]"
           />
           <div className="mt-1 flex flex-wrap gap-1.5">
             {quick.map((q) => (
@@ -290,7 +290,7 @@ export default function V2RoundTripPanel({
       ) : (
         <div className="mt-3">
           <div className="flex items-baseline justify-between">
-            <span className="text-[22px] font-bold leading-none">
+            <span className="text-[22px] font-bold leading-none tabular-nums">
               {hmm(minutes)}
               <span className="ml-1 text-[13px] font-medium text-[color:var(--hmr-muted)]">h:mm</span>
             </span>
@@ -303,7 +303,7 @@ export default function V2RoundTripPanel({
             value={minutes}
             onChange={(e) => setMinutes(Number(e.target.value))}
             aria-label="Durata (ore e minuti)"
-            className="mt-2 w-full accent-[color:var(--hmr-accent)]"
+            className="mt-2 h-8 w-full touch-pan-y accent-[color:var(--hmr-accent)]"
           />
           <div className="mt-1 flex flex-wrap gap-1.5">
             {timeQuick.map((q) => (
@@ -379,17 +379,17 @@ export default function V2RoundTripPanel({
                     {Math.round(v.overlap * 100) > 5 ? `${Math.round(v.overlap * 100)}% ripassi` : "anello pulito"}
                   </span>
                 </div>
-                <div className="mt-1.5 grid grid-cols-3 gap-2 text-[12.5px]">
+                <div className="mt-1.5 grid grid-cols-3 gap-2 text-[12.5px] tabular-nums">
                   <div>
-                    <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">Distanza</div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">Distanza</div>
                     <div className="font-semibold">{v.length_km.toFixed(v.length_km < 10 ? 1 : 0)} km</div>
                   </div>
                   <div>
-                    <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">Salita</div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">Salita</div>
                     <div className="font-semibold">{v.ascent_m != null ? `${v.ascent_m.toLocaleString("it")} m` : "—"}</div>
                   </div>
                   <div>
-                    <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">Tempo</div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--hmr-faint)]">Tempo</div>
                     <div className="font-semibold">{formatDuration(v.duration_min)}</div>
                   </div>
                 </div>

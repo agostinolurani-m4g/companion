@@ -226,10 +226,10 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
   const avatarSrc = profile ? avatarUrl(profile.avatar_path) : null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
       <div className="mx-auto w-full max-w-3xl flex-1 p-4">
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-xl font-semibold">Area personale</h1>
             <p className="mt-1 text-sm text-[color:var(--hmr-muted)]">
               Il tuo profilo, percorsi, gite e contributi sulla mappa.
@@ -238,14 +238,14 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
           {username ? (
             <Link
               href={`/v2/u/${encodeURIComponent(username)}`}
-              className="shrink-0 text-xs text-[color:var(--hmr-accent)]"
+              className="inline-flex min-h-[44px] shrink-0 items-center text-[13px] text-[color:var(--hmr-accent)]"
             >
               Profilo pubblico →
             </Link>
           ) : null}
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-1">
+        <div className="mt-3 flex flex-wrap gap-1.5">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -253,8 +253,8 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
               onClick={() => setTab(t.id)}
               className={
                 tab === t.id
-                  ? "rounded-lg bg-[color:var(--hmr-accent)] px-3 py-1.5 text-xs font-medium text-[color:var(--hmr-bg)]"
-                  : "rounded-lg border border-[color:var(--hmr-border)] px-3 py-1.5 text-xs text-[color:var(--hmr-muted)]"
+                  ? "min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-3 text-[13px] font-medium text-[color:var(--hmr-bg)]"
+                  : "min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-[13px] text-[color:var(--hmr-muted)] active:bg-[color:var(--hmr-elev)]"
               }
             >
               {t.label}
@@ -272,15 +272,15 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
           <div className="mt-4 grid gap-4">
             <div className="hmr-panel flex items-center gap-4 rounded-lg border border-[color:var(--hmr-border)]/80 p-4">
               {avatarSrc ? (
-                <img src={avatarSrc} alt="" className="h-16 w-16 rounded-full object-cover" />
+                <img src={avatarSrc} alt="" className="h-16 w-16 shrink-0 rounded-full object-cover" />
               ) : (
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[color:var(--hmr-elev)] text-xl font-semibold text-[color:var(--hmr-accent)]">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[color:var(--hmr-elev)] text-xl font-semibold text-[color:var(--hmr-accent)]">
                   {(profile?.display_name ?? "?").charAt(0)}
                 </div>
               )}
-              <div>
-                <p className="font-medium">{profile?.display_name}</p>
-                <span className="mt-1 inline-block rounded-full bg-[color:var(--hmr-accent)]/15 px-2 py-0.5 text-[10px] text-[color:var(--hmr-accent)]">
+              <div className="min-w-0">
+                <p className="truncate font-medium">{profile?.display_name}</p>
+                <span className="mt-1 inline-block rounded-full bg-[color:var(--hmr-accent)]/15 px-2 py-0.5 text-[11px] text-[color:var(--hmr-accent)]">
                   {profile?.trust_tier_label} · {profile?.trust_score} pt
                 </span>
               </div>
@@ -297,15 +297,15 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
                   key={card.label}
                   className="hmr-panel rounded-xl border border-[color:var(--hmr-border)]/60 p-3 text-center"
                 >
-                  <p className="text-lg font-semibold">{card.value}</p>
-                  <p className="text-[10px] text-[color:var(--hmr-muted)]">{card.label}</p>
+                  <p className="text-lg font-semibold tabular-nums">{card.value}</p>
+                  <p className="text-[12px] text-[color:var(--hmr-muted)]">{card.label}</p>
                 </div>
               ))}
             </div>
 
             <div className="hmr-panel rounded-lg border border-[color:var(--hmr-border)]/80 p-4">
               <h2 className="text-sm font-medium">Affidabilità</h2>
-              <p className="mt-1 text-xs text-[color:var(--hmr-muted)]">
+              <p className="mt-1 text-[12px] tabular-nums text-[color:var(--hmr-muted)]">
                 {stats.reports_verified} segnalazioni verificate · {stats.confirmations_received}{" "}
                 conferme ricevute
               </p>
@@ -326,7 +326,7 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
                 {USER_ROUTE_ACTIVITIES.map((a) => (
                   <span
                     key={a}
-                    className="rounded-full border border-[color:var(--hmr-border)] px-2 py-0.5 text-[10px]"
+                    className="rounded-full border border-[color:var(--hmr-border)] px-2 py-0.5 text-[11px]"
                   >
                     {activityLabel(a)}: {stats.by_activity[a]}
                   </span>
@@ -337,25 +337,25 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
             <div className="flex flex-wrap gap-2">
               <Link
                 href="/v2/plan"
-                className="rounded-lg bg-[color:var(--hmr-accent)] px-3 py-2 text-xs font-medium text-[color:var(--hmr-bg)]"
+                className="ui-btn ui-btn-primary min-h-[44px]"
               >
                 + Pianifica traccia
               </Link>
               <Link
                 href="/v2/gite/nuova"
-                className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-2 text-xs text-[color:var(--hmr-accent)]"
+                className="ui-btn min-h-[44px] text-[color:var(--hmr-accent)]"
               >
                 + Aggiungi gita
               </Link>
               <Link
                 href="/v2/foto"
-                className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-2 text-xs text-[color:var(--hmr-accent)]"
+                className="ui-btn min-h-[44px] text-[color:var(--hmr-accent)]"
               >
                 Carica foto
               </Link>
               <Link
                 href="/v2/plan?mode=explore"
-                className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-2 text-xs text-[color:var(--hmr-accent)]"
+                className="ui-btn min-h-[44px] text-[color:var(--hmr-accent)]"
               >
                 Esplora mappa
               </Link>
@@ -369,8 +369,8 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
                 onClick={() => setRoutesTab("mine")}
                 className={
                   routesTab === "mine"
-                    ? "rounded-lg bg-[color:var(--hmr-accent)] px-3 py-1.5 text-xs font-medium text-[color:var(--hmr-bg)]"
-                    : "rounded-lg border border-[color:var(--hmr-border)] px-3 py-1.5 text-xs"
+                    ? "min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-3 text-[13px] font-medium text-[color:var(--hmr-bg)]"
+                    : "min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-[13px] active:bg-[color:var(--hmr-elev)]"
                 }
               >
                 I miei
@@ -380,26 +380,27 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
                 onClick={() => setRoutesTab("public")}
                 className={
                   routesTab === "public"
-                    ? "rounded-lg bg-[color:var(--hmr-accent)] px-3 py-1.5 text-xs font-medium text-[color:var(--hmr-bg)]"
-                    : "rounded-lg border border-[color:var(--hmr-border)] px-3 py-1.5 text-xs"
+                    ? "min-h-[44px] rounded-lg bg-[color:var(--hmr-accent)] px-3 text-[13px] font-medium text-[color:var(--hmr-bg)]"
+                    : "min-h-[44px] rounded-lg border border-[color:var(--hmr-border)] px-3 text-[13px] active:bg-[color:var(--hmr-elev)]"
                 }
               >
                 Pubblici
               </button>
-              <Link href="/v2/plan" className="ml-auto text-xs text-[color:var(--hmr-accent)]">
+              <Link href="/v2/plan" className="ml-auto inline-flex min-h-[44px] items-center text-[13px] text-[color:var(--hmr-accent)]">
                 + Pianifica traccia
               </Link>
             </div>
-            <div className="mt-3 flex flex-wrap gap-1">
+            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filtra per sport">
               {exploreActivityOptions().map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={activityFilter === opt.value}
                   onClick={() => setActivityFilter(opt.value)}
                   className={
                     activityFilter === opt.value
-                      ? "rounded-lg bg-[color:var(--hmr-accent)]/20 px-2 py-0.5 text-[10px] text-[color:var(--hmr-accent)]"
-                      : "rounded-lg border border-[color:var(--hmr-border)] px-2 py-0.5 text-[10px] text-[color:var(--hmr-muted)]"
+                      ? "ui-chip"
+                      : "ui-chip"
                   }
                 >
                   {opt.label}
@@ -423,28 +424,28 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
                   >
                     <div className="min-w-0 flex-1">
                       <h2 className="truncate font-medium">{r.name}</h2>
-                      <p className="mt-0.5 text-xs text-[color:var(--hmr-muted)]">
+                      <p className="mt-0.5 text-[12px] tabular-nums text-[color:var(--hmr-muted)]">
                         {activityLabel(r.activity)} · {r.length_km.toFixed(1)} km
                       </p>
                       <span
                         className={
                           r.visibility === "public"
-                            ? "mt-1 inline-block rounded-full bg-[color:var(--hmr-safe)]/15 px-2 py-0.5 text-[10px] text-[color:var(--hmr-safe)]"
-                            : "mt-1 inline-block rounded-full bg-[color:var(--hmr-faint)]/20 px-2 py-0.5 text-[10px] text-[color:var(--hmr-muted)]"
+                            ? "mt-1 inline-block rounded-full bg-[color:var(--hmr-safe)]/15 px-2 py-0.5 text-[11px] text-[color:var(--hmr-safe)]"
+                            : "mt-1 inline-block rounded-full bg-[color:var(--hmr-faint)]/20 px-2 py-0.5 text-[11px] text-[color:var(--hmr-muted)]"
                         }
                       >
                         {r.visibility === "public" ? "Pubblico" : "Privato"}
                       </span>
                       {r.source ? (
-                        <span className="ml-1 inline-block rounded-full bg-[color:var(--hmr-accent-2)]/15 px-2 py-0.5 text-[10px] text-[color:var(--hmr-accent-2)]">
+                        <span className="ml-1 inline-block rounded-full bg-[color:var(--hmr-accent-2)]/15 px-2 py-0.5 text-[11px] text-[color:var(--hmr-accent-2)]">
                           {SOURCE_LABELS[r.source] ?? r.source}
                         </span>
                       ) : null}
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
                       <Link
                         href={routeEditorHref(r.activity, r.id)}
-                        className="rounded-lg bg-[color:var(--hmr-accent)] px-3 py-2 text-xs font-medium text-[color:var(--hmr-bg)]"
+                        className="ui-btn ui-btn-primary min-h-[44px] justify-center"
                       >
                         Apri
                       </Link>
@@ -453,7 +454,7 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
                           <button
                             type="button"
                             onClick={() => void toggleVisibility(r)}
-                            className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-2 text-xs"
+                            className="ui-btn min-h-[44px]"
                           >
                             {r.visibility === "public" ? "Privato" : "Pubblico"}
                           </button>
@@ -461,7 +462,7 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
                             type="button"
                             disabled={deletingId === r.id}
                             onClick={() => void deleteRoute(r)}
-                            className="rounded-lg border border-[color:var(--hmr-danger)]/40 px-3 py-2 text-xs text-[color:var(--hmr-danger)] disabled:opacity-50"
+                            className="ui-btn min-h-[44px] border-[color:var(--hmr-danger)]/40 text-[color:var(--hmr-danger)] disabled:opacity-50"
                           >
                             Elimina
                           </button>
@@ -476,11 +477,11 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
         ) : tab === "outings" ? (
           <div className="mt-4">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <p className="text-xs text-[color:var(--hmr-muted)]">Le tue uscite: in programma e fatte. Ogni gita vive su una traccia.</p>
-              <Link href="/v2/gite/nuova" className="ml-auto text-xs text-[color:var(--hmr-accent)]">
+              <p className="w-full text-[12px] text-[color:var(--hmr-muted)]">Le tue uscite: in programma e fatte. Ogni gita vive su una traccia.</p>
+              <Link href="/v2/gite/nuova" className="inline-flex min-h-[44px] items-center text-[13px] text-[color:var(--hmr-accent)]">
                 + Aggiungi gita
               </Link>
-              <Link href="/v2/plan?tab=outing" className="text-xs text-[color:var(--hmr-accent)]">
+              <Link href="/v2/plan?tab=outing" className="inline-flex min-h-[44px] items-center text-[13px] text-[color:var(--hmr-accent)]">
                 + Pianifica gita
               </Link>
             </div>
@@ -501,7 +502,7 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
             <button
               type="button"
               onClick={() => setShowPhotoCapture(true)}
-              className="mb-4 rounded-lg bg-[color:var(--hmr-accent)] px-3 py-2 text-xs font-medium text-[color:var(--hmr-bg)]"
+              className="ui-btn ui-btn-primary mb-4 min-h-[44px]"
             >
               + Carica foto
             </button>
@@ -521,10 +522,10 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
                     className="overflow-hidden rounded-xl border border-[color:var(--hmr-border)]/60"
                   >
                     {p.url ? (
-                      <img src={p.url} alt="" className="aspect-square w-full object-cover" />
+                      <img src={p.url} alt="" loading="lazy" className="aspect-square w-full object-cover" />
                     ) : null}
                     {p.caption ? (
-                      <p className="truncate px-2 py-1 text-[10px] text-[color:var(--hmr-muted)]">
+                      <p className="truncate px-2 py-1 text-[11px] text-[color:var(--hmr-muted)]">
                         {p.caption}
                       </p>
                     ) : null}
@@ -551,14 +552,14 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
                     className="hmr-panel rounded-xl border border-[color:var(--hmr-border)]/60 p-3 text-sm"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium">
+                      <span className="min-w-0 font-medium">
                         {r.kind_label || REPORT_KIND_LABELS[r.kind as keyof typeof REPORT_KIND_LABELS]}
                       </span>
                       <span
                         className={
                           r.verified
-                            ? "text-[10px] text-[color:var(--hmr-safe)]"
-                            : "text-[10px] text-[color:var(--hmr-muted)]"
+                            ? "shrink-0 text-[12px] text-[color:var(--hmr-safe)]"
+                            : "shrink-0 text-[12px] text-[color:var(--hmr-muted)]"
                         }
                       >
                         {r.status === "resolved"
@@ -569,7 +570,7 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
                       </span>
                     </div>
                     {r.description ? (
-                      <p className="mt-1 text-xs text-[color:var(--hmr-muted)]">{r.description}</p>
+                      <p className="mt-1 break-words text-[12px] text-[color:var(--hmr-muted)]">{r.description}</p>
                     ) : null}
                   </li>
                 ))}
@@ -578,7 +579,7 @@ export default function V2PersonalHub({ isAdmin = false, username }: Props) {
           </div>
         ) : null}
 
-        {err && !loadFailed ? <p role="alert" className="mt-4 text-xs text-[color:var(--hmr-danger)]">{err}</p> : null}
+        {err && !loadFailed ? <p role="alert" className="mt-4 text-[12px] text-[color:var(--hmr-danger)]">{err}</p> : null}
         {confirmDialog}
       </div>
 

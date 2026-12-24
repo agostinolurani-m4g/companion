@@ -71,9 +71,9 @@ export default function V2ModerationQueue() {
 
   return (
     <section className="space-y-3" aria-label="Segnalazioni della community">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold">Segnalazioni</h2>
-        <div className="ml-auto inline-flex overflow-hidden rounded-lg border border-[color:var(--hmr-border)]" role="group" aria-label="Stato">
+        <div className="inline-flex max-w-full overflow-hidden rounded-lg border border-[color:var(--hmr-border)]" role="group" aria-label="Stato">
           {STATUSES.map((s) => (
             <button
               key={s.id}
@@ -89,7 +89,7 @@ export default function V2ModerationQueue() {
           ))}
         </div>
       </div>
-      {err ? <p className="text-[13px] text-[color:var(--hmr-danger)]">{err}</p> : null}
+      {err ? <p role="alert" className="text-[13px] text-[color:var(--hmr-danger)]">{err}</p> : null}
       {items == null ? (
         <div className="animate-pulse space-y-2" aria-hidden>
           <span className="block h-20 rounded-lg bg-[color:var(--hmr-elev)]" />
@@ -102,19 +102,19 @@ export default function V2ModerationQueue() {
       ) : (
         <ul className="space-y-2">
           {items.map((r) => (
-            <li key={r.id} className="ui-card space-y-1.5 p-3.5 text-[13px]">
+            <li key={r.id} className="ui-card space-y-1.5 break-words p-3.5 text-[13px]">
               <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <strong>{TARGET_LABEL[r.target_type]}</strong>
-                <span className="rounded-full bg-[color:var(--hmr-elev)] px-2 py-0.5 text-[11px]">{REPORT_REASON_LABELS[r.reason]}</span>
-                {r.reports_on_target > 1 ? <span className="text-[11.5px] text-[color:var(--hmr-danger)]">{r.reports_on_target} segnalazioni</span> : null}
-                <span className="ml-auto text-[11px] text-[color:var(--hmr-faint)]">{timeAgoIt(r.created_at)}</span>
+                <span className="rounded-full bg-[color:var(--hmr-elev)] px-2 py-0.5 text-[12px]">{REPORT_REASON_LABELS[r.reason]}</span>
+                {r.reports_on_target > 1 ? <span className="text-[12px] text-[color:var(--hmr-danger)]">{r.reports_on_target} segnalazioni</span> : null}
+                <span className="ml-auto text-[12px] text-[color:var(--hmr-muted)]">{timeAgoIt(r.created_at)}</span>
               </p>
               {r.snapshot ? <p className="whitespace-pre-line break-words rounded-md bg-[color:var(--hmr-elev)] p-2 text-[12.5px]">{r.snapshot}</p> : null}
               {r.note ? <p className="text-[12.5px] text-[color:var(--hmr-muted)]">Nota: {r.note}</p> : null}
               <p className="text-[12px] text-[color:var(--hmr-muted)]">
                 Di{" "}
                 {r.target_owner ? (
-                  <Link href={`/v2/u/${encodeURIComponent(r.target_owner)}`} className="underline">
+                  <Link href={`/v2/u/${encodeURIComponent(r.target_owner)}`} className="inline-flex min-h-[44px] items-center underline">
                     {r.owner_label}
                   </Link>
                 ) : (
@@ -125,7 +125,7 @@ export default function V2ModerationQueue() {
                   <>
                     {" "}
                     ·{" "}
-                    <Link href={`/v2/gite/${r.target_id}`} className="underline">
+                    <Link href={`/v2/gite/${r.target_id}`} className="inline-flex min-h-[44px] items-center underline">
                       apri
                     </Link>
                   </>

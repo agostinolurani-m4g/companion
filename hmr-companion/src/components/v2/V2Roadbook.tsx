@@ -297,24 +297,24 @@ export default function V2Roadbook({ outingId }: { outingId: string }) {
       {/* Barra strumenti: non si stampa */}
       <div className="mx-auto mb-3 max-w-[820px] space-y-2 print:hidden">
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/v2/gite/${encodeURIComponent(outingId)}`} className="ui-btn ui-btn-sm ui-btn-ghost">
+          <Link href={`/v2/gite/${encodeURIComponent(outingId)}`} className="ui-btn ui-btn-ghost">
             <Icon name="chevronLeft" size={15} />
             Gita
           </Link>
-          <button type="button" className="ui-btn ui-btn-sm ui-btn-primary" onClick={() => window.print()}>
+          <button type="button" className="ui-btn ui-btn-primary" onClick={() => window.print()}>
             <Icon name="download" size={15} />
             Stampa / PDF
           </button>
-          <button type="button" className="ui-btn ui-btn-sm" disabled={profile.length < 2} onClick={() => doExport("gpx", null)}>
+          <button type="button" className="ui-btn" disabled={profile.length < 2} onClick={() => doExport("gpx", null)}>
             <Icon name="download" size={15} />
             GPX completo
           </button>
-          <button type="button" className="ui-btn ui-btn-sm" disabled={profile.length < 2} onClick={() => doExport("tcx", null)}>
+          <button type="button" className="ui-btn" disabled={profile.length < 2} onClick={() => doExport("tcx", null)}>
             <Icon name="download" size={15} />
             TCX per Garmin/Wahoo
           </button>
           <label className="flex min-h-[44px] items-center gap-1.5 text-[12.5px] text-[color:var(--hmr-muted)]">
-            <input type="checkbox" checked={edge} onChange={(e) => setEdge(e.target.checked)} />
+            <input type="checkbox" className="h-5 w-5 shrink-0" checked={edge} onChange={(e) => setEdge(e.target.checked)} />
             Ciclocomputer Edge (fino a 200 punti)
           </label>
           {outing.status === "planned" ? (
@@ -326,25 +326,25 @@ export default function V2Roadbook({ outingId }: { outingId: string }) {
                 departAt: plan && !plan.start.assumed ? Date.parse(plan.start.iso) : null,
                 returnAt: plan && !plan.start.assumed ? Date.parse(plan.finish.iso) : null,
               })}
-              className="ui-btn ui-btn-sm"
+              className="ui-btn"
               title="Piano di uscita e check-in di rientro per chi resta a casa"
             >
               <Icon name="shield" size={15} />
               Avvisa a casa
             </Link>
           ) : null}
-          {notice ? <span className="text-[12px] text-[color:var(--hmr-accent)]">{notice}</span> : null}
+          {notice ? <span className="text-[13px] text-[color:var(--hmr-accent)]" role="status">{notice}</span> : null}
         </div>
         {stages.length > 1 ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
             <span className="text-[color:var(--hmr-muted)]">Per giorno:</span>
             {stages.map((s) => (
               <span key={s.day} className="inline-flex items-center gap-1">
                 Giorno {s.day}:
-                <button type="button" className="ui-btn ui-btn-sm" onClick={() => doExport("gpx", s.day)}>
+                <button type="button" className="ui-btn" onClick={() => doExport("gpx", s.day)}>
                   GPX
                 </button>
-                <button type="button" className="ui-btn ui-btn-sm" onClick={() => doExport("tcx", s.day)}>
+                <button type="button" className="ui-btn" onClick={() => doExport("tcx", s.day)}>
                   TCX
                 </button>
               </span>
@@ -361,7 +361,7 @@ export default function V2Roadbook({ outingId }: { outingId: string }) {
         {supply.loading || supply.enriching ? (
           <p className="text-[12px] text-[color:var(--hmr-muted)]">{supply.loading ? "Cerco acqua e cibo lungo il percorso…" : "Completo con OpenStreetMap…"}</p>
         ) : null}
-        {supply.error ? <p className="text-[12px] text-[color:var(--hmr-danger)]">Rifornimenti non disponibili: {supply.error}</p> : null}
+        {supply.error ? <p className="text-[13px] text-[color:var(--hmr-danger)]">Rifornimenti non disponibili: {supply.error}</p> : null}
         <details className="ui-card p-3 text-[12.5px]">
           <summary className="cursor-pointer font-semibold">Come caricarlo sul tuo GPS</summary>
           <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[color:var(--hmr-muted)]">
@@ -493,7 +493,7 @@ export default function V2Roadbook({ outingId }: { outingId: string }) {
                 {st.length_km.toFixed(1)} km · +{Math.round(st.gain_m)} m / −{Math.round(st.loss_m)} m · {formatDuration(st.duration_min)} · {fromName} → {toName}
               </p>
               {rows.length ? (
-                <table className="mt-1 w-full border-collapse text-left">
+                <div className="overflow-x-auto overscroll-x-contain"><table className="mt-1 w-full min-w-[460px] border-collapse text-left">
                   <thead>
                     <tr className="border-b border-black text-[9.5px] uppercase tracking-wide">
                       <th className="w-10 py-0.5 pr-1">km</th>
@@ -516,7 +516,7 @@ export default function V2Roadbook({ outingId }: { outingId: string }) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               ) : (
                 <p className="mt-1 text-neutral-700">{plan ? "Nessun punto di rifornimento sul percorso in questa tappa." : "Punti di rifornimento non disponibili."}</p>
               )}

@@ -61,8 +61,8 @@ export default function V2FeatureSheet({ pick, onClose, onFlyTo }: Props) {
   return (
     <div className="v2-sheet v2-feature-sheet">
       <div className="v2-sheet-header">
-        <div>
-          <h2 className="v2-sheet-title">{pick.name}</h2>
+        <div className="min-w-0">
+          <h2 className="v2-sheet-title break-words">{pick.name}</h2>
           <p className="v2-sheet-sub">{f?.kindLabel ?? pick.kind}</p>
           {f?.ele != null && (
             <p className="v2-sheet-sub">
@@ -71,12 +71,12 @@ export default function V2FeatureSheet({ pick, onClose, onFlyTo }: Props) {
             </p>
           )}
         </div>
-        <button type="button" className="v2-icon-btn" onClick={onClose} aria-label="Chiudi">
+        <button type="button" className="ui-icon-btn -mr-2 -mt-1 shrink-0 text-[22px] leading-none" onClick={onClose} aria-label="Chiudi">
           ×
         </button>
       </div>
 
-      {err && <p className="v2-error">{err}</p>}
+      {err && <p className="mt-2 text-[12.5px] text-[color:var(--hmr-danger)]">{err}</p>}
 
       {f && (
         <>
@@ -87,7 +87,7 @@ export default function V2FeatureSheet({ pick, onClose, onFlyTo }: Props) {
                 {c.href ? (
                   <a
                     href={c.href}
-                    className="v2-link"
+                    className="font-medium text-[color:var(--hmr-accent)] underline underline-offset-2"
                     {...(c.href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
                   >
                     {c.value}
@@ -100,9 +100,9 @@ export default function V2FeatureSheet({ pick, onClose, onFlyTo }: Props) {
           </div>
 
           {detail.refugesInfo && (
-            <section className="v2-sheet-section">
+            <section className="mt-3 space-y-1.5 [&_h3]:text-[12px] [&_h3]:font-semibold [&_h3]:text-[color:var(--hmr-muted)]">
               <h3>refuges.info</h3>
-              <p className="v2-muted">
+              <p className="text-[12.5px] leading-snug text-[color:var(--hmr-muted)]">
                 {detail.refugesInfo.type}
                 {detail.refugesInfo.state && ` · Stato: ${detail.refugesInfo.state}`}
               </p>
@@ -117,17 +117,17 @@ export default function V2FeatureSheet({ pick, onClose, onFlyTo }: Props) {
                 </dl>
               )}
               {detail.refugesInfo.access && (
-                <p className="v2-muted">
+                <p className="text-[12.5px] leading-snug text-[color:var(--hmr-muted)]">
                   <strong>Accesso</strong> (testo originale): {detail.refugesInfo.access}
                 </p>
               )}
               {detail.refugesInfo.remark && (
-                <p className="v2-muted">
+                <p className="text-[12.5px] leading-snug text-[color:var(--hmr-muted)]">
                   <strong>Note</strong> (testo originale): {detail.refugesInfo.remark}
                 </p>
               )}
-              <p className="v2-muted">
-                <a href={detail.refugesInfo.url} target="_blank" rel="noreferrer" className="v2-link">
+              <p className="text-[12.5px] leading-snug text-[color:var(--hmr-muted)]">
+                <a href={detail.refugesInfo.url} target="_blank" rel="noreferrer" className="font-medium text-[color:var(--hmr-accent)] underline underline-offset-2">
                   Scheda su refuges.info
                 </a>
                 {" · "}
@@ -138,9 +138,9 @@ export default function V2FeatureSheet({ pick, onClose, onFlyTo }: Props) {
           )}
 
           {f.destinationSigns.length > 0 && (
-            <section className="v2-sheet-section">
+            <section className="mt-3 space-y-1.5 [&_h3]:text-[12px] [&_h3]:font-semibold [&_h3]:text-[color:var(--hmr-muted)]">
               <h3>Destinazioni</h3>
-              <ul className="v2-list-compact">
+              <ul className="space-y-1 text-[12.5px]">
                 {f.destinationSigns.map((d) => (
                   <li key={d.destination}>
                     <strong>{d.destination}</strong>
@@ -153,11 +153,11 @@ export default function V2FeatureSheet({ pick, onClose, onFlyTo }: Props) {
           )}
 
           {(detail.photos.length > 0 || detail.commons.length > 0) && (
-            <section className="v2-sheet-section">
+            <section className="mt-3 space-y-1.5 [&_h3]:text-[12px] [&_h3]:font-semibold [&_h3]:text-[color:var(--hmr-muted)]">
               <h3>Foto</h3>
               <div className="v2-photo-row">
                 {detail.photos.slice(0, 4).map((url) => (
-                  <img key={url} src={url} alt="" className="v2-photo-thumb" />
+                  <img key={url} src={url} alt="" loading="lazy" className="v2-photo-thumb" />
                 ))}
                 {detail.commons.slice(0, 4).map((p) => (
                   <a key={p.pageUrl} href={p.pageUrl} target="_blank" rel="noreferrer">
@@ -169,11 +169,11 @@ export default function V2FeatureSheet({ pick, onClose, onFlyTo }: Props) {
           )}
 
           {detail.wiki.extract && (
-            <section className="v2-sheet-section">
+            <section className="mt-3 space-y-1.5 [&_h3]:text-[12px] [&_h3]:font-semibold [&_h3]:text-[color:var(--hmr-muted)]">
               <h3>Descrizione</h3>
-              <p className="v2-muted">{detail.wiki.extract}</p>
+              <p className="text-[12.5px] leading-snug text-[color:var(--hmr-muted)]">{detail.wiki.extract}</p>
               {detail.wiki.wiki_url && (
-                <a href={detail.wiki.wiki_url} target="_blank" rel="noreferrer" className="v2-link">
+                <a href={detail.wiki.wiki_url} target="_blank" rel="noreferrer" className="font-medium text-[color:var(--hmr-accent)] underline underline-offset-2">
                   Wikipedia
                 </a>
               )}
@@ -181,14 +181,14 @@ export default function V2FeatureSheet({ pick, onClose, onFlyTo }: Props) {
           )}
 
           {detail.reports.length > 0 && (
-            <section className="v2-sheet-section">
+            <section className="mt-3 space-y-1.5 [&_h3]:text-[12px] [&_h3]:font-semibold [&_h3]:text-[color:var(--hmr-muted)]">
               <h3>Segnalazioni vicine</h3>
-              <p className="v2-muted">{detail.reports.length} attive in zona</p>
+              <p className="text-[12.5px] leading-snug text-[color:var(--hmr-muted)]">{detail.reports.length} attive in zona</p>
             </section>
           )}
 
-          <section className="v2-sheet-section">
-            <button type="button" className="v2-btn-ghost" onClick={() => setShowAll((v) => !v)}>
+          <section className="mt-3 space-y-1.5 [&_h3]:text-[12px] [&_h3]:font-semibold [&_h3]:text-[color:var(--hmr-muted)]">
+            <button type="button" className="ui-btn ui-btn-sm" onClick={() => setShowAll((v) => !v)}>
               {showAll ? "Nascondi dati" : "Tutti i dati"}
             </button>
             {showAll && (
@@ -203,26 +203,26 @@ export default function V2FeatureSheet({ pick, onClose, onFlyTo }: Props) {
             )}
           </section>
 
-          <div className="v2-sheet-actions">
+          <div className="mt-3 flex flex-wrap gap-2">
             {onFlyTo && (
-              <button type="button" className="v2-btn" onClick={() => onFlyTo(pick.lng, pick.lat)}>
+              <button type="button" className="ui-btn ui-btn-primary" onClick={() => onFlyTo(pick.lng, pick.lat)}>
                 Centra mappa
               </button>
             )}
             {["peak", "saddle", "viewpoint", "alpine_hut", "wilderness_hut"].includes(pick.kind) && (
-              <a href={`/v2/panorama?lat=${pick.lat}&lng=${pick.lng}`} className="v2-btn-ghost">
+              <a href={`/v2/panorama?lat=${pick.lat}&lng=${pick.lng}`} className="ui-btn">
                 Panorama da qui
               </a>
             )}
             {f.osmUrl && (
-              <a href={f.osmUrl} target="_blank" rel="noreferrer" className="v2-btn-ghost">
+              <a href={f.osmUrl} target="_blank" rel="noreferrer" className="ui-btn">
                 OpenStreetMap
               </a>
             )}
             {detail.links
               .filter((l) => l.url && !(l.source === "refuges.info" && detail.refugesInfo))
               .map((l) => (
-                <a key={`${l.source}-${l.url}`} href={l.url!} target="_blank" rel="noreferrer" className="v2-btn-ghost">
+                <a key={`${l.source}-${l.url}`} href={l.url!} target="_blank" rel="noreferrer" className="ui-btn">
                   {l.source}
                 </a>
               ))}

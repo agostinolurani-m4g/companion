@@ -184,7 +184,7 @@ export default function WeatherCharts({ hours, altitudes = [], spans, context, i
               role="tab"
               aria-selected={m === metric}
               onClick={() => setSel(m)}
-              className="ui-chip !min-h-8 !px-2.5 !text-[11.5px]"
+              className="ui-chip"
             >
               {METRIC_LABEL[m]}
             </button>
