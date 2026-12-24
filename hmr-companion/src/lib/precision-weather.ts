@@ -5,6 +5,7 @@
  * parsing Open-Meteo, riassunti): usabile sia dal server sia dal client.
  */
 import { sleepingBagComfortC, summarizeThermal, type DayThermal } from "@/lib/thermal";
+import { cloudLayersFromLevels, PRESSURE_LEVELS_HPA, type CloudLayer, type LevelSample } from "@/lib/visibility";
 
 /** Modelli confrontati: i primi sono ad area limitata (1–2 km, 2–5 giorni), gli ultimi globali. */
 export const PRECISION_MODELS = [
@@ -51,6 +52,13 @@ export type PrecisionHour = {
   uv_index: number | null;
   snowfall_cm: number | null;
   weather_code: number | null;
+  /** Visibilità orizzontale del modello alla quota del punto (m). */
+  visibility_m: number | null;
+  cloud_low_pct: number | null;
+  cloud_mid_pct: number | null;
+  cloud_high_pct: number | null;
+  /** Strati di nube (quote s.l.m.) dall'umidità sui livelli di pressione; null se il modello non li fornisce. */
+  cloud_layers: CloudLayer[] | null;
   /** Minimo e massimo tra i modelli disponibili a quell'ora (null se nessuno). */
   t_min_c: number | null;
   t_max_c: number | null;
@@ -93,6 +101,11 @@ export const PRECISION_HOURLY_VARS = [
   "uv_index",
   "snowfall",
   "weather_code",
+  "visibility",
+  "cloud_cover_low",
+  "cloud_cover_mid",
+  "cloud_cover_high",
+  ...PRESSURE_LEVELS_HPA.flatMap((hPa) => [`relative_humidity_${hPa}hPa`, `temperature_${hPa}hPa`, `geopotential_height_${hPa}hPa`]),
 ] as const;
 
 type OpenMeteoHourly = { time?: string[] } & Record<string, (number | null)[] | string[] | undefined>;
@@ -130,6 +143,17 @@ function numAt(h: OpenMeteoHourly, key: string, i: number): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
+function layersAt(h: OpenMeteoHourly, i: number): CloudLayer[] | null {
+  const levels: LevelSample[] = [];
+  for (const hPa of PRESSURE_LEVELS_HPA) {
+    const heightM = numAt(h, `geopotential_height_${hPa}hPa`, i);
+    const rhPct = numAt(h, `relative_humidity_${hPa}hPa`, i);
+    if (heightM == null || rhPct == null) continue;
+    levels.push({ heightM, rhPct, tempC: numAt(h, `temperature_${hPa}hPa`, i) });
+  }
+  return levels.length >= 2 ? cloudLayersFromLevels(levels) : null;
+}
+
 /** Ore dal JSON della previsione completa; le ore senza temperatura vengono scartate. */
 export function parsePrecisionHourly(j: OpenMeteoPrecisionJson): { hourly: PrecisionHour[]; elevation: number | null } {
   const h = j.hourly;
@@ -155,6 +179,11 @@ export function parsePrecisionHourly(j: OpenMeteoPrecisionJson): { hourly: Preci
       uv_index: numAt(h, "uv_index", i),
       snowfall_cm: numAt(h, "snowfall", i),
       weather_code: numAt(h, "weather_code", i),
+      visibility_m: numAt(h, "visibility", i),
+      cloud_low_pct: numAt(h, "cloud_cover_low", i),
+      cloud_mid_pct: numAt(h, "cloud_cover_mid", i),
+      cloud_high_pct: numAt(h, "cloud_cover_high", i),
+      cloud_layers: layersAt(h, i),
       t_min_c: null,
       t_max_c: null,
       rh_min_pct: null,
