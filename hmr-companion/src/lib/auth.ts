@@ -6,7 +6,6 @@ import {
   getAuthSessionByTokenHash,
   hashAppPassword,
   insertAuthSession,
-  isAmaroMemberUsername,
   pruneAuthSessions,
 } from "@/lib/db";
 
@@ -27,9 +26,6 @@ const FIXED_LOGIN: Readonly<Record<string, string>> = {
 
 /** Solo admin legacy (fallback se DB non ha la riga). */
 export const ADMIN_USERS = new Set(["ago"]);
-
-/** Utenti con accesso beta v2. */
-export const V2_BETA_USERS = new Set(["ago", "ale", "gala", "babbo", "marti"]);
 
 export function normalizeUsername(username: string): string {
   return username.trim().toLowerCase();
@@ -137,11 +133,9 @@ export function isAdminUser(username: string): boolean {
   return ADMIN_USERS.has(u);
 }
 
+/** La v2 è aperta a tutti gli utenti registrati e attivi (il nome resta dai tempi della beta). */
 export function isV2BetaUser(username: string): boolean {
-  const u = normalizeUsername(username);
-  if (!isKnownHmrUser(u)) return false;
-  // I tesserati Amaro entrati dall'area tesserati hanno accesso alla v2.
-  return V2_BETA_USERS.has(u) || isAmaroMemberUsername(u);
+  return isKnownHmrUser(username);
 }
 
 export async function requireAdmin(): Promise<{ email: string } | null> {

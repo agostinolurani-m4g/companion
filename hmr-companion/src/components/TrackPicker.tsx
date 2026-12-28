@@ -20,7 +20,8 @@ type Props = {
   tracks: TrackPickerItem[];
   credits: IngestCreditsInfo;
   isAdmin?: boolean;
-  showV2Beta?: boolean;
+  /** Dentro la sezione Bikepacking della v2: niente testata propria, le tracce si aprono nella v2. */
+  embedded?: boolean;
 };
 
 function formatDate(ts: number): string {
@@ -37,8 +38,9 @@ function creditsLabel(credits: IngestCreditsInfo): string {
   return n === 1 ? "1 credito ingest" : `${n} crediti ingest`;
 }
 
-export default function TrackPicker({ tracks, credits, isAdmin = false, showV2Beta = false }: Props) {
+export default function TrackPicker({ tracks, credits, isAdmin = false, embedded = false }: Props) {
   const router = useRouter();
+  const trackHref = (id: string) => `${embedded ? "/v2/bike/gara" : "/track"}/${encodeURIComponent(id)}`;
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [hmrOfficial, setHmrOfficial] = useState(false);
@@ -135,18 +137,21 @@ export default function TrackPicker({ tracks, credits, isAdmin = false, showV2Be
     if (!ingestDone) return;
     const id = ingestDone.trackId;
     setIngestDone(null);
-    router.push(`/track/${encodeURIComponent(id)}`);
+    router.push(trackHref(id));
     router.refresh();
   };
 
   return (
-    <main className="relative flex h-full min-h-0 flex-col overflow-y-auto">
+    <div className={embedded ? "relative" : "relative flex h-full min-h-0 flex-col overflow-y-auto"}>
       {ingestStartedAt != null ? (
         <IngestProgressOverlay mode="running" startedAt={ingestStartedAt} />
       ) : null}
       {ingestDone ? (
         <IngestProgressOverlay mode="done" result={ingestDone} onOpen={openIngestedTrack} />
       ) : null}
+      {embedded ? (
+        <p className="mb-3 text-xs text-[color:var(--hmr-faint)]">{creditsLabel(creditsState)}</p>
+      ) : (
       <header className="shrink-0 border-b border-[color:var(--hmr-border)]/60 px-4 py-4">
         <h1 className="text-xl font-semibold">HMR Companion</h1>
         <p className="mt-1 text-sm text-[color:var(--hmr-muted)]">
@@ -159,37 +164,14 @@ export default function TrackPicker({ tracks, credits, isAdmin = false, showV2Be
             <span className="text-[color:var(--hmr-muted)]"> · 1 upload = traccia + POI + superficie</span>
           )}
         </p>
-        {showV2Beta ? (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link
-              href="/v2/plan"
-              className="rounded-lg border border-[color:var(--hmr-accent)]/40 bg-[color:var(--hmr-accent)]/10 px-3 py-1.5 text-xs font-medium text-[color:var(--hmr-accent)]"
-            >
-              Beta v2 · Pianifica percorso
-            </Link>
-            <Link
-              href="/v2/me"
-              className="rounded-lg border border-[color:var(--hmr-border)] px-3 py-1.5 text-xs text-[color:var(--hmr-muted)] hover:text-[color:var(--hmr-text)]"
-            >
-              Area personale
-            </Link>
-            {isAdmin ? (
-              <Link
-                href="/v2/admin"
-                className="rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs text-amber-400/90"
-              >
-                Admin utenti
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
       </header>
+      )}
 
-      <div className="flex flex-1 flex-col gap-6 p-4">
+      <div className={embedded ? "flex flex-col gap-4" : "flex flex-1 flex-col gap-6 p-4"}>
         {trackList.length > 0 ? (
           <section>
             <h2 className="mb-3 text-xs font-medium uppercase tracking-wide text-[color:var(--hmr-muted)]">
-              Gare nel database
+              {embedded ? "Le tue tracce" : "Gare nel database"}
             </h2>
             <ul className="grid gap-3 sm:grid-cols-2">
               {trackList.map((t) => (
@@ -219,7 +201,7 @@ export default function TrackPicker({ tracks, credits, isAdmin = false, showV2Be
                   </dl>
                   <div className="mt-auto flex flex-wrap gap-2">
                     <Link
-                      href={`/track/${encodeURIComponent(t.id)}`}
+                      href={trackHref(t.id)}
                       className="rounded-lg bg-[color:var(--hmr-accent)] px-3 py-2 text-xs font-medium text-[color:var(--hmr-bg)]"
                     >
                       Apri
@@ -306,6 +288,7 @@ export default function TrackPicker({ tracks, credits, isAdmin = false, showV2Be
           </form>
         </section>
 
+        {embedded ? null : (
         <section className="text-xs text-[color:var(--hmr-faint)]">
           <button
             type="button"
@@ -324,7 +307,8 @@ TRACK_ID=mia-gara npm run snapshot:surface`}
             </pre>
           ) : null}
         </section>
+        )}
       </div>
-    </main>
+    </div>
   );
 }

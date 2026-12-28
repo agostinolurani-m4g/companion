@@ -154,6 +154,7 @@ export default function MapCore({
   featuresGeoJson,
   pickOutdoorFeatures = false,
   pickMapLabels = false,
+  infoTap,
   controlsTopOffset = 0,
   viewPadding,
   untroddenGeoJson,
@@ -983,6 +984,18 @@ export default function MapCore({
           >
             <Icon name="snow" />
           </button>
+          {infoTap ? (
+            <button
+              type="button"
+              className="ui-icon-btn"
+              onClick={infoTap.onToggle}
+              aria-pressed={infoTap.on}
+              aria-label="Info al tocco"
+              title={infoTap.on ? "Info al tocco: accese. Tocca per spegnerle" : "Info al tocco: spente. Tocca per accenderle"}
+            >
+              <Icon name="info" />
+            </button>
+          ) : null}
           {allow3d ? (
             <button
               type="button"

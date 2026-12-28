@@ -17,7 +17,7 @@ export type V2NavLink = {
 export const V2_NAV_LINKS: readonly V2NavLink[] = [
   { id: "plan", href: "/v2/plan", label: "Pianifica", icon: "route", mobile: true },
   { id: "ski", href: "/v2/scialpinismo", label: "Scialpinismo", short: "Skialp", icon: "ski", mobile: true },
-  { id: "bike", href: "/v2/bike", label: "Bike", icon: "bike", mobile: true },
+  { id: "bike", href: "/v2/bike", label: "Bikepacking", short: "Bike", icon: "bike", mobile: true },
   { id: "trek", href: "/v2/trekking", label: "Trekking", icon: "hike", mobile: true },
   { id: "help", href: "/v2/aiuto", label: "Aiuto qui", icon: "locate", mobile: false },
   { id: "explore", href: "/v2/plan?mode=explore", label: "Esplora", icon: "compass", mobile: false },

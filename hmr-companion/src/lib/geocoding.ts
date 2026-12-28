@@ -140,3 +140,52 @@ export function geocodeToPoi(place: GeocodeResult, kind: PlaceSearchKind): Geoco
     lng: place.lng,
   };
 }
+
+/** Cosa c'è in un punto qualunque della mappa. */
+export type ReversePlace = {
+  /** Nome dell'oggetto sotto il dito (via, edificio, vetta…), se ne ha uno. */
+  name: string | null;
+  /** Comune (o, se manca, la frazione) in cui cade il punto. */
+  locality: string | null;
+  /** Riga di contesto: comune, provincia, paese. */
+  area: string | null;
+  isRoad: boolean;
+};
+
+type NominatimReverse = {
+  error?: string;
+  name?: string;
+  category?: string;
+  address?: Record<string, string>;
+};
+
+export function reversePlaceFromNominatim(r: NominatimReverse): ReversePlace | null {
+  if (r.error || !r.address) return null;
+  const a = r.address;
+  // Prima il comune: le micro-frazioni di OSM spesso non hanno né foto né notizie.
+  const comune = a.village ?? a.town ?? a.city ?? a.municipality ?? null;
+  const locality = comune ?? a.hamlet ?? a.suburb ?? a.county ?? null;
+  const area = [...new Set([comune, a.county, a.state, a.country].filter((x): x is string => !!x))].slice(0, 3).join(", ");
+  return {
+    name: r.name?.trim() || null,
+    locality,
+    area: area || null,
+    isRoad: r.category === "highway",
+  };
+}
+
+export async function reverseNominatim(lat: number, lng: number): Promise<ReversePlace | null> {
+  const url = new URL("https://nominatim.openstreetmap.org/reverse");
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("lat", lat.toFixed(5));
+  url.searchParams.set("lon", lng.toFixed(5));
+  url.searchParams.set("zoom", "17");
+  url.searchParams.set("addressdetails", "1");
+  url.searchParams.set("accept-language", "it");
+  const res = await fetch(url, {
+    headers: { "User-Agent": UA, Accept: "application/json" },
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok) throw new Error(`Nominatim ${res.status}`);
+  return reversePlaceFromNominatim((await res.json()) as NominatimReverse);
+}

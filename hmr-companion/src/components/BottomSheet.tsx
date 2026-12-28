@@ -29,9 +29,9 @@ export type BottomSheetProps = {
 /** Spazio verticale libero sopra la fascia profilo (mobile). */
 function mobileSheetMaxHeight(reserveProfileStrip: boolean): string {
   if (reserveProfileStrip) {
-    return "calc(100dvh - var(--safe-top) - var(--hmr-profile-strip) - var(--safe-bottom) - 0.35rem)";
+    return "calc(var(--hmr-app-h, 100dvh) - var(--safe-top) - var(--hmr-profile-strip) - var(--safe-bottom) - 0.35rem)";
   }
-  return "calc(100dvh - var(--safe-top) - var(--safe-bottom) - 0.35rem)";
+  return "calc(var(--hmr-app-h, 100dvh) - var(--safe-top) - var(--safe-bottom) - 0.35rem)";
 }
 
 /** Altezza foglio (mobile): mai oltre il viewport; in espanso il contenuto scrolla. */
@@ -131,7 +131,7 @@ export default function BottomSheet({
     return (
       <div
         ref={rootRef}
-        className="pointer-events-auto fixed left-0 top-0 z-20 flex h-[100dvh] max-h-[100dvh] w-[var(--hmr-rail-width)] max-w-[var(--hmr-rail-width)] flex-col border-r border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] shadow-[16px_0_48px_rgba(0,0,0,0.45)]"
+        className="pointer-events-auto fixed left-0 top-0 z-20 flex h-[var(--hmr-app-h,100dvh)] max-h-[var(--hmr-app-h,100dvh)] w-[var(--hmr-rail-width)] max-w-[var(--hmr-rail-width)] flex-col border-r border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] shadow-[16px_0_48px_rgba(0,0,0,0.45)]"
         style={{
           paddingLeft: "var(--safe-left, env(safe-area-inset-left, 0px))",
         }}

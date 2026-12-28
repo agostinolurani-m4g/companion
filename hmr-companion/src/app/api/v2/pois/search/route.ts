@@ -7,16 +7,11 @@ import {
   bboxKeysForPoiCategories,
   clampPoiHarvestBbox,
   clampPoiHarvestRadiusM,
-  classifyOsm,
-  osmDescriptionFromTags,
-  osmImageFromTags,
-  osmOpeningHoursFromTags,
-  osmPhoneFromTags,
-  osmWebsiteFromTags,
   OverpassError,
   type ViewBbox,
 } from "@/lib/overpass";
 import { getPoiTypesAround, getPoiTypesInBbox } from "@/lib/poi-source";
+import { poisFromNodes } from "@/lib/v2-search-poi";
 
 export const runtime = "nodejs";
 
@@ -48,36 +43,6 @@ type Body = {
   categories?: string[];
 };
 
-function poisFromNodes(
-  nodes: Awaited<ReturnType<typeof getPoiTypesAround>>["nodes"],
-  filterCategories: PoiCategory[] | null
-): V2SearchPoi[] {
-  const pois: V2SearchPoi[] = [];
-  for (const n of nodes) {
-    if (n.lat == null || n.lon == null) continue;
-    const tags = n.tags ?? {};
-    const klass = classifyOsm(tags);
-    if (!klass) continue;
-    if (filterCategories && !filterCategories.includes(klass.category)) continue;
-    pois.push({
-      id: `${n.type}:${n.id}`,
-      name: tags.name ?? tags["name:en"] ?? tags["name:el"] ?? null,
-      category: klass.category,
-      sub_kind: klass.sub_kind,
-      lat: n.lat,
-      lng: n.lon,
-      image: osmImageFromTags(tags),
-      description: osmDescriptionFromTags(tags),
-      phone: osmPhoneFromTags(tags),
-      website: osmWebsiteFromTags(tags),
-      opening_hours: osmOpeningHoursFromTags(tags),
-      wikidata: tags.wikidata?.trim() || null,
-      wikipedia: tags.wikipedia?.trim() || tags["wikipedia:en"]?.trim() || tags["wikipedia:it"]?.trim() || null,
-    });
-  }
-  return pois;
-}
-
 export type V2SearchPoi = {
   id: string;
   name: string | null;
@@ -92,6 +57,9 @@ export type V2SearchPoi = {
   opening_hours?: string | null;
   wikidata?: string | null;
   wikipedia?: string | null;
+  /** Solo per la ricerca lungo la traccia: km dalla partenza e distanza dal percorso. */
+  along_km?: number;
+  dist_m?: number;
 };
 
 export async function POST(req: Request) {

@@ -14,6 +14,7 @@ type Body = {
   image?: string | null;
   wikidata?: string | null;
   wikipedia?: string | null;
+  areaName?: string | null;
 };
 
 export async function POST(req: Request, ctx: Ctx) {
@@ -43,6 +44,7 @@ export async function POST(req: Request, ctx: Ctx) {
       wikidata: body.wikidata ?? null,
       wikipedia: body.wikipedia ?? null,
       mapillaryToken,
+      areaName: body.areaName === undefined ? undefined : typeof body.areaName === "string" ? body.areaName.slice(0, 120) : null,
     });
     return NextResponse.json({ ok: true, id, ...details, mapillary: Boolean(mapillaryToken) });
   } catch (e) {

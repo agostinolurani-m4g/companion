@@ -1,21 +1,15 @@
-import { notFound } from "next/navigation";
-import HmrApp from "@/components/HmrApp";
+import { redirect } from "next/navigation";
 import LoginGate from "@/components/LoginGate";
 import { getCurrentSessionEmail } from "@/lib/auth";
-import { loadTrackPayload } from "@/lib/load-track-payload";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 type Props = { params: Promise<{ id: string }> };
 
+/** Indirizzo storico: la traccia vive nella sezione Bikepacking della v2. */
 export default async function TrackPage({ params }: Props) {
-  const sessionEmail = await getCurrentSessionEmail();
-  if (!sessionEmail) return <LoginGate />;
-
+  if (!(await getCurrentSessionEmail())) return <LoginGate />;
   const { id } = await params;
-  const initial = loadTrackPayload(id);
-  if (!initial) notFound();
-
-  return <HmrApp sessionEmail={sessionEmail} initial={initial} />;
+  redirect(`/v2/bike/gara/${encodeURIComponent(id)}`);
 }
