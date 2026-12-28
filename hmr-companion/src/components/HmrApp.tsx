@@ -120,6 +120,7 @@ function MapChromeControls({
   isPlanMobile = false,
   fieldSurveyMode = false,
   onToggleFieldSurvey,
+  homeHref,
 }: {
   variant: "overlay" | "rail";
   lengthKm: number;
@@ -151,6 +152,8 @@ function MapChromeControls({
   isPlanMobile?: boolean;
   fieldSurveyMode?: boolean;
   onToggleFieldSurvey?: () => void;
+  /** Elenco tracce a cui torna "Gare". */
+  homeHref: string;
 }) {
   const popMenuLeft =
     variant === "rail" ? "left-0 right-auto" : "left-0 right-auto max-sm:max-w-[min(11rem,calc(100vw-1.5rem))]";
@@ -279,7 +282,7 @@ function MapChromeControls({
               className={`flex shrink-0 flex-wrap items-center gap-1 ${variant === "rail" ? "" : "max-sm:basis-full max-sm:justify-end sm:ml-auto"}`}
             >
               <Link
-                href="/"
+                href={homeHref}
                 className="hmr-chip hmr-chip-off max-sm:!min-h-[26px] max-sm:!px-1.5 max-sm:!py-0 max-sm:!text-[8px] sm:min-h-0 sm:px-2 sm:py-0.5 sm:text-[9px]"
                 title="Torna alla selezione gare"
               >
@@ -339,12 +342,14 @@ export default function HmrApp({
   sessionEmail,
   initialTab = "dashboard",
   initialRaceActive = false,
+  homeHref = "/",
 }: {
   initial: TrackPayload;
   sessionEmail: string;
   initialTab?: Tab;
   /** Es. `/race`: attiva subito modalità Race su mobile stretto. */
   initialRaceActive?: boolean;
+  homeHref?: string;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [snap, setSnap] = useState<SheetSnap>("peek");
@@ -1086,6 +1091,7 @@ export default function HmrApp({
     elevGainM: initial.elev_gain_m,
     elevLossM: initial.elev_loss_m,
     sessionEmail,
+    homeHref,
     surfaceKm: surfaceKmSummary,
     showSections,
     onToggleSections: () => setShowSections((v) => !v),
@@ -1120,9 +1126,9 @@ export default function HmrApp({
   return (
     <main
       className="relative w-full min-w-0 overflow-x-hidden"
-      style={{ height: "100dvh" }}
+      style={{ height: "var(--hmr-app-h, 100dvh)" }}
     >
-      <div className="absolute inset-0 overflow-hidden" style={{ height: "100dvh" }}>
+      <div className="absolute inset-0 overflow-hidden" style={{ height: "var(--hmr-app-h, 100dvh)" }}>
         <MapView
           coords={initial.coords}
           bbox={initial.bbox}

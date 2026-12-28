@@ -15,7 +15,14 @@ export type PoiDetailsResult = {
   photos: string[];
   extract: string | null;
   wiki_url: string | null;
+  /** Nessuna foto del punto: quelle mostrate sono della zona (raggio largo). */
+  photosNearby?: boolean;
+  /** Il testo parla del comune, non del punto: qui il suo nome. */
+  extractAbout?: string | null;
 };
+
+/** Raggio di ripiego per le foto quando attorno al punto non ce ne sono. */
+const AREA_PHOTO_RADIUS_M = 5000;
 
 type MlyImage = {
   id: string;
@@ -196,6 +203,8 @@ export async function buildPoiDetails(opts: {
   wikidata?: string | null;
   wikipedia?: string | null;
   mapillaryToken?: string | null;
+  /** Punto qualunque: se non si trova nulla di suo, si usano foto della zona e voce del comune. */
+  areaName?: string | null;
 }): Promise<PoiDetailsResult> {
   const photos: string[] = [];
   const addPhoto = (url: string | null | undefined) => {
@@ -220,6 +229,15 @@ export async function buildPoiDetails(opts: {
       wikiRef = { lang: byName.lang, title: byName.title };
     }
   }
+  let extractAbout: string | null = null;
+  if (!wiki.wiki_url && opts.areaName?.trim() && opts.areaName !== opts.name) {
+    const area = await findWikipediaByName({ name: opts.areaName, lat: opts.lat, lng: opts.lng });
+    if (area) {
+      // Solo il testo: le foto della voce sono del paese, non del punto.
+      wiki = { extract: area.extract, image: null, wiki_url: area.wiki_url };
+      extractAbout = area.title;
+    }
+  }
   addPhoto(wiki.image);
 
   const radius = opts.photoRadiusM ?? 300;
@@ -239,9 +257,17 @@ export async function buildPoiDetails(opts: {
   for (const u of commons) addPhoto(u);
   for (const u of mly) addPhoto(u);
 
+  let photosNearby = false;
+  if (photos.length === 0 && opts.areaName !== undefined) {
+    for (const u of await commonsPhotosAround(opts.lat, opts.lng, AREA_PHOTO_RADIUS_M, 6)) addPhoto(u);
+    photosNearby = photos.length > 0;
+  }
+
   return {
     photos: photos.slice(0, 12),
     extract: wiki.extract,
     wiki_url: wiki.wiki_url,
+    photosNearby,
+    extractAbout,
   };
 }

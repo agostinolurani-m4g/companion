@@ -14,7 +14,11 @@ import {
 } from "@/lib/sections";
 import { SPORTS, type UserRouteActivity } from "@/lib/sports";
 
-type Props = { sectionId: Exclude<SectionId, "ski"> };
+type Props = {
+  sectionId: Exclude<SectionId, "ski">;
+  /** Tracce e gare (ex v1): elenco, upload GPX e app da campo. */
+  tracks?: React.ReactNode;
+};
 
 type SavedRoute = {
   id: string;
@@ -39,7 +43,7 @@ function CardTitle({ children }: { children: React.ReactNode }) {
   return <h2 className="ui-eyebrow mb-2 mt-6">{children}</h2>;
 }
 
-export default function V2SectionHome({ sectionId }: Props) {
+export default function V2SectionHome({ sectionId, tracks }: Props) {
   const section = SECTIONS[sectionId];
   const sports = useMemo(() => sectionSports(sectionId), [sectionId]);
   const [routes, setRoutes] = useState<SavedRoute[] | null>(null);
@@ -104,6 +108,16 @@ export default function V2SectionHome({ sectionId }: Props) {
           ))}
         </div>
       </div>
+
+      {tracks ? (
+        <section id="tracce" className="scroll-mt-4">
+          <CardTitle>Tracce e gare</CardTitle>
+          <p className="mb-3 text-sm text-[color:var(--hmr-muted)]">
+            Carichi il GPX e hai &quot;qui e ora&quot;, rifornimenti lungo la traccia, checkpoint, piano gara e orari stimati mentre pedali.
+          </p>
+          {tracks}
+        </section>
+      ) : null}
 
       <CardTitle>Su più giorni</CardTitle>
       <div className="ui-card p-4">
@@ -184,21 +198,6 @@ export default function V2SectionHome({ sectionId }: Props) {
                 className="ui-btn min-h-[44px]"
               >
                 Acqua e officine sulla mappa
-              </Link>
-            </div>
-          </div>
-
-          <CardTitle>Gara o evento</CardTitle>
-          <div className="ui-card p-4">
-            <p className="text-sm">
-              Carichi la traccia della gara e hai &quot;qui e ora&quot;, rifornimenti, checkpoint e orari stimati mentre pedali.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Link href="/" className="ui-btn min-h-[44px]">
-                Tracce e carica GPX
-              </Link>
-              <Link href="/race" className="ui-btn min-h-[44px]">
-                Hellenic Mountain Race
               </Link>
             </div>
           </div>

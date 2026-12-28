@@ -26,7 +26,7 @@ export const SECTIONS: Record<SectionId, SectionConfig> = {
   bike: {
     id: "bike",
     href: "/v2/bike",
-    title: "Bike",
+    title: "Bikepacking",
     subtitle: "Ultra cycling e bikepacking: gravel e MTB lontano dalle strade battute.",
     primary: ["gravel", "mtb", "bikepacking"],
     secondary: ["road"],

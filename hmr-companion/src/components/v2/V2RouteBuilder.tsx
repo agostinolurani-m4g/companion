@@ -16,7 +16,9 @@ import V2RoutePopularity, {
 } from "@/components/v2/V2RoutePopularity";
 import V2SkiRouteBanner from "@/components/v2/V2SkiRouteBanner";
 import V2PlanMap, { type V2MapClickTarget, type V2Waypoint } from "@/components/v2/V2PlanMap";
-import V2PoiBanner, { targetFromMapPlace, targetFromSearchPoi } from "@/components/v2/V2PoiBanner";
+import V2PoisAlongPanel from "@/components/v2/V2PoisAlongPanel";
+import { usePoisAlong } from "@/lib/use-pois-along";
+import V2PoiBanner, { targetFromMapPlace, targetFromMapPoint, targetFromSearchPoi } from "@/components/v2/V2PoiBanner";
 import V2AlongMediaPanel, { useAlongMedia } from "@/components/v2/V2AlongMediaPanel";
 import { photosToGeoJson } from "@/lib/photo-geo";
 import V2WaypointList from "@/components/v2/V2WaypointList";
@@ -130,6 +132,8 @@ type PlanTab = "route" | "outing" | "nearby" | "conditions";
 
 const POI_RADIUS_PRESETS: PoiKindMeta[] = SEARCH_KINDS;
 const POI_SEARCH_RADIUS_M = 3000;
+/** Voci in elenco (sulla mappa ci sono tutti): lungo la traccia servono anche i km finali. */
+const POI_LIST_MAX = 150;
 /** Larghezza card desktop + margini (allineare con MapPanel). */
 const DESKTOP_PANEL_SPACE = DESKTOP_PANEL_W;
 const DESKTOP_PROFILE_H = 150;
@@ -181,6 +185,11 @@ function applyInsertInRoute(
   if (wps.length === 1) return [...wps, p];
   const { index } = insertIndexForPoint(wps, p, route);
   return [...wps.slice(0, index), p, ...wps.slice(index)];
+}
+
+/** Punto della mappa senza etichetta: la scheda ne cerca nome e foto. */
+function mapPointPlace(p: { lng: number; lat: number }): V2MapPlacePick & { point: true } {
+  return { id: `pt:${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, name: "", kindLabel: "Punto sulla mappa", lng: p.lng, lat: p.lat, point: true };
 }
 
 function bboxOfCoords(coords: [number, number][]): [number, number, number, number] | null {
@@ -272,8 +281,32 @@ export default function V2RouteBuilder({ username }: Props) {
   const { reports, reportsGeoJson } = useFieldReportsOnMap(mapViewport);
   const [outdoorGroupFilter, setOutdoorGroupFilter] = useState<OutdoorGroup[] | null>(null);
   const [selectedFeature, setSelectedFeature] = useState<V2OutdoorFeaturePick | null>(null);
-  const [selectedPlace, setSelectedPlace] = useState<V2MapPlacePick | null>(null);
-  const placeTarget = useMemo(() => (selectedPlace ? targetFromMapPlace(selectedPlace) : null), [selectedPlace]);
+  /** Luogo toccato: etichetta della mappa oppure un punto qualunque (`point`, senza nome). */
+  const [selectedPlace, setSelectedPlace] = useState<(V2MapPlacePick & { point?: boolean }) | null>(null);
+  const placeTarget = useMemo(
+    () => (selectedPlace ? (selectedPlace.point ? targetFromMapPoint(selectedPlace) : targetFromMapPlace(selectedPlace)) : null),
+    [selectedPlace],
+  );
+  const [notice, setNotice] = useState<string | null>(null);
+  /** Info al tocco (foto, nome, notizie): si spegne dai controlli della mappa; mai su scialpinismo. */
+  const [infoTapPref, setInfoTapPref] = useState(true);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("v2.infoTap") === "0") setInfoTapPref(false);
+    } catch {}
+  }, []);
+  const infoTapAvailable = (isExplore ? explore.activity : activity) !== "ski";
+  const infoTapOn = infoTapAvailable && infoTapPref;
+  const toggleInfoTap = useCallback(() => {
+    const next = !infoTapPref;
+    setInfoTapPref(next);
+    if (!next) setSelectedPlace(null);
+    setNotice(next ? "Info al tocco accese: foto e notizie del punto" : "Info al tocco spente: ogni tocco aggiunge un punto");
+    setTimeout(() => setNotice(null), 2500);
+    try {
+      localStorage.setItem("v2.infoTap", next ? "1" : "0");
+    } catch {}
+  }, [infoTapPref]);
   // I gruppi selezionati non filtrano più i dati: evidenziano i loro pallini sulla mappa.
   // In Esplora i punti si caricano solo se ne è stato scelto qualche tipo (filtri "Punti utili" o ?poi=).
   const explorePoiGroups = useMemo(() => poiKindGroups(explore.poiKinds), [explore.poiKinds]);
@@ -293,7 +326,6 @@ export default function V2RouteBuilder({ username }: Props) {
   const [poiBusy, setPoiBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [visibility, setVisibility] = useState<UserRouteVisibility>("private");
   const [confirm, confirmDialog] = useConfirm();
@@ -667,8 +699,16 @@ export default function V2RouteBuilder({ username }: Props) {
 
   /* ─────────────── Interazione mappa ─────────────── */
   const onMapInteraction = useCallback((target: V2MapClickTarget) => {
-    // Mentre si traccia, un'etichetta della mappa (paese, vetta…) vale come un punto qualunque
-    // (con il suo nome): niente scheda informativa che copre la mappa e blocca il percorso.
+    // Info al tocco: scheda con foto e notizie; da lì si parte, si arriva o si aggiunge una tappa.
+    if (infoTapOn && (target.kind === "map" || target.kind === "place")) {
+      setSelectedFeature(null);
+      setMapAction(null);
+      setSelectedWaypointIndex(null);
+      setSelectedPlace(target.kind === "place" ? target.place : mapPointPlace(target));
+      return;
+    }
+    // Info spente: un'etichetta della mappa (paese, vetta…) vale come un punto qualunque
+    // (con il suo nome) e il tocco disegna subito.
     if (target.kind === "map" || target.kind === "place") {
       const pt =
         target.kind === "place"
@@ -702,6 +742,7 @@ export default function V2RouteBuilder({ username }: Props) {
       return;
     }
     if (target.kind === "waypoint") {
+      setSelectedPlace(null);
       setSelectedWaypointIndex(target.index);
       setMapAction({ kind: "waypoint", index: target.index, lng: target.lng, lat: target.lat });
       return;
@@ -714,19 +755,20 @@ export default function V2RouteBuilder({ username }: Props) {
     }
     setSelectedPlace(null);
     setMapAction({ kind: "poi", poi: target.poi });
-  }, [commitWaypoints]);
+  }, [commitWaypoints, infoTapOn]);
 
   const exploreOnMap = explore.onMapInteraction;
   const onExploreMapInteraction = useCallback(
     (target: V2MapClickTarget) => {
-      if (target.kind === "place") {
-        setSelectedPlace(target.place);
+      const picking = explore.reportMode || explore.highlightMode;
+      if (infoTapOn && !picking && (target.kind === "place" || target.kind === "map")) {
+        setSelectedPlace(target.kind === "place" ? target.place : mapPointPlace(target));
         return;
       }
       setSelectedPlace(null);
       exploreOnMap(target);
     },
-    [exploreOnMap],
+    [exploreOnMap, infoTapOn, explore.reportMode, explore.highlightMode],
   );
 
   const toggleOutdoorGroup = useCallback((grp: OutdoorGroup) => {
@@ -928,6 +970,7 @@ export default function V2RouteBuilder({ username }: Props) {
     });
     flyKeyRef.current += 1;
     setFlyTo({ lng: place.lng, lat: place.lat, zoom: 14, key: flyKeyRef.current });
+    setSelectedPlace(null);
     setMapAction({ kind: "poi", poi });
     setSelectedWaypointIndex(null);
     setErr(null);
@@ -946,7 +989,14 @@ export default function V2RouteBuilder({ username }: Props) {
   }, [mapViewport, waypoints, mapCenter]);
 
   /* ─────────────── Ricerca POI ─────────────── */
+  const showAlongPois = useCallback((found: V2SearchPoi[]) => {
+    setPoiSearchCenter(null);
+    setPoiSearchBbox(null);
+    setPois(found);
+  }, []);
+  const poisAlong = usePoisAlong(isExplore ? null : routeCoords, showAlongPois);
   const searchPoisAtByKind = async (lng: number, lat: number, kind: PoiKindMeta) => {
+    poisAlong.stop();
     setPoiBusy(true);
     setErr(null);
     setPoiSearchBbox(null);
@@ -971,6 +1021,7 @@ export default function V2RouteBuilder({ username }: Props) {
   };
 
   const searchPoisAt = async (lng: number, lat: number, categories: PoiCategory[]) => {
+    poisAlong.stop();
     setPoiBusy(true);
     setErr(null);
     setPoiSearchBbox(null);
@@ -1003,6 +1054,7 @@ export default function V2RouteBuilder({ username }: Props) {
       setErr("Seleziona almeno una categoria.");
       return;
     }
+    poisAlong.stop();
     setPoiBusy(true);
     setErr(null);
     setPoiSearchCenter(null);
@@ -1056,6 +1108,7 @@ export default function V2RouteBuilder({ username }: Props) {
   };
 
   const clearPois = () => {
+    poisAlong.stop();
     setPois([]);
     setPoiSearchCenter(null);
     setPoiSearchBbox(null);
@@ -1425,7 +1478,11 @@ export default function V2RouteBuilder({ username }: Props) {
   }, [hoverKm, hasProfile, profileCoords]);
 
   const pendingPoint =
-    mapAction?.kind === "new_point" || mapAction?.kind === "outing_point" || mapAction?.kind === "replace_track" ? { lng: mapAction.lng, lat: mapAction.lat } : null;
+    mapAction?.kind === "new_point" || mapAction?.kind === "outing_point" || mapAction?.kind === "replace_track"
+      ? { lng: mapAction.lng, lat: mapAction.lat }
+      : infoTapOn && selectedPlace?.point
+        ? { lng: selectedPlace.lng, lat: selectedPlace.lat }
+        : null;
 
   const insertPreview = useMemo(() => {
     if (!mapAction || mapAction.kind === "waypoint" || mapAction.kind === "outing_point" || mapAction.kind === "replace_track") return null;
@@ -1444,7 +1501,9 @@ export default function V2RouteBuilder({ username }: Props) {
       ? { lng: mapAction.lng, lat: mapAction.lat }
       : mapAction?.kind === "poi"
         ? { lng: mapAction.poi.lng, lat: mapAction.poi.lat }
-        : null;
+        : infoTapOn && selectedPlace
+          ? { lng: selectedPlace.lng, lat: selectedPlace.lat }
+          : null;
 
   const mapActivity = isExplore ? (explore.activity === "all" ? "hike" : explore.activity) : activity;
   const sport = SPORTS[activity];
@@ -1505,9 +1564,9 @@ export default function V2RouteBuilder({ username }: Props) {
                 Calcolo il percorso…
               </>
             ) : waypoints.length === 1 ? (
-              "Partenza fissata. Tocca la mappa per aggiungere l'arrivo."
+              infoTapOn ? "Partenza fissata. Tocca un punto e scegli «Arrivo qui»." : "Partenza fissata. Tocca la mappa per aggiungere l'arrivo."
             ) : (
-              "Tocca la mappa per fissare la partenza."
+              infoTapOn ? "Tocca un punto e scegli «Parti da qui»." : "Tocca la mappa per fissare la partenza."
             )}
           </p>
         )}
@@ -1620,6 +1679,54 @@ export default function V2RouteBuilder({ username }: Props) {
         ) : null}
       </div>
     </div>
+  );
+
+  /** Elenco dei punti trovati: sta sotto la ricerca che li ha prodotti. */
+  const poiResults = (
+            <>
+              <SectionTitle
+                right={
+                  <button type="button" onClick={clearPois} className="text-[12px] font-semibold text-[color:var(--hmr-accent)]">
+                    Nascondi
+                  </button>
+                }
+              >
+                Risultati · {pois.length}
+              </SectionTitle>
+              <ul className="-mx-1 space-y-0.5">
+                {pois.slice(0, POI_LIST_MAX).map((p) => {
+                  const kindMeta = resolvePoiKind(p.category, p.sub_kind);
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedPlace(null);
+                          setMapAction({ kind: "poi", poi: p });
+                          flyKeyRef.current += 1;
+                          setFlyTo({ lng: p.lng, lat: p.lat, zoom: Math.max(14, mapZoom), key: flyKeyRef.current });
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-[color:var(--hmr-elev)]"
+                      >
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-white/70" style={{ background: kindMeta.color }} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-semibold">{p.name ?? kindMeta.label}</span>
+                          <span className="block truncate text-[11.5px] text-[color:var(--hmr-faint)]">
+                            {p.along_km != null ? `km ${p.along_km.toFixed(1)} · ` : ""}
+                            {kindMeta.label}
+                            {p.dist_m != null ? ` · ${p.dist_m < 20 ? "sulla traccia" : `a ${p.dist_m} m`}` : ""}
+                          </span>
+                        </span>
+                        <Icon name="chevronRight" size={16} className="text-[color:var(--hmr-faint)]" />
+                      </button>
+                    </li>
+                  );
+                })}
+                {pois.length > POI_LIST_MAX ? (
+                  <li className="px-2 py-1 text-[12px] text-[color:var(--hmr-faint)]">+ altri {pois.length - POI_LIST_MAX} sulla mappa</li>
+                ) : null}
+              </ul>
+            </>
   );
 
   const tabs: { id: PlanTab; label: string; badge?: number }[] = [
@@ -2073,6 +2180,14 @@ export default function V2RouteBuilder({ username }: Props) {
 
       {tab === "nearby" ? (
         <div className="v2-anim-in">
+          {hasRoute ? (
+            <>
+              <SectionTitle>Lungo la traccia</SectionTitle>
+              <V2PoisAlongPanel along={poisAlong} />
+              {poisAlong.active && pois.length > 0 ? poiResults : null}
+            </>
+          ) : null}
+
           {groupCounts.length > 0 || outdoorBusy ? (
             <>
               <SectionTitle>Sulla mappa</SectionTitle>
@@ -2149,47 +2264,7 @@ export default function V2RouteBuilder({ username }: Props) {
             </button>
           </div>
 
-          {pois.length > 0 ? (
-            <>
-              <SectionTitle
-                right={
-                  <button type="button" onClick={clearPois} className="text-[12px] font-semibold text-[color:var(--hmr-accent)]">
-                    Nascondi
-                  </button>
-                }
-              >
-                Risultati · {pois.length}
-              </SectionTitle>
-              <ul className="-mx-1 space-y-0.5">
-                {pois.slice(0, 40).map((p) => {
-                  const kindMeta = resolvePoiKind(p.category, p.sub_kind);
-                  return (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMapAction({ kind: "poi", poi: p });
-                          flyKeyRef.current += 1;
-                          setFlyTo({ lng: p.lng, lat: p.lat, zoom: Math.max(14, mapZoom), key: flyKeyRef.current });
-                        }}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-[color:var(--hmr-elev)]"
-                      >
-                        <span className="h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-white/70" style={{ background: kindMeta.color }} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-semibold">{p.name ?? kindMeta.label}</span>
-                          <span className="block truncate text-[11.5px] text-[color:var(--hmr-faint)]">{kindMeta.label}</span>
-                        </span>
-                        <Icon name="chevronRight" size={16} className="text-[color:var(--hmr-faint)]" />
-                      </button>
-                    </li>
-                  );
-                })}
-                {pois.length > 40 ? (
-                  <li className="px-2 py-1 text-[12px] text-[color:var(--hmr-faint)]">+ altri {pois.length - 40} sulla mappa</li>
-                ) : null}
-              </ul>
-            </>
-          ) : null}
+          {!poisAlong.active && pois.length > 0 ? poiResults : null}
         </div>
       ) : null}
 
@@ -2268,13 +2343,14 @@ export default function V2RouteBuilder({ username }: Props) {
           fitTo={isExplore ? null : fitTo}
           hoverPoint={isExplore ? null : hoverPoint}
           viewPadding={viewPadding}
-          busy={routing || poiBusy || (isExplore && explore.busy)}
+          busy={routing || poiBusy || poisAlong.busy || (isExplore && explore.busy)}
           mapSport={mapActivity}
           reportsGeoJson={isExplore ? (explore.reportsVisible ? explore.reportsGeoJson : null) : reportsGeoJson}
           featuresGeoJson={isExplore ? explorePoiGeoJson : featuresGeoJson}
           initialOverlays={isExplore ? undefined : sectionOverlayIds}
           pickOutdoorFeatures
           pickMapLabels={!isExplore || !explore.reportMode}
+          infoTap={infoTapAvailable ? { on: infoTapOn, onToggle: toggleInfoTap } : undefined}
           untroddenGeoJson={isExplore ? null : untroddenGeo}
           exploreGeoJson={isExplore ? explore.displayGeoJson : undefined}
           routeMarkersGeoJson={isExplore ? explore.routeMarkersGeoJson : undefined}
@@ -2585,7 +2661,7 @@ export default function V2RouteBuilder({ username }: Props) {
           </div>
         ) : null}
 
-        {placeTarget && selectedPlace ? (
+        {placeTarget && selectedPlace && infoTapOn ? (
           <V2PoiBanner
             target={placeTarget}
             sport={mapActivity}
@@ -2593,7 +2669,7 @@ export default function V2RouteBuilder({ username }: Props) {
             onInsertInRoute={
               !isExplore && !outingMode && waypoints.length >= 2
                 ? () => {
-                    insertInRoute(selectedPlace.lng, selectedPlace.lat, selectedPlace.name);
+                    insertInRoute(selectedPlace.lng, selectedPlace.lat, selectedPlace.name || undefined);
                     setSelectedPlace(null);
                   }
                 : undefined
@@ -2601,7 +2677,12 @@ export default function V2RouteBuilder({ username }: Props) {
             onSetDestination={
               !isExplore && !outingMode
                 ? () => {
-                    setNewDestination(selectedPlace.lng, selectedPlace.lat, selectedPlace.name);
+                    if (waypoints.length === 0 && importedTrackRef.current) {
+                      // Traccia importata: sostituirla richiede una conferma esplicita.
+                      setMapAction({ kind: "replace_track", lng: selectedPlace.lng, lat: selectedPlace.lat, label: selectedPlace.name || undefined });
+                    } else {
+                      setNewDestination(selectedPlace.lng, selectedPlace.lat, selectedPlace.name || undefined);
+                    }
                     setSelectedPlace(null);
                   }
                 : undefined
@@ -2612,13 +2693,13 @@ export default function V2RouteBuilder({ username }: Props) {
                 ? () => {
                     outingDraft.addStop({
                       kind: "bivouac",
-                      name: selectedPlace.name,
+                      name: selectedPlace.name || "Punto sulla mappa",
                       lng: selectedPlace.lng,
                       lat: selectedPlace.lat,
                       overnight: true,
                       ref: `place:${selectedPlace.id}`,
                     });
-                    setNotice(`Aggiunto alla gita: Dormo a ${selectedPlace.name}`);
+                    setNotice(`Aggiunto alla gita: Dormo a ${selectedPlace.name || "questo punto"}`);
                     setTimeout(() => setNotice(null), 2400);
                     setSelectedPlace(null);
                   }
@@ -2629,13 +2710,13 @@ export default function V2RouteBuilder({ username }: Props) {
                 ? () => {
                     outingDraft.addStop({
                       kind: "restaurant",
-                      name: selectedPlace.name,
+                      name: selectedPlace.name || "Punto sulla mappa",
                       lng: selectedPlace.lng,
                       lat: selectedPlace.lat,
                       overnight: false,
                       ref: `place:${selectedPlace.id}`,
                     });
-                    setNotice(`Aggiunto alla gita: Mangio a ${selectedPlace.name}`);
+                    setNotice(`Aggiunto alla gita: Mangio a ${selectedPlace.name || "questo punto"}`);
                     setTimeout(() => setNotice(null), 2400);
                     setSelectedPlace(null);
                   }
@@ -2646,12 +2727,12 @@ export default function V2RouteBuilder({ username }: Props) {
                 ? () => {
                     outingDraft.addStop({
                       kind: "viewpoint",
-                      name: selectedPlace.name,
+                      name: selectedPlace.name || "Punto sulla mappa",
                       lng: selectedPlace.lng,
                       lat: selectedPlace.lat,
                       ref: `place:${selectedPlace.id}`,
                     });
-                    setNotice(`Aggiunto alla gita: ${selectedPlace.name}`);
+                    setNotice(`Aggiunto alla gita: ${selectedPlace.name || "questo punto"}`);
                     setTimeout(() => setNotice(null), 2200);
                     setSelectedPlace(null);
                   }

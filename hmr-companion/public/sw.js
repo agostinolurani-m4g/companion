@@ -118,6 +118,8 @@ async function networkFirst(event, req, cacheName, max) {
   } catch {
     const cache = await openCache(cacheName);
     const hit = (await cache.match(req)) || (await caches.match(req));
+    // "/" rimanda alla v2: il browser rifiuta una risposta gia' rediretta su una navigazione, serve un redirect vero.
+    if (hit && hit.redirected && req.mode === "navigate") return Response.redirect(hit.url);
     if (hit) return hit;
     throw new Error("offline-no-cache");
   }

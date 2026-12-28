@@ -108,6 +108,8 @@ export type V2PlanMapProps = {
   pickOutdoorFeatures?: boolean;
   /** Le etichette della mappa base (vette, paesi, laghi…) sono cliccabili per le info. */
   pickMapLabels?: boolean;
+  /** "Info al tocco": stato e interruttore tra i controlli mappa (assente = funzione non disponibile). */
+  infoTap?: { on: boolean; onToggle: () => void };
   /** Tratti del percorso mai percorsi dalla community (tratteggio arancio). */
   untroddenGeoJson?: GeoJSON.FeatureCollection | null;
 };

@@ -6,6 +6,8 @@ import type { V2MapPlacePick } from "@/components/v2/map/types";
 import type { PoiCategory } from "@/lib/db";
 import { resolvePoiKind } from "@/lib/categories";
 import { googleMapsNameNearUrl, googleMapsPointUrl } from "@/lib/gmaps-url";
+import { demElevations } from "@/lib/dem-sample";
+import type { ReversePlace } from "@/lib/geocoding";
 import { SPORTS, type UserRouteActivity } from "@/lib/sports";
 
 /** Qualsiasi cosa cliccabile sulla mappa di cui mostrare info: POI di ricerca o etichetta della mappa base. */
@@ -30,7 +32,27 @@ export type PoiBannerTarget = {
   wikipedia?: string | null;
   /** Raggio (m) per le foto georeferenziate: largo per vette e paesi. */
   photoRadiusM?: number;
+  /** Punto qualunque della mappa: nome e quota si cercano all'apertura. */
+  lookup?: boolean;
+  /** Comune del punto (solo con `lookup`): ripiego per testo e foto. */
+  areaName?: string | null;
 };
+
+/** Punto toccato dove la mappa non ha un'etichetta. */
+export function targetFromMapPoint(p: { lng: number; lat: number }): PoiBannerTarget {
+  return {
+    id: `pt:${p.lat.toFixed(4)},${p.lng.toFixed(4)}`,
+    name: null,
+    lat: p.lat,
+    lng: p.lng,
+    kindLabel: "Punto sulla mappa",
+    kindColor: "#64748b",
+    category: null,
+    sub_kind: "punto sulla mappa",
+    photoRadiusM: 800,
+    lookup: true,
+  };
+}
 
 export function targetFromSearchPoi(poi: V2SearchPoi): PoiBannerTarget {
   const meta = resolvePoiKind(poi.category, poi.sub_kind);
@@ -94,6 +116,8 @@ type DetailsState = {
   photos: string[];
   extract: string | null;
   wiki_url: string | null;
+  photosNearby?: boolean;
+  extractAbout?: string | null;
 };
 
 type SummaryState = {
@@ -106,7 +130,7 @@ function googleSearchUrl(q: string): string {
 }
 
 export default function V2PoiBanner({
-  target,
+  target: rawTarget,
   sport,
   onClose,
   onInsertInRoute,
@@ -123,7 +147,43 @@ export default function V2PoiBanner({
   const [error, setError] = useState<string | null>(null);
   const [zoomed, setZoomed] = useState<string | null>(null);
 
-  const title = target.name ?? target.sub_kind ?? "Luogo";
+  const [place, setPlace] = useState<{ id: string; value: ReversePlace | null } | null>(null);
+  const [pointEle, setPointEle] = useState<{ id: string; ele: number | null } | null>(null);
+
+  // Punto senza etichetta: prima il nome, poi (con quello) foto e testo.
+  useEffect(() => {
+    if (!rawTarget.lookup) return;
+    const ac = new AbortController();
+    void fetch(`/api/v2/places/reverse?lat=${rawTarget.lat.toFixed(5)}&lng=${rawTarget.lng.toFixed(5)}`, { signal: ac.signal })
+      .then(async (r) => (r.ok ? ((await r.json()) as { place: ReversePlace | null }).place : null))
+      .catch(() => null)
+      .then((value) => {
+        if (!ac.signal.aborted) setPlace({ id: rawTarget.id, value });
+      });
+    void demElevations([[rawTarget.lng, rawTarget.lat]])
+      .catch(() => null)
+      .then((z) => {
+        if (!ac.signal.aborted) setPointEle({ id: rawTarget.id, ele: z?.[0] ?? null });
+      });
+    return () => ac.abort();
+  }, [rawTarget]);
+
+  const placeReady = !rawTarget.lookup || place?.id === rawTarget.id;
+  const target = useMemo<PoiBannerTarget>(() => {
+    const p = rawTarget.lookup && place?.id === rawTarget.id ? place.value : null;
+    if (!p) return rawTarget;
+    return {
+      ...rawTarget,
+      // Per una via o un campo la voce utile è quella del paese.
+      name: (p.isRoad ? null : p.name) ?? p.locality,
+      areaName: p.locality,
+      subtitle: p.isRoad && p.name ? `${p.name} · ${p.area ?? ""}` : p.area,
+      kindLabel: !p.isRoad && p.name ? "Luogo" : "Nei pressi di",
+    };
+  }, [rawTarget, place]);
+  const ele = target.ele ?? (pointEle?.id === target.id ? pointEle.ele : null);
+
+  const title = target.name ?? (target.lookup ? "Punto sulla mappa" : target.sub_kind) ?? "Luogo";
   const sportLabel = sport ? SPORTS[sport]?.label ?? null : null;
   // Il link principale va alle coordinate (sempre giuste); la ricerca per nome resta vicino al punto.
   const googleMapsUrl = googleMapsPointUrl(target.lat, target.lng);
@@ -138,6 +198,8 @@ export default function V2PoiBanner({
     setLoadingSummary(true);
     setError(null);
     setZoomed(null);
+
+    if (!placeReady) return;
 
     const poiId = encodeURIComponent(target.id);
     const signal = ac.signal;
@@ -157,6 +219,7 @@ export default function V2PoiBanner({
             image: target.image ?? null,
             wikidata: target.wikidata ?? null,
             wikipedia: target.wikipedia ?? null,
+            ...(target.lookup ? { areaName: target.areaName ?? null } : {}),
           }),
           signal,
         });
@@ -164,7 +227,7 @@ export default function V2PoiBanner({
         if (!res.ok) throw new Error(data.error ?? "Dettagli non disponibili");
         if (!signal.aborted) {
           setDetails(data);
-          extract = data.extract;
+          extract = data.extract && data.extractAbout ? `${data.extractAbout}: ${data.extract}` : data.extract;
         }
       } catch (e) {
         if (!signal.aborted) {
@@ -190,7 +253,8 @@ export default function V2PoiBanner({
             opening_hours: target.opening_hours ?? null,
             phone: target.phone ?? null,
             website: target.website ?? null,
-            useLlm: true,
+            // Un punto qualunque non è un luogo noto: niente testo generato, solo dati trovati.
+            useLlm: !target.lookup,
           }),
           signal,
         });
@@ -210,7 +274,7 @@ export default function V2PoiBanner({
     })();
 
     return () => ac.abort();
-  }, [target, sportLabel]);
+  }, [target, placeReady, sportLabel]);
 
   const photos = useMemo(() => {
     const list: string[] = [];
@@ -271,6 +335,9 @@ export default function V2PoiBanner({
                 </button>
               ))}
             </div>
+            {details?.photosNearby ? (
+              <p className="px-3 pb-1.5 text-[11px] text-[color:var(--hmr-muted)]">Foto della zona (entro 5 km), non di questo punto</p>
+            ) : null}
             {loadingDetails ? (
               <div className="absolute right-3 top-3 rounded-md bg-black/50 px-2 py-0.5 text-[11px] text-white/90">
                 Foto…
@@ -290,7 +357,7 @@ export default function V2PoiBanner({
                 <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: target.kindColor }} />
                 <span className="text-[11px] font-medium uppercase tracking-wide text-[color:var(--hmr-muted)]">
                   {target.kindLabel}
-                  {target.ele != null ? ` · ${Math.round(target.ele)} m` : null}
+                  {ele != null ? ` · ${Math.round(ele)} m` : null}
                 </span>
               </div>
               <h3 className="text-base font-semibold leading-snug">{title}</h3>
