@@ -70,7 +70,7 @@ describe("certifications: stato e scadenza", () => {
     expect(validateReviewNote("approve", "").ok).toBe(true);
   });
   it("tooltip dice cosa e quando", () => {
-    expect(verifiedTooltip("INSA CAI", NOW, null)).toContain("Titolo verificato da HMR il 15 giugno 2026");
+    expect(verifiedTooltip("INSA CAI", NOW, null)).toContain("Titolo verificato da Amaro Explore il 15 giugno 2026");
   });
 });
 

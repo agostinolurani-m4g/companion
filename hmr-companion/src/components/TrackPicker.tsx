@@ -153,7 +153,7 @@ export default function TrackPicker({ tracks, credits, isAdmin = false, embedded
         <p className="mb-3 text-xs text-[color:var(--hmr-faint)]">{creditsLabel(creditsState)}</p>
       ) : (
       <header className="shrink-0 border-b border-[color:var(--hmr-border)]/60 px-4 py-4">
-        <h1 className="text-xl font-semibold">HMR Companion</h1>
+        <h1 className="text-xl font-semibold">Amaro Explore</h1>
         <p className="mt-1 text-sm text-[color:var(--hmr-muted)]">
           Scegli una gara o carica un GPX: traccia, POI OpenStreetMap e superficie vengono creati in
           automatico (non serve terminale).

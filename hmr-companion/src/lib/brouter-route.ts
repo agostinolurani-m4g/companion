@@ -108,7 +108,7 @@ type BrouterGeoJson = {
   }>;
 };
 
-/** Converte la risposta GeoJSON di BRouter in geometria + RouteTech compatibile con HMR Companion. */
+/** Converte la risposta GeoJSON di BRouter in geometria + RouteTech compatibile con Amaro Explore. */
 export function parseBrouterGeoJson(data: BrouterGeoJson): {
   feature: GeoJSON.Feature<GeoJSON.LineString>;
   length_km: number;

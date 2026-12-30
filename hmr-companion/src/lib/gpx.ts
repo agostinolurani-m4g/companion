@@ -19,7 +19,7 @@ export function geojsonLineToGpx(name: string, feature: Feature<LineString>): st
     })
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="HMR Companion" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Amaro Explore" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata><name>${escapeXml(name)}</name></metadata>
   <trk><name>${escapeXml(name)}</name><trkseg>
 ${pts}
@@ -35,7 +35,7 @@ export type ParsedTrkpt = {
 };
 
 /**
- * Parse di tutti i trkpt uniti in un'unica polilinea. HMR Companion lavora su
+ * Parse di tutti i trkpt uniti in un'unica polilinea. Amaro Explore lavora su
  * un singolo file "master": se il GPX ha più `<trkseg>`, li concateniamo in
  * ordine di apparizione preservando l'eventuale `<ele>`.
  */

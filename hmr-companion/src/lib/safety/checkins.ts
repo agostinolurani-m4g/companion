@@ -189,7 +189,7 @@ async function notifyAllClear(db: Database.Database, c: CheckinRow, now: number,
         now,
       });
     }
-    if (ct.email) await sendCapped(db, c.owner, deps, { to: ct.email, subject: `${name} è rientrato`, text: `${body}\n\nMessaggio automatico di HMR Companion.` }, now);
+    if (ct.email) await sendCapped(db, c.owner, deps, { to: ct.email, subject: `${name} è rientrato`, text: `${body}\n\nMessaggio automatico di Amaro Explore.` }, now);
   }
 }
 

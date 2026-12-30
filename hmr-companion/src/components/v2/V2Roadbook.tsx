@@ -557,7 +557,7 @@ export default function V2Roadbook({ outingId }: { outingId: string }) {
         })}
 
         <footer className="mt-4 border-t border-black pt-1 text-[9.5px] text-neutral-700">
-          Generato da HMR Companion il {new Date().toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}. Orari da OpenStreetMap: verifica prima di partire.
+          Generato da Amaro Explore il {new Date().toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}. Orari da OpenStreetMap: verifica prima di partire.
         </footer>
       </article>
     </div>

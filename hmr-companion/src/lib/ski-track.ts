@@ -397,5 +397,5 @@ export function buildSkiGpx(input: {
     .filter(Boolean)
     .join("\n");
 
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="HMR Companion" xmlns="http://www.topografix.com/GPX/1/1">\n  <metadata><name>${title}</name></metadata>\n${wpts ? `${wpts}\n` : ""}${trks}\n</gpx>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Amaro Explore" xmlns="http://www.topografix.com/GPX/1/1">\n  <metadata><name>${title}</name></metadata>\n${wpts ? `${wpts}\n` : ""}${trks}\n</gpx>\n`;
 }

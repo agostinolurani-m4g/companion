@@ -1,4 +1,4 @@
-# Cartography recipes for MapLibre (HMR Companion)
+# Cartography recipes for MapLibre (Amaro Explore)
 
 Read this when changing anything drawn on the map. Values are starting points tuned for a Swiss-style topo basemap with multidirectional hillshade; adjust after looking at screenshots.
 

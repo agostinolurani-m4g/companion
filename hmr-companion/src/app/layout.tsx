@@ -6,12 +6,12 @@ import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 const uiFont = Inter({ subsets: ["latin"], variable: "--font-ui", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "HMR Companion",
+  title: "Amaro Explore",
   description:
-    "Mappa offline-friendly per gare trail/bikepacking: traccia GPX, checkpoint, resupply e POI lungo il percorso.",
+    "Percorsi, mappe, condizioni e uscite per bici, trail, escursionismo e scialpinismo, anche offline.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
-    title: "HMR 2026",
+    title: "Amaro Explore",
     capable: true,
     statusBarStyle: "black-translucent",
   },

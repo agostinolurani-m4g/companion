@@ -1,4 +1,4 @@
-# HMR Companion — produzione su VPS (~4€/mese es. Hetzner CX22)
+# Amaro Explore — produzione su VPS (~4€/mese es. Hetzner CX22)
 #
 # Variabili d'app (INGEST_TOKEN, GOOGLE_MAPS_API_KEY, MAPILLARY_ACCESS_TOKEN,
 # NEXT_PUBLIC_WINDY_API_KEY, NEXT_PUBLIC_MAPTILER_KEY, …): un solo file `.env` in QUESTA cartella (deploy/),

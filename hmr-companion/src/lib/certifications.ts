@@ -227,7 +227,7 @@ export function formatDateIt(ms: number | string | null | undefined): string {
 export function verifiedTooltip(titleLabel: string, reviewedAt: number | null, validUntil: string | null): string {
   const when = reviewedAt ? ` il ${formatDateIt(reviewedAt)}` : "";
   const until = validUntil ? ` - valido fino al ${formatDateIt(validUntil)}` : "";
-  return `Titolo verificato da HMR${when}: ${titleLabel}${until}`;
+  return `Titolo verificato da Amaro Explore${when}: ${titleLabel}${until}`;
 }
 
 export type CertBadgeInfo = {

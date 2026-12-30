@@ -1,4 +1,10 @@
-# HMR Companion · Hellenic Mountain Race 2026
+# Amaro Explore
+
+Web app per sport outdoor: pianificazione di percorsi, mappe (anche offline),
+condizioni (neve, valanghe, meteo), uscite, gruppi e sicurezza. Il nucleo
+originario, descritto di seguito, è la mappa di gara per la HMR 2026.
+
+## Il nucleo: Hellenic Mountain Race 2026
 
 Mini-app standalone (Next.js 16 + MapLibre + SQLite locale) che fa da "mappa
 intelligente" per la [Hellenic Mountain Race 2026](https://hellenicmountainrace.com/)
@@ -130,7 +136,7 @@ npm run import:c2c          # camptocamp: scialpinismo
 | `HMR_ALLOWED_EMAILS` | sì (consigliata) | `agostino.lurani@gmail.com` | whitelist email login (comma-separated) |
 | `HMR_APP_URL` | sì (con auth email) | `http://localhost:3002` | base URL usata nel magic link |
 | `RESEND_API_KEY` | sì (con auth email) | — | API key Resend per inviare link login |
-| `HMR_AUTH_FROM_EMAIL` | no | `HMR Companion <onboarding@resend.dev>` | mittente email magic link |
+| `HMR_AUTH_FROM_EMAIL` | no | `Amaro Explore <onboarding@resend.dev>` | mittente email magic link |
 | `HMR_DB_PATH` | no | `data/hmr.db` | path del file SQLite |
 | `HMR_GPX_FILENAME` | no | `Hellenic_Mountain_Race_2026.gpx` | nome del GPX da ingest |
 | `TRACK_ID` | no | prima traccia in DB | traccia target per `snapshot` / `snapshot:surface` |

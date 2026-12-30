@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * HMR Companion — Alpine Planner MCP Server (stdio JSON-RPC 2.0)
+ * Amaro Explore — Alpine Planner MCP Server (stdio JSON-RPC 2.0)
  *
  * Deterministic-first outdoor tools for Ski Touring, Bikepacking & Trekking:
  * - get_alpine_weather: Open-Meteo altitude forecast (freezing level, wind, radiation, snow depth)

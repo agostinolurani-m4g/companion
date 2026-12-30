@@ -39,7 +39,7 @@ describe("buildGpx", () => {
 
   it("struttura e ordine GPX 1.1", () => {
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
-    expect(xml).toContain('<gpx version="1.1" creator="HMR Companion" xmlns="http://www.topografix.com/GPX/1/1">');
+    expect(xml).toContain('<gpx version="1.1" creator="Amaro Explore" xmlns="http://www.topografix.com/GPX/1/1">');
     expect((xml.match(/<trkseg>/g) ?? []).length).toBe(1);
     expect((xml.match(/<trk>/g) ?? []).length).toBe(1);
     expect((xml.match(/<wpt /g) ?? []).length).toBe(2);

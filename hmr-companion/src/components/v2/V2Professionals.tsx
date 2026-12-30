@@ -43,7 +43,7 @@ export default function V2Professionals() {
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4">
       <h1 className="break-words text-xl font-semibold">Professionisti verificati</h1>
-      <p className="text-[12.5px] text-[color:var(--hmr-muted)]">HMR verifica il titolo dichiarato, non la qualit&agrave; del servizio: accordati direttamente con il professionista.</p>
+      <p className="text-[12.5px] text-[color:var(--hmr-muted)]">Amaro Explore verifica il titolo dichiarato, non la qualit&agrave; del servizio: accordati direttamente con il professionista.</p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <select value={kind} onChange={(e) => setKind(e.target.value)} className={sel} aria-label="Tipo di titolo">
           <option value="">Tutti i titoli</option>

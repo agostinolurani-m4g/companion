@@ -1,9 +1,9 @@
 ---
 name: ui-ux-design
-description: UI/UX, visual design and map cartography for HMR Companion (Next.js 16 + MapLibre outdoor app). Use this skill whenever a task touches how the app looks or feels: colors, palettes, light/dark themes, typography, spacing, sizes, icons, buttons, panels, mobile layout, touch targets, accessibility/contrast, animations, empty states, or anything drawn on the map (route/track lines, casing, markers, waypoints, segments, hillshade, contours, labels, basemap style). Also use it for vague requests like "make it nicer", "migliora i colori", "rendi più leggibile", "sistema la grafica", "più pulito", "esperienza", even when the word "design" isn't used.
+description: UI/UX, visual design and map cartography for Amaro Explore (Next.js 16 + MapLibre outdoor app). Use this skill whenever a task touches how the app looks or feels: colors, palettes, light/dark themes, typography, spacing, sizes, icons, buttons, panels, mobile layout, touch targets, accessibility/contrast, animations, empty states, or anything drawn on the map (route/track lines, casing, markers, waypoints, segments, hillshade, contours, labels, basemap style). Also use it for vague requests like "make it nicer", "migliora i colori", "rendi più leggibile", "sistema la grafica", "più pulito", "esperienza", even when the word "design" isn't used.
 ---
 
-# UI/UX e design — HMR Companion
+# UI/UX e design — Amaro Explore
 
 The app is an outdoor/route-planning tool used **outside, on a phone, often in sunlight, with gloves or one hand**. Every design decision serves that: the user's route and position must read instantly over a busy topographic map, and controls must be hard to miss and easy to hit. Beauty matters, but legibility on a trail beats elegance on a monitor.
 

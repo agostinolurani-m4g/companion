@@ -247,7 +247,7 @@ function stamp(now: number): string {
 
 /** File .ics (CRLF, righe piegate a 75 ottetti, fuso Europe/Rome). Eventi con data non valida sono saltati. */
 export function buildIcs(events: IcsEvent[], now: number = Date.now(), calName = "Uscite del gruppo"): string {
-  const lines: string[] = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//HMR Companion//Gruppi//IT", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${icsEscape(calName)}`];
+  const lines: string[] = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Amaro Explore//Gruppi//IT", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${icsEscape(calName)}`];
   const body: string[] = [];
   let timed = false;
   for (const e of events) {

@@ -1191,10 +1191,10 @@ export default function V2RouteBuilder({ username }: Props) {
         return;
       }
     }
-    const title = name.trim() || "Percorso HMR";
+    const title = name.trim() || "Percorso Amaro Explore";
     const r = await shareOrCopy({
       title,
-      text: `${title} su HMR Companion`,
+      text: `${title} su Amaro Explore`,
       url: absoluteUrl(routeEditorHref(activity, routeId)),
     });
     const msg = shareFeedback(r);
@@ -1248,7 +1248,7 @@ export default function V2RouteBuilder({ username }: Props) {
 
   const exportGpx = () => {
     if (!routeCoords || routeCoords.length < 2) return;
-    const title = name.trim() || "Percorso HMR";
+    const title = name.trim() || "Percorso Amaro Explore";
     const hasProf = profileCoords.length >= 2;
     let gpx: string;
     if (hasProf) {

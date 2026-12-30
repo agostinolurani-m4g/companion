@@ -1,4 +1,4 @@
-# HMR Companion — Next.js standalone + better-sqlite3 (glibc)
+# Amaro Explore — Next.js standalone + better-sqlite3 (glibc)
 # Build context: directory hmr-companion/ (repo root of this app).
 # Prima del build Docker: `npm ci && npm run seed` così esiste `data/hmr.db` da copiare nell'immagine (opzionale ma consigliato).
 

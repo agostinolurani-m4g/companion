@@ -1,6 +1,6 @@
 {
-  "name": "Outdoor Companion",
-  "short_name": "Outdoor",
+  "name": "Amaro Explore",
+  "short_name": "Amaro Explore",
   "description": "Mappe, condizioni e segnalazioni per sport outdoor",
   "start_url": "/v2/plan",
   "display": "standalone",

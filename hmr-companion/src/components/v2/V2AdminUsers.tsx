@@ -125,7 +125,7 @@ export default function V2AdminUsers() {
       <div className="mx-auto w-full max-w-3xl flex-1 p-4">
         <h1 className="text-xl font-semibold">Admin utenti</h1>
         <p className="mt-1 text-sm text-[color:var(--hmr-muted)]">
-          Crea e gestisci gli account HMR Companion.
+          Crea e gestisci gli account Amaro Explore.
         </p>
 
         <form

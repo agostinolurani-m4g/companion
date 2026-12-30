@@ -1,4 +1,4 @@
-/* HMR Companion — Service Worker (cache mappa + API + shell + aree offline). v7 */
+/* Amaro Explore — Service Worker (cache mappa + API + shell + aree offline). v7 */
 const VERSION = "hmr-sw-v7";
 const SHELL = `${VERSION}-shell`;
 const API = `${VERSION}-api`;

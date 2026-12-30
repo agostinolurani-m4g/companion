@@ -7,7 +7,7 @@ const AMARO_ERRORS: Readonly<Record<string, string>> = {
   invalid: "Accesso da Amaro scaduto o non valido: riprova dall'area tesserati.",
   inactive: "Tessera Amaro non attiva: completa il tesseramento per entrare.",
   unreachable: "Il sito Amaro non risponde: riprova tra poco.",
-  disabled: "Il tuo accesso a Companion è stato disattivato.",
+  disabled: "Il tuo accesso ad Amaro Explore è stato disattivato.",
 };
 
 export default function LoginGate({ amaroError }: { amaroError?: string }) {
@@ -43,7 +43,7 @@ export default function LoginGate({ amaroError }: { amaroError?: string }) {
       <form onSubmit={(e) => void onSubmit(e)} className="m-auto w-full max-w-[360px]">
         <div className="flex items-center gap-2.5">
           <BrandMark size={28} />
-          <span className="text-[15px] font-semibold tracking-tight">HMR Companion</span>
+          <span className="text-[15px] font-semibold tracking-tight">Amaro Explore</span>
         </div>
 
         <h1 className="mt-10 text-[26px] font-semibold tracking-tight">Accedi</h1>

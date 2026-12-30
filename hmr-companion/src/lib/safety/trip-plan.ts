@@ -116,7 +116,7 @@ export function buildAlertMessage(plan: TripPlan, o: { name: string; now: number
     "",
     ...planLines(plan, o.now),
     "",
-    "Messaggio automatico di HMR Companion: non è un servizio di soccorso e non ha avvisato i soccorritori.",
+    "Messaggio automatico di Amaro Explore: non è un servizio di soccorso e non ha avvisato i soccorritori.",
   ].join("\n");
 }
 

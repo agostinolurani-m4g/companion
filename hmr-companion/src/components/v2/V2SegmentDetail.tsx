@@ -116,7 +116,7 @@ export default function V2SegmentDetail({ segmentId }: { segmentId: string }) {
   const share = async () => {
     const r = await shareOrCopy({
       title: s.name,
-      text: `Segmento "${s.name}" su HMR Companion`,
+      text: `Segmento "${s.name}" su Amaro Explore`,
       url: absoluteUrl(`/v2/segmenti/${encodeURIComponent(s.id)}`),
     });
     setShareMsg(shareFeedback(r));

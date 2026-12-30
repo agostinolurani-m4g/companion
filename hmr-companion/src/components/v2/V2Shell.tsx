@@ -134,7 +134,7 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
   return (
     <>
       <aside className="z-30 hidden h-full w-[76px] shrink-0 flex-col items-center print:!hidden border-r border-[color:var(--hmr-border)] bg-[color:var(--hmr-surface)] py-3 lg:flex">
-        <Link href="/v2/plan" className="mb-3 shrink-0" aria-label="HMR · home">
+        <Link href="/v2/plan" className="mb-3 shrink-0" aria-label="Amaro Explore · home">
           <BrandMark />
         </Link>
         <div className="ui-scroll flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto">

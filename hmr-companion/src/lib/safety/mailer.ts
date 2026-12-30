@@ -15,7 +15,7 @@ export async function sendEmail(
 ): Promise<MailResult> {
   const key = process.env.RESEND_API_KEY?.trim();
   if (!key) return { ok: false, skipped: true };
-  const from = process.env.HMR_AUTH_FROM_EMAIL?.trim() || "HMR Companion <onboarding@resend.dev>";
+  const from = process.env.HMR_AUTH_FROM_EMAIL?.trim() || "Amaro Explore <onboarding@resend.dev>";
   try {
     const res = await fetchImpl("https://api.resend.com/emails", {
       method: "POST",

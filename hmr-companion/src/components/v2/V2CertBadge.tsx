@@ -102,7 +102,7 @@ export function V2VerifiedTitles({ username }: { username: string }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[12px] text-[color:var(--hmr-muted)]">HMR verifica il titolo dichiarato, non la qualit&agrave; del servizio.</p>
+      <p className="mt-2 text-[12px] text-[color:var(--hmr-muted)]">Amaro Explore verifica il titolo dichiarato, non la qualit&agrave; del servizio.</p>
     </div>
   );
 }

@@ -223,7 +223,7 @@ export function buildGpx(opts: {
   const name = escapeXml(opts.name);
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<gpx version="1.1" creator="HMR Companion" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `<gpx version="1.1" creator="Amaro Explore" xmlns="http://www.topografix.com/GPX/1/1">\n` +
     `  <metadata><name>${name}</name>${opts.desc ? `<desc>${escapeXml(opts.desc)}</desc>` : ""}</metadata>\n` +
     wptXml +
     `  <trk>\n    <name>${name}</name>\n    <trkseg>\n${trkpts}    </trkseg>\n  </trk>\n` +

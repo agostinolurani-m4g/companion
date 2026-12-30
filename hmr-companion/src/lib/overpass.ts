@@ -1,5 +1,5 @@
 /**
- * Query Overpass OpenStreetMap per HMR Companion.
+ * Query Overpass OpenStreetMap per Amaro Explore.
  * Tutte le categorie sono pensate come "snapshot in corridoio" sulla traccia,
  * non dinamiche a runtime.
  */
