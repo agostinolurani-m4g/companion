@@ -26,14 +26,16 @@ async function main() {
   console.log("wrote public/icon-512.png");
 
   await sharp(svg, { density: 400 })
-    .resize(410, 410, { fit: "contain", background: { r: 11, g: 18, b: 33, alpha: 1 } })
+    .resize(410, 410, { fit: "contain", background: { r: 111, g: 179, b: 171, alpha: 1 } })
     .extend({
       top: 51,
       bottom: 51,
       left: 51,
       right: 51,
-      background: { r: 11, g: 18, b: 33, alpha: 1 },
+      background: { r: 111, g: 179, b: 171, alpha: 1 },
     })
+    // anche gli angoli arrotondati: Android ritaglia da un quadrato pieno
+    .flatten({ background: { r: 111, g: 179, b: 171 } })
     .png({ compressionLevel: 9 })
     .toFile(path.join(root, "public", "icon-maskable-512.png"));
   console.log("wrote public/icon-maskable-512.png");
