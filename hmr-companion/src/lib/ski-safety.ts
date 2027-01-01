@@ -19,6 +19,7 @@
  */
 
 import { elevationBandLabel, type Aspect, type RegionBulletin } from "@/lib/avalanche-caaml";
+import { VIS_FACTOR_LABEL, type VisibilitySummary } from "@/lib/visibility";
 import {
   ASPECT_IT,
   dangerAt,
@@ -379,6 +380,8 @@ export type SafetyWeather = {
   windMaxKmh: number | null;
   /** Zero termico massimo nelle ore diurne (m). */
   freezingLevelMaxM: number | null;
+  /** Visibilità lungo la traccia all'ora di passaggio (null = non calcolata). */
+  visibility?: VisibilitySummary | null;
 };
 
 export type SafetyTiming = {
@@ -502,6 +505,38 @@ function ageText(h: number): string {
   if (h < 1) return "meno di un'ora fa";
   if (h < 48) return `${Math.round(h)} h fa`;
   return `${Math.round(h / 24)} giorni fa`;
+}
+
+function visibilityReasons(reasons: SafetyReason[], v: VisibilitySummary | null) {
+  if (!v) return;
+  const start = v.assumedStart ? ` (partenza ipotizzata alle ${v.assumedStart})` : "";
+  if (v.poorKm >= 0.2 && v.firstPoorMs != null && v.lastPoorMs != null) {
+    const from = formatRomeTime(v.firstPoorMs);
+    const to = formatRomeTime(v.lastPoorMs);
+    const when = from === to ? `verso le ${from}` : `tra le ${from} e le ${to}`;
+    const why = v.poorFactors.map((f) => VIS_FACTOR_LABEL[f]).join(", ");
+    const crit =
+      v.poorCriticalKm >= 0.1
+        ? `, di cui ${fmtKm(v.poorCriticalKm)} su terreno dove con poca visibilità ci si perde o si cade (${v.criticalLabels.slice(0, 3).join(", ")})`
+        : "";
+    addReason(
+      reasons,
+      "whiteout",
+      "caution",
+      `Visibilità: whiteout probabile ${when}${v.poorEleMin != null ? ` sopra circa ${v.poorEleMin} m` : ""} per ${fmtKm(v.poorKm)} di traccia${crit}${why ? ` (${why})` : ""}${start}. Orientamento solo con GPS e traccia scaricata: valuta di anticipare, accorciare o cambiare meta.`,
+    );
+  } else if (v.reducedKm >= 0.2) {
+    addReason(
+      reasons,
+      "visibility",
+      "info",
+      v.flatLightOnly
+        ? `Visibilità: cielo coperto, luce piatta su ${fmtKm(v.reducedKm)} di traccia${start}: rilievi e cornici si leggono male in discesa.`
+        : `Visibilità ridotta su ${fmtKm(v.reducedKm)} di traccia${start}: nubi vicine alla quota del percorso o nevicate.`,
+    );
+  } else {
+    addReason(reasons, "visibility", "info", `Visibilità prevista buona lungo la traccia${start}.`);
+  }
 }
 
 export function assessSkiSafety(input: SkiSafetyInput): SkiSafetyResult {
@@ -731,6 +766,7 @@ export function assessSkiSafety(input: SkiSafetyInput): SkiSafetyResult {
     } else if (fl != null) {
       addReason(reasons, "freezing", "info", `Zero termico previsto fino a ${Math.round(fl)} m.`);
     }
+    visibilityReasons(reasons, w.visibility ?? null);
   }
   /* --- segnalazioni -------------------------------------------------- */
   if (input.reports == null) {

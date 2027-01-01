@@ -35,6 +35,8 @@ export type ElevationChartProps = {
   zoomKmHi?: number | null;
   /** Classi aggiuntive sul wrapper esterno (es. altezza striscia fissa). */
   wrapperClassName?: string;
+  /** Strati di nube (quote s.l.m.) per tratto di km, all'ora di passaggio prevista. */
+  cloudBands?: Array<{ fromKm: number; toKm: number; layers: Array<{ baseM: number; topM: number }> }>;
 };
 
 const CHART_W = 720;
@@ -208,6 +210,7 @@ export default function ElevationChart({
   zoomKmLo = null,
   zoomKmHi = null,
   wrapperClassName = "",
+  cloudBands = [],
 }: ElevationChartProps) {
   const surfUid = useId().replace(/:/g, "");
   const geom = useMemo(() => computeGeom(coords), [coords]);
@@ -346,6 +349,42 @@ export default function ElevationChart({
               <path d={underClip} />
             </clipPath>
           </defs>
+          {cloudBands.length ? (
+            <mask id={`${surfUid}-above-elev`} maskUnits="userSpaceOnUse" x={0} y={0} width={CHART_W} height={CHART_H}>
+              <rect x={0} y={0} width={CHART_W} height={CHART_H} fill="white" />
+              <path d={underClip} fill="black" />
+            </mask>
+          ) : null}
+          {cloudBands.length ? (
+            <g aria-label="Nubi all'ora di passaggio">
+              <g mask={`url(#${surfUid}-above-elev)`}>
+              {cloudBands.flatMap((b, bi) => {
+                const x0 = Math.max(PAD_L, xForKm(b.fromKm));
+                const x1 = Math.min(CHART_W - PAD_R, xForKm(b.toKm));
+                if (x1 <= x0) return [];
+                return b.layers.map((l, li) => {
+                  const yTop = Math.max(PAD_T, yForElev(l.topM));
+                  const yBase = Math.min(baseY, yForElev(l.baseM));
+                  if (yBase <= yTop) return null;
+                  return (
+                    <rect
+                      key={`cl-${bi}-${li}`}
+                      x={x0}
+                      y={yTop}
+                      width={x1 - x0 + 0.4}
+                      height={yBase - yTop}
+                      fill="#94a3b8"
+                      opacity={0.42}
+                    />
+                  );
+                });
+              })}
+              </g>
+              <text x={CHART_W - PAD_R - 4} y={PAD_T + 9} fontSize={9} textAnchor="end" fill="currentColor" opacity={0.8}>
+                ▒ nube all&apos;ora di passaggio
+              </text>
+            </g>
+          ) : null}
           <g clipPath={`url(#${surfUid}-under-elev)`}>
             {sections
               .filter((s) => s.severity === "hard" || s.severity === "warn")

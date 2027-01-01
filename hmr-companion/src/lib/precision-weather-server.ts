@@ -33,7 +33,7 @@ async function getJson(url: string): Promise<OpenMeteoPrecisionJson> {
 
 async function fetchPoint(p: PlanPointRequest, startDate: string, endDate: string): Promise<PlanPointForecast> {
   const eleKey = p.ele == null ? "dem" : String(Math.round(p.ele / 50) * 50);
-  const key = `prec:v1:${p.lat.toFixed(3)}:${p.lng.toFixed(3)}:${eleKey}:${startDate}:${endDate}`;
+  const key = `prec:v2:${p.lat.toFixed(3)}:${p.lng.toFixed(3)}:${eleKey}:${startDate}:${endDate}`;
   const cached = getConditionsCache(key);
   if (cached) {
     try {

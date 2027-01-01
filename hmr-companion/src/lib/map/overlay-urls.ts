@@ -54,7 +54,7 @@ export const AVAILABLE_OVERLAYS: readonly OverlayDef[] = [
   { id: "aspect", label: "Esposizione versanti", hint: "Orientamento N/E/S/O (>15°) dal DEM", swatch: "#eab308" },
   { id: "cliffs", label: "Dirupi e pareti >50°", hint: "Salti di roccia e pareti ripide dal DEM", swatch: "#be123c" },
   { id: "opensnow", label: "Piste da sci", hint: "Piste e impianti (OpenSnowMap)", swatch: "#0ea5e9" },
-  { id: "rainviewer", label: "Radar pioggia", hint: "Ultima scansione radar", swatch: "#22d3ee" },
+  { id: "rainviewer", label: "Radar pioggia e neve", hint: "Ultime 2 ore, animato", swatch: "#22d3ee" },
   { id: "snow_depth", label: "Altezza neve", hint: "Neve al suolo dal modello meteo (~2 km)", swatch: "#3b82f6" },
   { id: "ski_lines", label: "Linee di sci", hint: "Discese degli itinerari, colore = difficoltà", swatch: "#dc2626" },
 ];
