@@ -175,12 +175,11 @@ npm run import:c2c          # camptocamp: scialpinismo
 4. Il GPX ufficiale è scaricabile da `/api/track/hmr-2026/gpx` come backup
    per Wahoo / Garmin.
 
-## Accesso (login email)
+## Accesso
 
-- L'app usa login via **magic link** (email) con sessione persistente (~14 giorni).
-- Solo le email nella whitelist `HMR_ALLOWED_EMAILS` possono accedere.
-- Configura `RESEND_API_KEY` e (in produzione) un mittente verificato in `HMR_AUTH_FROM_EMAIL`.
-- In locale puoi testare con sender `onboarding@resend.dev` (limiti Resend free tier).
+- Login con nome utente e password, sessione di 14 giorni. Gli utenti stanno nel database: si aggiungono e si
+  modificano da `/v2/admin`. Cambiare una password disconnette quell'utente da tutti i dispositivi.
+- Prima installazione (database senza utenti): `HMR_ADMIN_PASSWORD`, e facoltativa `HMR_ADMIN_USER`, creano l'admin.
 
 ## Note sui dati
 
