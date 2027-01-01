@@ -244,6 +244,9 @@ rapporti incidenti camptocamp (licenza **non commerciale**: tenerlo spento se l'
 
 **PWA offline:** in produzione (`next build` + HTTPS) il browser registra `public/sw.js`. Dalla app usa **Online / Offline** in basso a sinistra → **Prepara offline** (Wi‑Fi) prima della partenza, poi *Aggiungi a schermata Home*.
 
+Mappa v2: **Livelli mappa → Mappe offline → Scarica** salva l'area visibile (carta, rilievo, POI, bollettino). Funziona
+con la carta **Topo**; swisstopo, ortofoto, OpenTopo e MapTiler richiedono la rete.
+
 ## Tests
 
 ```bash

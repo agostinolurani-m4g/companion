@@ -104,7 +104,7 @@ export default function OfflineAreasPanel({
     const next = !offlineOn;
     setOfflineOn(next);
     setOfflineMode(next);
-    setMsg(next ? "Modalità offline attiva: preferisce la cache locale." : "Modalità online ripristinata.");
+    setMsg(next ? "Modalità offline attiva: se la rete non risponde subito, usa i dati salvati." : "Modalità online ripristinata.");
   };
 
   const download = useCallback(async () => {

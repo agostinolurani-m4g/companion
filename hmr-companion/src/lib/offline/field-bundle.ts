@@ -11,6 +11,7 @@ import {
   type OfflineBbox,
 } from "@/lib/offline/area";
 
+/** Letta anche dal service worker: stesso nome di FIELD in public/sw.js. */
 export const FIELD_CACHE_NAME = "hmr-offline-field-v1";
 const BUNDLES_STORAGE_KEY = "hmr.offline.fieldBundles.v1";
 const OFFLINE_MODE_KEY = "hmr.offline.mode.v1";
@@ -34,6 +35,16 @@ export function getOfflineMode(): boolean {
   }
 }
 
+function postToServiceWorker(msg: { type: "OFFLINE_REFRESH" } | { type: "OFFLINE_MODE"; enabled: boolean }): void {
+  if (typeof navigator === "undefined") return;
+  void navigator.serviceWorker?.ready.then((reg) => reg.active?.postMessage(msg)).catch(() => {});
+}
+
+/** Il service worker non legge localStorage: gli si ripete la preferenza a ogni avvio dell'app. */
+export function syncOfflineMode(): void {
+  postToServiceWorker({ type: "OFFLINE_MODE", enabled: getOfflineMode() });
+}
+
 export function setOfflineMode(enabled: boolean): void {
   if (typeof window === "undefined") return;
   try {
@@ -42,6 +53,7 @@ export function setOfflineMode(enabled: boolean): void {
   } catch {
     /* ignore storage quota */
   }
+  postToServiceWorker({ type: "OFFLINE_MODE", enabled });
 }
 
 export function loadSavedFieldBundles(): OfflineFieldBundle[] {
@@ -74,9 +86,13 @@ export async function deleteFieldBundle(id: string): Promise<OfflineFieldBundle[
     } catch {
       /* ignore */
     }
+    postToServiceWorker({ type: "OFFLINE_REFRESH" });
   }
   return next;
 }
+
+/** Zoom massimo della mappa: nel pacchetto entrano tutti i tipi di POI, il filtro per zoom si fa alla lettura. */
+const FIELD_POI_ZOOM = 18;
 
 /** Costruisce gli URL extra (POI outdoor e bollettino valanghe EAWS) per il pacchetto campo. */
 export function extraFieldBundleUrls(
@@ -86,7 +102,7 @@ export function extraFieldBundleUrls(
   const urls: string[] = [];
   if (opts.includePois) {
     urls.push(
-      `/api/v2/features?south=${bbox.south.toFixed(4)}&west=${bbox.west.toFixed(4)}&north=${bbox.north.toFixed(4)}&east=${bbox.east.toFixed(4)}&zoom=13&fill=0`,
+      `/api/v2/features?south=${bbox.south.toFixed(4)}&west=${bbox.west.toFixed(4)}&north=${bbox.north.toFixed(4)}&east=${bbox.east.toFixed(4)}&zoom=${FIELD_POI_ZOOM}&fill=0`,
     );
   }
   if (opts.includeAvalanche) {
@@ -184,5 +200,6 @@ export async function downloadFieldBundle(opts: {
   };
   const next = [bundle, ...loadSavedFieldBundles()];
   saveFieldBundles(next);
+  postToServiceWorker({ type: "OFFLINE_REFRESH" });
   return { bundle, failed };
 }

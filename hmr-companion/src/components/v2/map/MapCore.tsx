@@ -382,7 +382,9 @@ export default function MapCore({
     let fellBack = false;
     map.on("error", (e) => {
       const msg = String((e as { error?: Error }).error?.message ?? "");
-      if (!fellBack && !map.isStyleLoaded() && /style|Failed to fetch|NetworkError/i.test(msg)) {
+      // getStyle() è vuoto solo finché lo stile non è arrivato. isStyleLoaded() è falso anche mentre si caricano
+      // le tile: offline bastava una tile fuori dal pacchetto per perdere tutta la carta.
+      if (!fellBack && !map.getStyle() && /style|Failed to fetch|NetworkError/i.test(msg)) {
         fellBack = true;
         map.setStyle(OSM_RASTER_STYLE);
       }

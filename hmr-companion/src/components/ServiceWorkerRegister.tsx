@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { syncOfflineMode } from "@/lib/offline/field-bundle";
 
 /**
  * Registra il Service Worker solo in produzione (HTTPS o localhost).
@@ -18,6 +19,7 @@ export default function ServiceWorkerRegister() {
       return;
     }
     void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    syncOfflineMode();
   }, []);
   return null;
 }
