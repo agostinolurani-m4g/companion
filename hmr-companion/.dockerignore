@@ -20,3 +20,6 @@ data/*.db-shm
 data/bak-*
 data/*backup*
 data/*corrupt*
+
+# Registro del deploy automatico
+deploy/auto-deploy.log
