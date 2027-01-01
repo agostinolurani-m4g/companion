@@ -212,6 +212,21 @@ docker compose up -d
 
 Al primo avvio, se l’immagine è stata buildata **con** `data/hmr.db` presente nel contesto, il container copia il seed in `/data/hmr.db`. In alternativa monta un file esistente (vedi sotto).
 
+### Deploy automatico
+
+Il VPS controlla `main` ogni 5 minuti (cron → `deploy/auto-deploy.sh`) e, se `hmr-companion/` è cambiata, si aggiorna da
+solo: build con l'app accesa, backup del DB in `/data/hmr-predeploy.db`, riavvio. Se la versione nuova non risponde, torna
+online la precedente. Il codice sul server deve essere un clone git sul branch `main`.
+
+Si attiva una volta sola, sul VPS, con l'utente del deploy (il comando trova da solo la cartella dell'app):
+
+```bash
+cd "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' $(docker ps -qf label=com.docker.compose.service=hmr))" && git pull && bash setup-auto-deploy.sh
+```
+
+Esiti in `deploy/auto-deploy.log`. Una versione fallita non viene ritentata: `bash auto-deploy.sh --force`.
+Per disattivarlo: `crontab -e` e togli la riga con `auto-deploy.sh`.
+
 **Backup:** prima della gara copia il DB dal container, ad es.  
 `docker compose cp hmr:/data/hmr.db ./hmr-backup-$(date +%F).db`  
 (eseguito dalla cartella `deploy/`). In alternativa sostituisci il volume nominato con un bind mount `./data:/data` e fai backup del file sul disco del VPS.
