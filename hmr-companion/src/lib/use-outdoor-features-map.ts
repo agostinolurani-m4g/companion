@@ -5,6 +5,8 @@ import type { ViewBbox } from "@/lib/overpass";
 import type { UserRouteActivity } from "@/lib/sports";
 import type { OutdoorGroup } from "@/lib/outdoor/groups";
 import { fetchJson } from "@/lib/fetch-json";
+import { getOfflineMode } from "@/lib/offline/field-bundle";
+import { readFieldFeatures } from "@/lib/offline/field-features";
 
 export type OutdoorGroupCount = { grp: string; n: number };
 
@@ -25,7 +27,15 @@ export function useOutdoorFeaturesOnMap(
   const refresh = useCallback(
     async (bbox: ViewBbox) => {
       setBusy(true);
+      const fromBundle = async () => {
+        const saved = await readFieldFeatures({ bbox, zoom: Math.round(zoom), sport, groups: enabledGroups });
+        if (!saved) return false;
+        setFeaturesGeoJson(saved.geojson);
+        setGroupCounts(saved.counts);
+        return true;
+      };
       try {
+        if (getOfflineMode() && (await fromBundle())) return;
         const params = new URLSearchParams({
           south: String(bbox.south),
           west: String(bbox.west),
@@ -45,7 +55,7 @@ export function useOutdoorFeaturesOnMap(
         setFeaturesGeoJson(data.geojson);
         setGroupCounts(data.counts ?? []);
       } catch {
-        setFeaturesGeoJson(null);
+        if (!(await fromBundle())) setFeaturesGeoJson(null);
       } finally {
         setBusy(false);
       }

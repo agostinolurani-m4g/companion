@@ -12,6 +12,12 @@ const STATIC_MAX = 400;
 /** Aree scaricate dall'utente: nome fuori dal prefisso "hmr-sw-", così non si cancella ad ogni versione. */
 const OFFLINE = "hmr-offline-areas-v1";
 const OFFLINE_INDEX = "/__offline/areas.json";
+/** Pacchetti "Mappe offline" scritti dalla pagina: stesso nome di FIELD_CACHE_NAME in src/lib/offline/field-bundle.ts. */
+const FIELD = "hmr-offline-field-v1";
+/** Interruttore "Modalità offline da campo": salvato, perche' il browser spegne e riavvia il worker. */
+const OFFLINE_MODE = "/__offline/mode.json";
+/** In modalità offline, attesa massima della rete prima di usare la copia salvata. */
+const OFFLINE_MODE_WAIT_MS = 2000;
 
 /** Tile raster (v1): cache-first con salvataggio. */
 const TILE_HOSTS = new Set([
@@ -110,16 +116,34 @@ function saveLater(event, cacheName, req, res, max) {
   );
 }
 
+async function savedResponse(req, cacheName) {
+  const cache = await openCache(cacheName);
+  const hit = (await cache.match(req)) || (await caches.match(req));
+  // "/" rimanda alla v2: il browser rifiuta una risposta gia' rediretta su una navigazione, serve un redirect vero.
+  if (hit && hit.redirected && req.mode === "navigate") return Response.redirect(hit.url);
+  return hit;
+}
+
 async function networkFirst(event, req, cacheName, max) {
-  try {
-    const res = await fetch(req);
+  const network = fetch(req).then((res) => {
     saveLater(event, cacheName, req, res, max);
     return res;
+  });
+  // La rete puo' rispondere dopo la copia salvata: il worker resta vivo per aggiornare la cache.
+  event.waitUntil(network.then(() => {}, () => {}));
+  if (await isOfflineMode()) {
+    const quick = await Promise.race([
+      network.catch(() => null),
+      new Promise((resolve) => setTimeout(() => resolve(null), OFFLINE_MODE_WAIT_MS)),
+    ]);
+    if (quick) return quick;
+    const hit = await savedResponse(req, cacheName);
+    if (hit) return hit;
+  }
+  try {
+    return await network;
   } catch {
-    const cache = await openCache(cacheName);
-    const hit = (await cache.match(req)) || (await caches.match(req));
-    // "/" rimanda alla v2: il browser rifiuta una risposta gia' rediretta su una navigazione, serve un redirect vero.
-    if (hit && hit.redirected && req.mode === "navigate") return Response.redirect(hit.url);
+    const hit = await savedResponse(req, cacheName);
     if (hit) return hit;
     throw new Error("offline-no-cache");
   }
@@ -148,36 +172,85 @@ function withoutUrl(res) {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
 }
 
-/* Aree offline: insieme degli URL in memoria, cosi' le tile fuori area non toccano CacheStorage. */
-let offlineUrls = null; // Set<string> | null (non ancora letto)
-let offlineUrlsP = null;
-function loadOfflineUrls() {
-  if (!offlineUrlsP) {
-    offlineUrlsP = readIndex()
-      .then((index) => {
-        const s = new Set();
-        for (const a of index.areas || []) for (const u of a.urls || []) s.add(u);
-        offlineUrls = s;
-        return s;
-      })
-      .catch(() => {
-        offlineUrls = new Set();
-        return offlineUrls;
-      });
+/*
+ * Tile salvate (aree del SW + pacchetti della pagina): indice in memoria, cosi' le tile fuori area
+ * non toccano CacheStorage.
+ */
+let offlineTiles = null; // { exact: Map<url, cacheName>, byTile: Map<chiave, { url, cacheName }> } | null (non ancora letto)
+let offlineTilesP = null;
+
+/** OpenFreeMap mette la data dei dati nell'URL (/planet/<versione>/z/x/y.pbf): la stessa tile cambia URL a ogni aggiornamento. */
+function tileKey(rawUrl) {
+  const m = /^https:\/\/tiles\.openfreemap\.org\/planet\/[^/]+\/(\d+\/\d+\/\d+)\.pbf$/.exec(rawUrl);
+  return m ? m[1] : null;
+}
+
+function loadOfflineTiles() {
+  if (!offlineTilesP) {
+    const p = (async () => {
+      const index = { exact: new Map(), byTile: new Map() };
+      const add = (url, cacheName) => {
+        index.exact.set(url, cacheName);
+        const key = tileKey(url);
+        if (key) index.byTile.set(key, { url, cacheName });
+      };
+      try {
+        for (const a of (await readIndex()).areas || []) for (const u of a.urls || []) add(u, OFFLINE);
+      } catch {
+        /* indice aree illeggibile: restano i pacchetti */
+      }
+      try {
+        // has(): open() creerebbe la cache anche a chi non ha mai scaricato nulla.
+        if (await caches.has(FIELD)) for (const r of await (await caches.open(FIELD)).keys()) add(r.url, FIELD);
+      } catch {
+        /* CacheStorage non disponibile: si va in rete */
+      }
+      // Un download puo' finire durante la lettura: vale solo l'ultima richiesta.
+      if (offlineTilesP === p) offlineTiles = index;
+      return index;
+    })();
+    offlineTilesP = p;
   }
-  return offlineUrlsP;
+  return offlineTilesP;
 }
-function invalidateOfflineUrls() {
-  offlineUrls = null;
-  offlineUrlsP = null;
+function invalidateOfflineTiles() {
+  offlineTiles = null;
+  offlineTilesP = null;
 }
-loadOfflineUrls();
+/** Copia salvata di una tile; `exact` è false se viene da una versione precedente dei dati. */
+function findOfflineTile(index, url) {
+  const cacheName = index.exact.get(url);
+  if (cacheName) return { url, cacheName, exact: true };
+  const key = tileKey(url);
+  const other = key && index.byTile.get(key);
+  return other ? { ...other, exact: false } : null;
+}
+loadOfflineTiles();
+
+let offlineModeP = null;
+function isOfflineMode() {
+  if (!offlineModeP) {
+    offlineModeP = caches
+      .open(OFFLINE)
+      .then((c) => c.match(OFFLINE_MODE))
+      .then((r) => (r ? r.json() : null))
+      .then((j) => Boolean(j && j.enabled))
+      .catch(() => false);
+  }
+  return offlineModeP;
+}
+async function setOfflineMode(enabled) {
+  if ((await isOfflineMode()) === enabled) return;
+  offlineModeP = Promise.resolve(enabled);
+  const cache = await caches.open(OFFLINE);
+  await cache.put(OFFLINE_MODE, new Response(JSON.stringify({ enabled }), { headers: { "Content-Type": "application/json" } }));
+}
 
 /**
  * Mappa v2 (OpenFreeMap / Mapterhorn).
  * TileJSON e stili: rete prima (cambiano versione), cache se offline.
  * Font: cache-first, salvati alla prima richiesta (pochi KB).
- * Tile: dalla cache solo se fanno parte di un'area offline; le altre vanno dirette in rete
+ * Tile: dalla cache solo se fanno parte di un'area o di un pacchetto offline; le altre vanno dirette in rete
  * senza passare dal SW (centinaia di richieste per vista, anche dai worker neve/alberi).
  */
 function isTileJsonUrl(url) {
@@ -189,7 +262,7 @@ function isFontUrl(url) {
 }
 
 async function fontRequest(event, req) {
-  const hit = (await (await openCache(TILES)).match(req)) || (await (await openCache(OFFLINE)).match(req));
+  const hit = (await (await openCache(TILES)).match(req)) || (await caches.match(req));
   if (hit) return hit;
   const res = await fetch(req);
   saveLater(event, TILES, req, res);
@@ -197,12 +270,21 @@ async function fontRequest(event, req) {
 }
 
 async function offlineTileRequest(req) {
-  const set = await loadOfflineUrls();
-  if (set.has(req.url)) {
-    const hit = await (await openCache(OFFLINE)).match(req);
+  const saved = findOfflineTile(await loadOfflineTiles(), req.url);
+  if (!saved) return fetch(req);
+  // Niente openCache(): la pagina elimina e ricrea la cache dei pacchetti, il riferimento va riaperto.
+  const read = () => caches.match(saved.url, { cacheName: saved.cacheName });
+  if (saved.exact || (await isOfflineMode())) return (await read()) || fetch(req);
+  // Versione precedente dei dati: con la rete si usa quella attuale, senza rete la copia scaricata.
+  try {
+    const res = await fetch(req);
+    if (res.ok) return res;
+    return (await read()) || res;
+  } catch (e) {
+    const hit = await read();
     if (hit) return hit;
+    throw e;
   }
-  return fetch(req);
 }
 
 self.addEventListener("fetch", (event) => {
@@ -226,7 +308,7 @@ self.addEventListener("fetch", (event) => {
       return;
     }
     // Indice gia' in memoria e tile fuori dalle aree: la gestisce il browser.
-    if (offlineUrls && !offlineUrls.has(req.url)) return;
+    if (offlineTiles && !findOfflineTile(offlineTiles, req.url)) return;
     event.respondWith(offlineTileRequest(req));
     return;
   }
@@ -310,8 +392,8 @@ async function readIndex() {
 async function writeIndex(index) {
   const cache = await caches.open(OFFLINE);
   await cache.put(OFFLINE_INDEX, new Response(JSON.stringify(index), { headers: { "Content-Type": "application/json" } }));
-  invalidateOfflineUrls();
-  void loadOfflineUrls();
+  invalidateOfflineTiles();
+  void loadOfflineTiles();
 }
 
 /** Elenco aree senza gli URL (pesanti). */
@@ -382,6 +464,16 @@ self.addEventListener("message", (event) => {
   if (!d || typeof d !== "object") return;
   if (d.type === "SKIP_WAITING") {
     void self.skipWaiting();
+    return;
+  }
+  // La pagina ha salvato o eliminato un pacchetto: l'indice in memoria va riletto.
+  if (d.type === "OFFLINE_REFRESH") {
+    invalidateOfflineTiles();
+    event.waitUntil(loadOfflineTiles());
+    return;
+  }
+  if (d.type === "OFFLINE_MODE") {
+    event.waitUntil(setOfflineMode(d.enabled === true).catch(() => {}));
     return;
   }
   if (d.type === "OFFLINE_LIST") {
