@@ -417,7 +417,7 @@ function initSchema(db: Database.Database): void {
   // --- feed sociale: kudos + commenti ---
   migrateFeed(db);
   // --- fine feed ---
-  seedAppUsers(db);
+  seedAdminUser(db);
 }
 
 function migratePoisRaceVisible(db: Database.Database): void {
@@ -1664,6 +1664,11 @@ export function deleteAuthSessionById(id: string): void {
   getDb().prepare(`DELETE FROM auth_sessions WHERE id = ?`).run(id);
 }
 
+/** Chiude le sessioni di un utente, tranne eventualmente quella con `keepTokenHash`. */
+export function deleteAuthSessionsForUser(username: string, keepTokenHash: string | null = null): void {
+  getDb().prepare(`DELETE FROM auth_sessions WHERE email = ? AND token_hash IS NOT ?`).run(username, keepTokenHash);
+}
+
 export function pruneAuthSessions(now: number): void {
   getDb().prepare(`DELETE FROM auth_sessions WHERE expires_at <= ?`).run(now);
 }
@@ -1673,27 +1678,19 @@ export function hashAppPassword(password: string): string {
   return crypto.createHash("sha256").update(password, "utf8").digest("hex");
 }
 
-const SEED_APP_USERS: Readonly<
-  Record<string, { password: string; role: "user" | "admin" }>
-> = {
-  ago: { password: "hellenicago26", role: "admin" },
-  ale: { password: "hellenicale26", role: "user" },
-  gala: { password: "hellenicgala26", role: "user" },
-  babbo: { password: "hellenicbabbo26", role: "user" },
-  marti: { password: "helenicmarti2026", role: "user" },
-};
-
-function seedAppUsers(db: Database.Database): void {
+/**
+ * Database senza utenti (prima installazione): crea l'admin da HMR_ADMIN_USER / HMR_ADMIN_PASSWORD.
+ * Gli altri si aggiungono dalla gestione utenti. Con utenti già presenti le variabili sono ignorate.
+ */
+function seedAdminUser(db: Database.Database): void {
   const count = (db.prepare(`SELECT COUNT(*) AS n FROM app_users`).get() as { n: number }).n;
-  if (count > 0) return;
-  const now = Date.now();
-  const ins = db.prepare(
+  const password = process.env.HMR_ADMIN_PASSWORD;
+  if (count > 0 || !password) return;
+  const username = process.env.HMR_ADMIN_USER?.trim().toLowerCase() || "admin";
+  db.prepare(
     `INSERT INTO app_users (username, password_hash, role, active, created_at)
-     VALUES (?, ?, ?, 1, ?)`
-  );
-  for (const [username, { password, role }] of Object.entries(SEED_APP_USERS)) {
-    ins.run(username, hashAppPassword(password), role, now);
-  }
+     VALUES (?, ?, 'admin', 1, ?)`
+  ).run(username, hashAppPassword(password), Date.now());
 }
 
 export type AppUserRole = "user" | "admin";

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import {
   deleteAuthSessionById,
+  deleteAuthSessionsForUser,
   getAppUser,
   getAuthSessionByTokenHash,
   hashAppPassword,
@@ -12,33 +13,12 @@ import {
 export const AUTH_COOKIE_NAME = "hmr_auth_session";
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
-/**
- * Account fissi (fallback se DB non ha la riga). Password confrontate in modo
- * costante nel tempo rispetto alla lunghezza dell'input (hash SHA-256).
- */
-const FIXED_LOGIN: Readonly<Record<string, string>> = {
-  ago: "hellenicago26",
-  ale: "hellenicale26",
-  gala: "hellenicgala26",
-  babbo: "hellenicbabbo26",
-  marti: "helenicmarti2026",
-};
-
-/** Solo admin legacy (fallback se DB non ha la riga). */
-export const ADMIN_USERS = new Set(["ago"]);
-
 export function normalizeUsername(username: string): string {
   return username.trim().toLowerCase();
 }
 
 export function hashPassword(password: string): string {
   return hashAppPassword(password);
-}
-
-function timingSafeEqualUtf8Strings(a: string, b: string): boolean {
-  const ha = crypto.createHash("sha256").update(a, "utf8").digest();
-  const hb = crypto.createHash("sha256").update(b, "utf8").digest();
-  return crypto.timingSafeEqual(ha, hb);
 }
 
 function timingSafeEqualHex(a: string, b: string): boolean {
@@ -55,21 +35,13 @@ function timingSafeEqualHex(a: string, b: string): boolean {
 export function isKnownHmrUser(identity: string): boolean {
   const u = normalizeUsername(identity);
   if (u === "") return false;
-  const row = getAppUser(u);
-  if (row) return row.active === 1;
-  return u in FIXED_LOGIN;
+  return getAppUser(u)?.active === 1;
 }
 
 export function verifyPasswordLogin(username: string, password: string): boolean {
-  const u = normalizeUsername(username);
-  const row = getAppUser(u);
-  if (row) {
-    if (row.active !== 1) return false;
-    return timingSafeEqualHex(row.password_hash, hashPassword(password));
-  }
-  const expected = FIXED_LOGIN[u];
-  if (!expected) return false;
-  return timingSafeEqualUtf8Strings(password, expected);
+  const row = getAppUser(username);
+  if (row?.active !== 1) return false;
+  return timingSafeEqualHex(row.password_hash, hashPassword(password));
 }
 
 export function createOpaqueToken(): string {
@@ -120,6 +92,12 @@ export async function getCurrentSessionEmail(): Promise<string | null> {
   return session.email;
 }
 
+/** Dopo un cambio password: disconnette l'utente ovunque, tranne dalla sessione di chi sta facendo la richiesta. */
+export async function revokeSessionsAfterPasswordChange(username: string): Promise<void> {
+  const token = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
+  deleteAuthSessionsForUser(normalizeUsername(username), token ? hashToken(token) : null);
+}
+
 export async function requireAuthenticated(): Promise<{ email: string } | null> {
   const email = await getCurrentSessionEmail();
   if (!email) return null;
@@ -127,10 +105,8 @@ export async function requireAuthenticated(): Promise<{ email: string } | null> 
 }
 
 export function isAdminUser(username: string): boolean {
-  const u = normalizeUsername(username);
-  const row = getAppUser(u);
-  if (row) return row.active === 1 && row.role === "admin";
-  return ADMIN_USERS.has(u);
+  const row = getAppUser(username);
+  return row?.active === 1 && row.role === "admin";
 }
 
 /** La v2 è aperta a tutti gli utenti registrati e attivi (il nome resta dai tempi della beta). */

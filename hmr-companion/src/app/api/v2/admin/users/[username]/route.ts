@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hashPassword, normalizeUsername, requireAdmin } from "@/lib/auth";
+import { hashPassword, normalizeUsername, requireAdmin, revokeSessionsAfterPasswordChange } from "@/lib/auth";
 import {
   countAppUsersByRole,
   deleteAppUser,
@@ -66,6 +66,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     active: nextActive,
     created_at: row.created_at,
   });
+  if (password_hash !== row.password_hash) await revokeSessionsAfterPasswordChange(username);
 
   const updated = getAppUser(username);
   return NextResponse.json({ ok: true, user: updated ? serializeUser(updated) : null });
