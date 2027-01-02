@@ -7,6 +7,7 @@ import {
   bestMaxZoom,
   OFM_TILEJSON,
   offlineUrls,
+  OFFLINE_VECTOR_ZOOMS,
   type OfflineArea,
   type OfflineBbox,
 } from "@/lib/offline/area";
@@ -185,7 +186,7 @@ export async function downloadFieldBundle(opts: {
     id: `field-${Date.now().toString(36)}`,
     name: opts.name.trim() || `Gita del ${new Date().toLocaleDateString("it-IT", { day: "numeric", month: "short" })}`,
     bbox: opts.bbox,
-    minZoom: 6,
+    minZoom: OFFLINE_VECTOR_ZOOMS.min,
     maxZoom,
     tiles: allUrls.length - failed,
     bytes,

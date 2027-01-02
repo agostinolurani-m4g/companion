@@ -5,11 +5,13 @@ import Link from "next/link";
 import Icon, { type IconName } from "@/components/v2/ui/Icon";
 import { useConfirm } from "@/components/v2/ui/ConfirmDialog";
 import { useV2Theme } from "@/components/v2/ui/theme";
+import { forgetSavedAccount } from "@/lib/offline/app-shell";
 
 /** Esce dall'account (POST alla route esistente) e ricarica la home. */
 export async function logoutAndRedirect(): Promise<void> {
   try {
-    await fetch("/api/auth/logout", { method: "POST" });
+    const res = await fetch("/api/auth/logout", { method: "POST" });
+    if (res.ok) await forgetSavedAccount();
   } catch {
     /* offline: si prova comunque a tornare alla home */
   }

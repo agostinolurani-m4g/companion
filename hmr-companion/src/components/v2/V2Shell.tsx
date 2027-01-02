@@ -11,6 +11,7 @@ import V2AccountMenu from "@/components/v2/V2AccountMenu";
 import V2MoreSheet from "@/components/v2/V2MoreSheet";
 import V2CheckinBanner from "@/components/v2/V2CheckinBanner";
 import V2Onboarding from "@/components/v2/V2Onboarding";
+import { keepAppOffline } from "@/lib/offline/app-shell";
 
 function ThemeToggle() {
   const { theme: stored, toggle } = useV2Theme();
@@ -130,6 +131,13 @@ function ShellNav({ username, isAdmin }: { username?: string; isAdmin: boolean }
     if (idle) idle(warm);
     else setTimeout(warm, 3000);
   }, [router]);
+
+  // Con l'accesso fatto l'app e la pagina aperta si salvano sul telefono; dopo qualche secondo, per non rallentare la mappa.
+  useEffect(() => {
+    if (!username) return;
+    const t = setTimeout(() => keepAppOffline(pathname, username), 3000);
+    return () => clearTimeout(t);
+  }, [pathname, username]);
 
   return (
     <>

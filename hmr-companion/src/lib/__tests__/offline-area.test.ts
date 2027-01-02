@@ -31,6 +31,9 @@ describe("aree offline", () => {
     expect(urls.some((u) => u.startsWith("https://tiles.mapterhorn.com/12/"))).toBe(true);
     expect(urls.some((u) => u.includes("/fonts/Noto%20Sans%20Regular/0-255.pbf"))).toBe(true);
     expect(new Set(urls).size).toBe(urls.length);
+    // Vista d'apertura della mappa (z5) e i caratteri che usa: senza, offline si vede solo il rilievo.
+    expect(urls.some((u) => u.startsWith("https://tiles.openfreemap.org/planet/v1/5/"))).toBe(true);
+    expect(urls.some((u) => u.includes("/fonts/Noto%20Sans%20Bold/512-767.pbf"))).toBe(true);
   });
 
   it("calcola bbox con buffer attorno alla traccia e URL campo (POI + EAWS)", () => {

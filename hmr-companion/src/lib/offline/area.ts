@@ -18,8 +18,11 @@ export type OfflineArea = {
   createdAt: number;
 };
 
-/** Zoom delle tile vettoriali scaricate (OpenFreeMap arriva a z14, oltre si ingrandisce). */
-export const OFFLINE_VECTOR_ZOOMS = { min: 6, max: 14 } as const;
+/**
+ * Zoom delle tile vettoriali scaricate (OpenFreeMap arriva a z14, oltre si ingrandisce).
+ * Da z4: la vista con cui si apre la mappa usa z5, e fuori dall'area una tile z4 fa da sfondo fino ai confini delle Alpi.
+ */
+export const OFFLINE_VECTOR_ZOOMS = { min: 4, max: 14 } as const;
 /** DEM fino a z12 (come la mappa online). */
 export const OFFLINE_DEM_MAX_ZOOM = 12;
 export const OFFLINE_MAX_TILES = 4000;
@@ -29,8 +32,8 @@ const AVG_VECTOR_BYTES = 45_000;
 const AVG_DEM_BYTES = 120_000;
 
 export const OFFLINE_FONTS = ["Noto Sans Regular", "Noto Sans Bold", "Noto Sans Italic"] as const;
-/** Latino, Latino esteso, punteggiatura generale. */
-export const OFFLINE_GLYPH_RANGES = ["0-255", "256-511", "8192-8447"] as const;
+/** Latino, Latino esteso (256-767 e 7680-7935: nomi romeni, vietnamiti… nelle viste ampie), punteggiatura generale. */
+export const OFFLINE_GLYPH_RANGES = ["0-255", "256-511", "512-767", "7680-7935", "8192-8447"] as const;
 
 const OFM_GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
 const DEM_TILES = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp";

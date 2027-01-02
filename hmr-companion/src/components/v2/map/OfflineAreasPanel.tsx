@@ -8,6 +8,7 @@ import {
   formatBytes,
   OFM_TILEJSON,
   offlineUrls,
+  OFFLINE_VECTOR_ZOOMS,
   type OfflineArea,
   type OfflineBbox,
 } from "@/lib/offline/area";
@@ -27,7 +28,8 @@ type SwMessage =
   | { type: "OFFLINE_PROGRESS"; id: string; done: number; total: number; bytes: number }
   | { type: "OFFLINE_DONE"; id: string; failed: number; bytes: number; areas: OfflineArea[] }
   | { type: "OFFLINE_CANCELLED"; id: string; areas: OfflineArea[] }
-  | { type: "OFFLINE_BUSY"; id: string };
+  | { type: "OFFLINE_BUSY"; id: string }
+  | { type: "OFFLINE_APP"; ready: boolean };
 
 function post(msg: unknown) {
   navigator.serviceWorker?.controller?.postMessage(msg);
@@ -56,6 +58,8 @@ export default function OfflineAreasPanel({
   const [includePois, setIncludePois] = useState(true);
   const [includeAvalanche, setIncludeAvalanche] = useState(true);
   const [offlineOn, setOfflineOn] = useState(false);
+  /** L'app stessa si apre senza rete (null: non ancora noto). */
+  const [appReady, setAppReady] = useState<boolean | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -88,6 +92,7 @@ export default function OfflineAreasPanel({
         setProgress(null);
         setMsg("Download annullato.");
       } else if (d.type === "OFFLINE_BUSY") setMsg("C'è già un download in corso.");
+      else if (d.type === "OFFLINE_APP") setAppReady(d.ready);
     };
     navigator.serviceWorker.addEventListener("message", onMsg);
     post({ type: "OFFLINE_LIST" });
@@ -157,7 +162,7 @@ export default function OfflineAreasPanel({
         const id = `area-${Date.now().toString(36)}`;
         void navigator.storage?.persist?.().catch(() => false);
         setProgress({ id, done: 0, total: urls.length, bytes: 0 });
-        post({ type: "OFFLINE_DOWNLOAD", area: { id, name: label, bbox: b, minZoom: 6, maxZoom }, urls });
+        post({ type: "OFFLINE_DOWNLOAD", area: { id, name: label, bbox: b, minZoom: OFFLINE_VECTOR_ZOOMS.min, maxZoom }, urls });
         setName("");
       } catch (e) {
         setMsg(e instanceof Error ? e.message : "Download non riuscito");
@@ -201,6 +206,14 @@ export default function OfflineAreasPanel({
           />
         </button>
       </div>
+
+      {appReady !== null ? (
+        <p className="text-[11.5px] text-[color:var(--hmr-muted)]" role="status">
+          {appReady
+            ? "App pronta: si apre anche senza rete."
+            : "App non ancora pronta per l'uso senza rete: resta su questa pagina con la connessione attiva."}
+        </p>
+      ) : null}
 
       {plan ? (
         <p className="text-[11.5px] text-[color:var(--hmr-muted)]">

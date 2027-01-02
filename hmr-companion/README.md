@@ -256,7 +256,12 @@ I bollettini valanghe (IT, CH, FR, AT, DE-BY, SI, Pirenei) e le letture neve si 
 (cache SQLite); lo script stazioni serve solo a popolare l'anagrafica. `C2C_XREPORTS=1` abilita anche i
 rapporti incidenti camptocamp (licenza **non commerciale**: tenerlo spento se l'app è a pagamento).
 
-**PWA offline:** in produzione (`next build` + HTTPS) il browser registra `public/sw.js`. Dalla app usa **Online / Offline** in basso a sinistra → **Prepara offline** (Wi‑Fi) prima della partenza, poi *Aggiungi a schermata Home*.
+**PWA offline:** in produzione (`next build` + HTTPS) il browser registra `public/sw.js`. Dopo l'accesso, pochi secondi
+con la rete bastano a salvare l'app sul telefono: si apre anche senza rete, con le sezioni principali e le gite già
+aperte. **Livelli mappa → Mappe offline** dice se l'app è pronta. L'elenco dei file lo scrive il build
+(`scripts/build-sw-precache.mjs` → `public/sw-precache.json`); una versione nuova sostituisce quella salvata solo a download
+completo. In `sw.js` il prefisso `VERSION` non va cambiato a ogni modifica: svuoterebbe l'app salvata sui telefoni.
+Per le tracce di gara usa anche **Online / Offline** in basso a sinistra → **Prepara offline**.
 
 Mappa v2: **Livelli mappa → Mappe offline → Scarica** salva l'area visibile (carta, rilievo, POI, bollettino). Funziona
 con la carta **Topo**; swisstopo, ortofoto, OpenTopo e MapTiler richiedono la rete.
