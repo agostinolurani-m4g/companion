@@ -23,3 +23,6 @@ data/*corrupt*
 
 # Registro del deploy automatico
 deploy/auto-deploy.log
+
+# Generato dal build (postbuild): nell'immagine non deve entrare una copia locale vecchia
+public/sw-precache.json

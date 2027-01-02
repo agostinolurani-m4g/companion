@@ -1,4 +1,8 @@
-/* Amaro Explore — Service Worker (cache mappa + API + shell + aree offline). v7 */
+/* Amaro Explore — Service Worker (cache mappa + API + shell + aree offline). */
+/**
+ * Prefisso delle cache, NON la versione del worker: il browser aggiorna il worker da solo quando questo file cambia.
+ * Cambiarlo cancella dal telefono l'app salvata: solo se cambia il formato delle cache.
+ */
 const VERSION = "hmr-sw-v7";
 const SHELL = `${VERSION}-shell`;
 const API = `${VERSION}-api`;
@@ -18,6 +22,25 @@ const FIELD = "hmr-offline-field-v1";
 const OFFLINE_MODE = "/__offline/mode.json";
 /** In modalità offline, attesa massima della rete prima di usare la copia salvata. */
 const OFFLINE_MODE_WAIT_MS = 2000;
+/** Attesa massima per aprire una pagina o il catalogo della mappa se ne esiste una copia: con una tacca la rete può non rispondere mai. */
+const PAGE_WAIT_MS = 4000;
+
+/** Versione online dell'app e suoi file (scripts/build-sw-precache.mjs). */
+const PRECACHE = "/sw-precache.json";
+/** Cosa c'è sul telefono: { user, builds: [{ id, assets }], pages: { percorso: { build, at } } }, versione più recente per prima. */
+const APP_STATE = "/__offline/app.json";
+/** Versioni dell'app di cui tenere i file: le pagine salvate con una versione precedente ne hanno bisogno. */
+const KEEP_BUILDS = 5;
+const PAGE_FRESH_MS = 12 * 60 * 60 * 1000;
+const MANIFEST_FRESH_MS = 5 * 60 * 1000;
+/** Pagine sempre apribili senza rete. "/v2/sos" e "/v2/aiuto" sono pubbliche, le altre si salvano solo dopo l'accesso. */
+const HOME_PAGE = "/v2/plan";
+const PUBLIC_PAGES = ["/", "/v2/sos", "/v2/aiuto"];
+const APP_PAGES = [HOME_PAGE, "/v2/scialpinismo", "/v2/bike", "/v2/trekking", "/v2/gite/nuova", "/v2/sicurezza", "/v2/me"];
+/** Pagine in cui il server usa la query: una copia vale solo per lo stesso indirizzo. */
+const QUERY_PAGES = new Set(["/v2/panorama", "/v2/segmenti/nuovo"]);
+/** Da non salvare quando vengono visitate: amministrazione, feed personale, inviti e allerte in corso. */
+const NEVER_SAVED = /^\/(api|dev)\/|^\/v2\/(admin|feed|groups\/join|sos\/alert)(\/|$)/;
 
 /** Tile raster (v1): cache-first con salvataggio. */
 const TILE_HOSTS = new Set([
@@ -34,9 +57,10 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL);
-      // "/v2/sos" e "/v2/aiuto": pagine di emergenza pubbliche, disponibili anche offline.
-      const urls = ["/", "/v2/sos", "/v2/aiuto", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png"];
+      const urls = ["/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png"];
       await Promise.all(urls.map((u) => cache.add(u).catch(() => {})));
+      // Con una rete lenta il worker parte comunque: lo scaricamento riprende alla prossima apertura.
+      await Promise.race([keepAppOffline(), wait(20000)]);
       await self.skipWaiting();
     })()
   );
@@ -92,6 +116,8 @@ function openCache(name) {
   return p;
 }
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** Elimina le voci piu' vecchie (keys() e' in ordine di inserimento); controllata ogni ~40 scritture. */
 const putCount = new Map();
 async function trimCache(name, max) {
@@ -100,7 +126,16 @@ async function trimCache(name, max) {
   if (n % 40 !== 0) return;
   const cache = await openCache(name);
   const keys = await cache.keys();
-  for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
+  // I file delle versioni salvate servono ad aprire l'app senza rete: un chunk mai cambiato e' tra i piu' vecchi.
+  const needed = new Set();
+  if (name === STATIC) for (const b of (await readAppState()).builds) for (const u of b.assets) needed.add(new URL(u, self.location.origin).href);
+  let extra = keys.length - max;
+  for (const k of keys) {
+    if (extra <= 0) break;
+    if (needed.has(k.url)) continue;
+    await cache.delete(k);
+    extra--;
+  }
 }
 
 /** Salva in background: la risposta non aspetta la scrittura su disco. */
@@ -116,26 +151,210 @@ function saveLater(event, cacheName, req, res, max) {
   );
 }
 
-async function savedResponse(req, cacheName) {
-  const cache = await openCache(cacheName);
-  const hit = (await cache.match(req)) || (await caches.match(req));
-  // "/" rimanda alla v2: il browser rifiuta una risposta gia' rediretta su una navigazione, serve un redirect vero.
-  if (hit && hit.redirected && req.mode === "navigate") return Response.redirect(hit.url);
-  return hit;
+/* ───────────── App apribile senza rete ───────────── */
+
+async function readAppState() {
+  try {
+    const res = await (await openCache(SHELL)).match(APP_STATE);
+    const s = res ? await res.json() : null;
+    if (s && Array.isArray(s.builds) && s.pages) return s;
+  } catch {
+    /* stato illeggibile: si riscarica */
+  }
+  return { builds: [], pages: {} };
 }
 
-async function networkFirst(event, req, cacheName, max) {
+async function writeAppState(state) {
+  const cache = await openCache(SHELL);
+  await cache.put(APP_STATE, new Response(JSON.stringify(state), { headers: { "Content-Type": "application/json" } }));
+}
+
+/** L'app si apre senza rete: file di una versione completi e pagina iniziale salvata. */
+async function isAppReady() {
+  const { builds, pages } = await readAppState();
+  return builds.length > 0 && Boolean(pages[HOME_PAGE]);
+}
+
+let lastManifest = null;
+async function onlineManifest() {
+  if (lastManifest && Date.now() - lastManifest.at < MANIFEST_FRESH_MS) return lastManifest.value;
+  const res = await fetch(PRECACHE, { cache: "no-store" });
+  if (!res.ok) throw new Error("sw-precache.json: " + res.status);
+  const value = await res.json();
+  lastManifest = { at: Date.now(), value };
+  return value;
+}
+
+/** Scarica i file mancanti di una versione; true solo se ci sono tutti. */
+async function downloadAssets(assets) {
+  const cache = await openCache(STATIC);
+  const queue = assets.slice();
+  let complete = true;
+  const worker = async () => {
+    while (queue.length) {
+      const u = queue.shift();
+      try {
+        // Con l'hash nel nome il contenuto non cambia; gli altri vanno riletti a ogni versione.
+        if (u.startsWith("/_next/static/") && (await cache.match(u))) continue;
+        const res = await fetch(u);
+        if (res.ok) await cache.put(u, res);
+        else complete = false;
+      } catch {
+        complete = false;
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return complete;
+}
+
+/** Chiave di una pagina: senza query, che nelle pagine dell'app legge solo il client. */
+function pageKey(url) {
+  return QUERY_PAGES.has(url.pathname) ? url.pathname + url.search : url.pathname;
+}
+
+/** Salva una pagina solo se è HTML della versione `buildId` (i suoi file sono già sul telefono) e non un rimando al login. */
+async function savePage(key, res, buildId) {
+  if (!res.ok || res.redirected || !(res.headers.get("Content-Type") || "").includes("text/html")) return false;
+  const html = await res.text();
+  if (buildId && !html.includes(buildId)) {
+    // Il server è passato a un'altra versione: va riletto l'elenco dei file.
+    lastManifest = null;
+    return false;
+  }
+  await (await openCache(SHELL)).put(key, new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
+  return true;
+}
+
+/**
+ * Porta sul telefono la versione online: prima tutti i file, poi le pagine. Finché i file non sono completi restano
+ * le pagine di prima, che hanno ancora i loro: un download interrotto non rompe l'app già salvata.
+ */
+async function updateSavedApp(paths, user) {
+  // È entrata un'altra persona senza che la precedente uscisse (sessione scaduta).
+  const previous = (await readAppState()).user;
+  if (user && previous && previous !== user) await deleteAccountData();
+  const manifest = await onlineManifest();
+  const state = await readAppState();
+  let changed = false;
+  if (user && state.user !== user) {
+    // Appena entrati: si riprendono anche le pagine salvate prima dell'accesso (in SOS mancherebbero i contatti).
+    state.user = user;
+    state.pages = {};
+    changed = true;
+  }
+  if (!state.builds.some((b) => b.id === manifest.id)) {
+    if (!(await downloadAssets(manifest.assets))) return;
+    state.builds = [manifest, ...state.builds].slice(0, KEEP_BUILDS);
+    await writeAppState(state);
+  }
+  const now = Date.now();
+  for (const path of paths) {
+    const saved = state.pages[path];
+    if (saved && saved.build === manifest.id && now - saved.at < PAGE_FRESH_MS) continue;
+    if (await savePage(path, await fetch(path), manifest.id).catch(() => false)) {
+      state.pages[path] = { build: manifest.id, at: now };
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  await writeAppState(state);
+  await notifyClients({ type: "OFFLINE_APP", ready: await isAppReady() });
+}
+
+/** Un aggiornamento alla volta; senza rete non succede nulla. `visited`: pagina aperta ora, da ritrovare senza rete. */
+let appUpdate = Promise.resolve();
+function keepAppOffline(visited, user) {
+  const paths = [...PUBLIC_PAGES, ...APP_PAGES];
+  if (visited && !paths.includes(visited) && !NEVER_SAVED.test(visited)) paths.push(visited);
+  appUpdate = appUpdate.then(() => updateSavedApp(paths, user)).catch(() => {});
+  return appUpdate;
+}
+
+/** Toglie dal telefono pagine e dati di un account. Restano i file dell'app, le pagine pubbliche e le mappe. */
+async function deleteAccountData() {
+  const shell = await openCache(SHELL);
+  for (const r of await shell.keys()) {
+    const { pathname } = new URL(r.url);
+    if (pathname.startsWith("/v2/") && !PUBLIC_PAGES.includes(pathname)) await shell.delete(r);
+  }
+  const api = await openCache(API);
+  for (const r of await api.keys()) await api.delete(r);
+  // pages vuoto: anche le pubbliche vanno riprese, la copia salvata è quella di chi era entrato.
+  await writeAppState({ builds: (await readAppState()).builds, pages: {} });
+}
+
+/** Uscita dall'account. */
+function forgetAccount() {
+  appUpdate = appUpdate.then(deleteAccountData).catch(() => {});
+  return appUpdate;
+}
+
+async function hasHomePage() {
+  return Boolean(await (await openCache(SHELL)).match(HOME_PAGE));
+}
+
+async function savedPage(url) {
+  // "/" con l'accesso fatto rimanda alla mappa.
+  if (url.pathname === "/" && (await hasHomePage())) return Response.redirect(new URL(HOME_PAGE, url).href);
+  return (await openCache(SHELL)).match(pageKey(url));
+}
+
+/** Pagina mai salvata e rete assente: meglio dell'errore del browser, che sembra un'app rotta. */
+function offlinePage() {
+  const html = `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Senza rete</title><style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#131619;color:#f2efe9;font:16px/1.5 system-ui,sans-serif}
+main{max-width:22rem;padding:1.5rem;text-align:center}h1{font-size:1.25rem;margin:0 0 .5rem}p{margin:0 0 1.25rem;color:#b9b4aa}
+a{display:block;margin-top:.6rem;padding:.8rem;border-radius:.6rem;background:#262b30;color:inherit;font-weight:600;text-decoration:none}a.sos{background:#c62828;color:#fff}
+</style></head><body><main><h1>Senza rete</h1><p>Questa pagina non è salvata sul telefono. La trovi qui la prossima volta, se la apri una volta con la rete.</p>
+<a href="${HOME_PAGE}">Apri la mappa</a><a href="/v2/aiuto">Aiuto qui</a><a class="sos" href="/v2/sos">SOS</a><a href="">Riprova</a></main></body></html>`;
+  return new Response(html, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
+
+/** Pagine: rete prima; la copia salvata se la rete manca, non risponde entro pochi secondi o l'app si sta riavviando. */
+async function pageRequest(event, req) {
+  const url = new URL(req.url);
+  const network = fetch(req).then((res) => {
+    if (!NEVER_SAVED.test(url.pathname) && res.ok) {
+      const copy = res.clone();
+      event.waitUntil(
+        readAppState()
+          .then((s) => savePage(pageKey(url), copy, s.builds[0] && s.builds[0].id))
+          .catch(() => {})
+      );
+    }
+    return res;
+  });
+  event.waitUntil(network.then(() => {}, () => {}));
+  // Di "/" senza mappa salvata c'è solo il login: subito dopo l'accesso, con la rete lenta, sembrerebbe non riuscito.
+  const limit = url.pathname === "/" && !(await hasHomePage()) ? Infinity : (await isOfflineMode()) ? OFFLINE_MODE_WAIT_MS : PAGE_WAIT_MS;
+  const answer = network.catch(() => null);
+  const first = await (limit === Infinity ? answer : Promise.race([answer, wait(limit)]));
+  if (first && first.status < 500) return first;
+  const saved = await savedPage(url);
+  if (saved) return saved;
+  try {
+    return await network;
+  } catch {
+    return offlinePage();
+  }
+}
+
+async function savedResponse(req, cacheName) {
+  return (await (await openCache(cacheName)).match(req)) || (await caches.match(req));
+}
+
+/** `waitMs`: oltre questo tempo si usa la copia salvata, se c'è; senza, si aspetta la rete (in modalità offline 2 s). */
+async function networkFirst(event, req, cacheName, max, waitMs) {
   const network = fetch(req).then((res) => {
     saveLater(event, cacheName, req, res, max);
     return res;
   });
   // La rete puo' rispondere dopo la copia salvata: il worker resta vivo per aggiornare la cache.
   event.waitUntil(network.then(() => {}, () => {}));
-  if (await isOfflineMode()) {
-    const quick = await Promise.race([
-      network.catch(() => null),
-      new Promise((resolve) => setTimeout(() => resolve(null), OFFLINE_MODE_WAIT_MS)),
-    ]);
+  const limit = (await isOfflineMode()) ? OFFLINE_MODE_WAIT_MS : waitMs;
+  if (limit) {
+    const quick = await Promise.race([network.catch(() => null), wait(limit)]);
     if (quick) return quick;
     const hit = await savedResponse(req, cacheName);
     if (hit) return hit;
@@ -300,7 +519,7 @@ self.addEventListener("fetch", (event) => {
 
   if (isMapRequest(url)) {
     if (isTileJsonUrl(url)) {
-      event.respondWith(networkFirst(event, req, TILES));
+      event.respondWith(networkFirst(event, req, TILES, undefined, PAGE_WAIT_MS));
       return;
     }
     if (isFontUrl(url)) {
@@ -324,8 +543,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Pagine dell'app (anche v2): rete prima, l'ultima versione vista se offline.
-  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith(".webmanifest")) {
+  // File della mappa senza hash: riscaricati a ogni versione dell'app.
+  if (/^\/(vendor|map-icons|basemaps)\//.test(url.pathname)) {
+    event.respondWith(cacheFirst(event, req, STATIC, STATIC_MAX));
+    return;
+  }
+
+  if (req.mode === "navigate") {
+    event.respondWith(pageRequest(event, req));
+    return;
+  }
+
+  if (url.pathname.endsWith(".webmanifest")) {
     event.respondWith(networkFirst(event, req, SHELL));
     return;
   }
@@ -472,6 +701,20 @@ self.addEventListener("message", (event) => {
     event.waitUntil(loadOfflineTiles());
     return;
   }
+  // App aperta o pagina cambiata, con l'accesso fatto.
+  if (d.type === "KEEP_APP_OFFLINE") {
+    event.waitUntil(
+      keepAppOffline(
+        typeof d.path === "string" && d.path.startsWith("/v2/") ? d.path : undefined,
+        typeof d.user === "string" ? d.user : undefined
+      )
+    );
+    return;
+  }
+  if (d.type === "FORGET_ACCOUNT") {
+    event.waitUntil(forgetAccount().then(() => event.ports && event.ports[0] && event.ports[0].postMessage("ok")));
+    return;
+  }
   if (d.type === "OFFLINE_MODE") {
     event.waitUntil(setOfflineMode(d.enabled === true).catch(() => {}));
     return;
@@ -481,6 +724,7 @@ self.addEventListener("message", (event) => {
       (async () => {
         const index = await readIndex();
         await notifyClients({ type: "OFFLINE_AREAS", areas: publicAreas(index), downloading: downloading ? downloading.id : null });
+        await notifyClients({ type: "OFFLINE_APP", ready: await isAppReady() });
       })()
     );
     return;

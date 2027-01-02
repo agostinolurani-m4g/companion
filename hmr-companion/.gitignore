@@ -51,6 +51,7 @@ yarn-error.log*
 next-env.d.ts
 /data/relief/
 /public/vendor/maplibre-contour-worker.js
+/public/sw-precache.json
 
 # registro del deploy automatico (sul VPS)
 /deploy/auto-deploy.log
